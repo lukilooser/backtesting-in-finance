@@ -1,2 +1,12 @@
-# backtesting-in-finance
-ML4Science Project Supervised by Andrea Ruglioni and Lukas Looser
+This is the readme of the first commit.
+
+Keep me up to date, please.
+
+Getting Started
+Follow these steps to get a copy of the project up and running on your local machine.
+
+Prerequisites
+List any software they need installed first (e.g., Node.js, Python 3.9+, Docker) - and how to install it
+Installation
+Clone the repository:
+git clone https://github.com/lukilooser/backtesting-in-finance.git
