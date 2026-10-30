@@ -1,5 +1,3 @@
-This is the readme of the first commit.
-
 Keep me up to date, please.
 
 
