@@ -2,22 +2,33 @@
 
 Scripts live in `scripts/`; generated data is written to `data/` (git-ignored, never committed).
 
-Get the code:
+## Quick start
+
+You need:
+
+- A **WRDS account** from your university. The script downloads CRSP data through WRDS.
+- [git](https://git-scm.com/downloads) and [pixi](https://pixi.sh). Pixi manages the Python environment for this project.
+
+Install pixi once. Restart your terminal afterwards.
+
+- macOS or Linux: `curl -fsSL https://pixi.sh/install.sh | sh`
+- Windows (PowerShell): `powershell -ExecutionPolicy Bypass -c "irm https://pixi.sh/install.ps1 | iex"`
+
+Then get the code and run the monthly download:
 
 ```bash
 git clone https://github.com/lukilooser/backtesting-in-finance.git
 cd backtesting-in-finance
-```
-
-## Monthly: ready-made Open Source Asset Pricing features
-
-Install [pixi](https://pixi.sh) once, then run from the repository root. Pixi installs the pinned environment from `pixi.toml` and `pixi.lock`:
-
-```bash
 pixi run python scripts/download_monthly.py
 ```
 
-The first run asks for your WRDS username and password.
+- The first run asks for your WRDS username and password.
+- The first download is about 1.93 GB. Later runs reuse the cache.
+- Output goes to `data/monthly/`. Do not commit it.
+
+## Monthly: ready-made Open Source Asset Pricing features
+
+This script runs from the repository root. Pixi installs the pinned environment from `pixi.toml` and `pixi.lock`.
 
 This independent script uses Chen–Zimmermann's [October 2026 release](https://www.openassetpricing.com/data/), pinned to a fixed revision, and historical CRSP S&P 500 membership. The sample is 1963–2025. WRDS is needed only for membership and original monthly stock returns.
 
