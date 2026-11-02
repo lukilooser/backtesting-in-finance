@@ -221,3 +221,6 @@ __marimo__/
 
 # Downloaded WRDS/CRSP data (licensed; never commit)
 data/
+# pixi environments
+.pixi/*
+!.pixi/config.toml
