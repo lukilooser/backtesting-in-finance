@@ -1,6 +1,6 @@
 """Ready-made Chen–Zimmermann monthly predictors for historical S&P 500 stocks.
 
-Run: python download_monthly.py. Public features plus three CRSP-only predictors.
+Run: pixi run python scripts/download_monthly.py. Public features plus three CRSP-only predictors.
 Choose baseline/additional lists of the authors' Cat.Data groups below.
 """
 from pathlib import Path

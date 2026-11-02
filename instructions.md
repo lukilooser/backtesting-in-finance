@@ -2,8 +2,8 @@
 
 To ensure our code runs identically, we need to track our packages carefully.
 
-* *Use a Virtual Environment:* Always work inside an isolated environment (e.g., `venv`, `uv`, `pixi`, `conda`) so system packages don't interfere.
-* *Pin Your Versions:* Update the dependency list whenever you install a new package.
+* *Use pixi:* This project uses [pixi](https://pixi.sh) for its environment. Do not use `venv`, `uv`, `conda`, or `pip install` for this project. Run commands with `pixi run`, e.g. `pixi run python scripts/download_monthly.py`.
+* *Pin Your Versions:* Add packages with `pixi add <package>` (or `pixi add --pypi <package>` for PyPI-only packages). This updates `pixi.toml` and `pixi.lock`, which you commit with your changes.
 * *Write commit messages that make sense
 
 Managing Untracked Files (`.gitignore`)
