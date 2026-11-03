@@ -1,34 +1,46 @@
-# S&P 500 data
+# Backtesting in Finance
 
-Scripts live in `scripts/`; generated data is written to `data/` (git-ignored, never committed).
-
-## Quick start
+## Before you start
 
 You need:
 
 - A **WRDS account** from your university. The script downloads CRSP data through WRDS.
-- [git](https://git-scm.com/downloads) and [pixi](https://pixi.sh). Pixi manages the Python environment for this project.
+- [git](https://git-scm.com/downloads) to clone the repository.
 
-Install pixi once. Restart your terminal afterwards.
+## 1. Install pixi
+
+Pixi manages the Python environment for this project. Run the command for your system, then restart your terminal:
 
 - macOS or Linux: `curl -fsSL https://pixi.sh/install.sh | sh`
 - Windows (PowerShell): `powershell -ExecutionPolicy Bypass -c "irm https://pixi.sh/install.ps1 | iex"`
 
-Then get the code and run the monthly download:
+Check that it works with `pixi --version`.
+
+## 2. Get the repository and dependencies
 
 ```bash
 git clone https://github.com/lukilooser/backtesting-in-finance.git
 cd backtesting-in-finance
+pixi install
+```
+
+`pixi install` creates the Python environment from `pixi.toml` and `pixi.lock`. Every `pixi run` command in this repository uses that same pinned environment.
+
+## 3. Download the data
+
+Run this from the repository root:
+
+```bash
 pixi run python scripts/download_monthly.py
 ```
 
 - The first run asks for your WRDS username and password.
 - The first download is about 1.93 GB. Later runs reuse the cache.
-- Output goes to `data/monthly/`. Do not commit it.
+- Output goes to `data/monthly/`. Do not commit it. It is already in the gitignore.
 
-## Monthly: ready-made Open Source Asset Pricing features
+## 4. The data
 
-This script runs from the repository root. Pixi installs the pinned environment from `pixi.toml` and `pixi.lock`.
+### Monthly: ready-made Open Source Asset Pricing features
 
 This independent script uses Chen–Zimmermann's [October 2026 release](https://www.openassetpricing.com/data/), pinned to a fixed revision, and historical CRSP S&P 500 membership. The sample is 1963–2025. WRDS is needed only for membership and original monthly stock returns.
 
