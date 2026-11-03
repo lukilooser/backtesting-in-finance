@@ -5,18 +5,17 @@
 You need:
 
 - A **WRDS account** from your university. The script downloads CRSP data through WRDS.
-- [git](https://git-scm.com/downloads) to clone the repository.
+- **git** to clone the repository:
+  - **macOS:** run `git --version` in Terminal. If it is missing, macOS offers to install the Command Line Tools, which include git. Or download it from [git-scm.com](https://git-scm.com/downloads).
+  - **Windows:** install [Git for Windows](https://git-scm.com/downloads/win) with the default settings.
 
 ## 1. Install pixi
 
-Pixi manages the Python environment for this project. Run the command for your system, then restart your terminal:
-
-- macOS or Linux: `curl -fsSL https://pixi.sh/install.sh | sh`
-- Windows (PowerShell): `powershell -ExecutionPolicy Bypass -c "irm https://pixi.sh/install.ps1 | iex"`
-
-Check that it works with `pixi --version`.
+Pixi manages the Python environment for this project. Download and install it from the official website: [pixi.sh](https://pixi.sh).
 
 ## 2. Get the repository and dependencies
+
+Run these in Terminal (macOS) or PowerShell (Windows). The commands are the same on both systems:
 
 ```bash
 git clone https://github.com/lukilooser/backtesting-in-finance.git
@@ -28,15 +27,18 @@ pixi install
 
 ## 3. Download the data
 
-Run this from the repository root:
+From the `backtesting-in-finance` folder (the one created in step 2), run the same command on both systems:
 
 ```bash
 pixi run python scripts/download_monthly.py
 ```
 
 - The first run asks for your WRDS username and password.
+- If it asks whether to save your credentials, answer yes so you are not asked again.
+- If WRDS asks you to approve a two-factor login, complete it.
 - The first download is about 1.93 GB. Later runs reuse the cache.
-- Output goes to `data/monthly/`. Do not commit it. It is already in the gitignore.
+- Output goes to `data/monthly/` (shown as `data\monthly\` in Windows Explorer). Do not commit it. It is already in the gitignore.
+
 
 ## 4. The data
 
