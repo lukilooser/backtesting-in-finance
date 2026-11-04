@@ -3,9 +3,9 @@
 Run: pixi run python scripts/download_monthly.py. Public features plus three CRSP-only predictors.
 Choose baseline/additional lists of the authors' Cat.Data groups below.
 """
+import json
 from pathlib import Path
 from urllib.parse import quote
-import json
 
 import numpy as np
 import pandas as pd
@@ -44,8 +44,9 @@ def fetch_wrds():
     if ((RAW / 'members.parquet').exists() and returns_path.exists()
             and required.issubset(pq.read_schema(returns_path).names)):
         return
-    import wrds
     from getpass import getpass
+
+    import wrds
     wrds_user = input('WRDS username: ').strip()
     wrds_pass = getpass('WRDS password: ') if wrds_user else ''
     if not wrds_user or not wrds_pass:

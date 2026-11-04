@@ -3,6 +3,7 @@
 To ensure our code runs identically, we need to track our packages carefully.
 
 * *Use pixi:* This project uses [pixi](https://pixi.sh) for its environment. Run commands with `pixi run`, e.g. `pixi run python scripts/download_monthly.py`.
+* *Lint your code:* Run `pixi run lint` to check the scripts with [Ruff](https://docs.astral.sh/ruff/). It must pass before you commit.
 * *Pin Your Versions:* Add packages with `pixi add <package>` (or `pixi add --pypi <package>` for PyPI-only packages). This updates `pixi.toml` and `pixi.lock`, which you commit with your changes.
 * *Write commit messages that make sense*
 
