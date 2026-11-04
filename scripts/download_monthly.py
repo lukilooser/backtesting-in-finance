@@ -45,11 +45,14 @@ def fetch_wrds():
             and required.issubset(pq.read_schema(returns_path).names)):
         return
     import wrds
-    # Ask explicitly: wrds otherwise defaults to the OS login name, which is not the WRDS username.
+    from getpass import getpass
     wrds_user = input('WRDS username: ').strip()
-    if not wrds_user:
-        raise SystemExit('A WRDS username is required.')
-    db = wrds.Connection(wrds_username=wrds_user)
+    wrds_pass = getpass('WRDS password: ') if wrds_user else ''
+    if not wrds_user or not wrds_pass:
+        raise SystemExit('A WRDS username and password are required.')
+    db = wrds.Connection(autoconnect=False, wrds_username=wrds_user, wrds_password=wrds_pass)
+    db.connect()
+    db.load_library_list()
     params = {'start': START, 'end': END,
               'target_end': str((pd.Timestamp(END) + pd.offsets.MonthEnd(1)).date())}
     try:

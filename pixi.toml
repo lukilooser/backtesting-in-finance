@@ -10,9 +10,9 @@ version = "0.1.0"
 [dependencies]
 python = "3.12.*"
 numpy = ">=2.5.4,<3"
-pandas = ">=3.1.0,<4"
+pandas = ">=2.2,<2.3"
 pyarrow = ">=26.0.0,<27"
 requests = ">=2.34.2,<3"
 
 [pypi-dependencies]
-wrds = ">=3.1.6, <4"
+wrds = ">=3.5.0, <4"
