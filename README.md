@@ -5,7 +5,7 @@
 Before you start, you need:
 
 - A **WRDS account** e.g. from your university/enterprise. The script downloads CRSP data through WRDS.
-- **pixi** to manage you python environment: [pixi.sh](https://pixi.sh).
+- **pixi** to manage your Python environment: [pixi.sh](https://pixi.sh).
 
 
 ## 1. Get the repository and dependencies
