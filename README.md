@@ -2,18 +2,13 @@
 
 ## Before you start
 
-You need:
+Before you start, you need:
 
-- A **WRDS account** from your university. The script downloads CRSP data through WRDS.
-- **git** to clone the repository:
-  - **macOS:** run `git --version` in Terminal. If it is missing, macOS offers to install the Command Line Tools, which include git. Or download it from [git-scm.com](https://git-scm.com/downloads).
-  - **Windows:** install [Git for Windows](https://git-scm.com/downloads/win) with the default settings.
+- A **WRDS account** e.g. from your university/enterprise. The script downloads CRSP data through WRDS.
+- **pixi** to manage you python environment: [pixi.sh](https://pixi.sh).
 
-## 1. Install pixi
 
-Pixi manages the Python environment for this project. Download and install it from the official website: [pixi.sh](https://pixi.sh).
-
-## 2. Get the repository and dependencies
+## 1. Get the repository and dependencies
 
 Run these in Terminal (macOS) or PowerShell (Windows). The commands are the same on both systems:
 
@@ -25,22 +20,21 @@ pixi install
 
 `pixi install` creates the Python environment from `pixi.toml` and `pixi.lock`. Every `pixi run` command in this repository uses that same pinned environment.
 
-## 3. Download the data
+## 2. Download the data
 
-From the `backtesting-in-finance` folder (the one created in step 2), run the same command on both systems:
+From the root (`backtesting-in-finance`) folder, run the same command on both systems:
 
 ```bash
 pixi run python scripts/download_monthly.py
 ```
 
 - The first run asks for your WRDS username and password.
-- If it asks whether to save your credentials, answer yes so you are not asked again.
+- If it asks whether to create a `.pgpass` file, answer `y` or `n`. Either works.
 - If WRDS asks you to approve a two-factor login, complete it.
 - The first download is about 1.93 GB. Later runs reuse the cache.
-- Output goes to `data/monthly/` (shown as `data\monthly\` in Windows Explorer). Do not commit it. It is already in the gitignore.
+- Output goes to `data/monthly/` (shown as `data\monthly\` in Windows Explorer).
 
-
-## 4. The data
+## 3. The data
 
 ### Monthly: ready-made Open Source Asset Pricing features
 

@@ -4,8 +4,8 @@ To ensure our code runs identically, we need to track our packages carefully.
 
 * *Use pixi:* This project uses [pixi](https://pixi.sh) for its environment. Run commands with `pixi run`, e.g. `pixi run python scripts/download_monthly.py`.
 * *Pin Your Versions:* Add packages with `pixi add <package>` (or `pixi add --pypi <package>` for PyPI-only packages). This updates `pixi.toml` and `pixi.lock`, which you commit with your changes.
-* *Write commit messages that make sense
+* *Write commit messages that make sense*
 
 Managing Untracked Files (`.gitignore`)
 
-* We want to keep the repository lightweight and secure. Never commit local configuration files, compiled Python files, large datasets, or secrets to the remote repository.
+* We want to keep the repository lightweight and secure. Never commit local configuration files, compiled Python files, datasets, or secrets to the remote repository.
