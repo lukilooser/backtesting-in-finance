@@ -1,0 +1,380 @@
+\documentclass[11pt]{article}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{enumitem}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage[hidelinks]{hyperref}
+
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\code}[1]{\texttt{#1}}
+\setlength{\emergencystretch}{3em}
+
+\title{The value of additional financial data\\[0.3em]
+  \large Working notes: what we do, step by step}
+\author{ML 2026 project group}
+\date{Last updated: 5 November 2026}
+
+\begin{document}
+\maketitle
+
+\noindent This is a living document. Every time we add a piece of code or take a decision,
+we record here \emph{what} we did, \emph{why}, and \emph{how to reproduce it}.
+Section~\ref{sec:log} keeps a dated log. All code lives in \code{scripts/} and is run with
+\code{pixi run python scripts/<file>.py}.
+
+\tableofcontents
+
+%======================================================================
+\section{The question}
+%======================================================================
+
+A fund can test additional stock features $Z_t$ (here the \emph{Analyst} and \emph{Event}
+groups of Chen--Zimmermann) only over a short preview window $[a,b]$. It already has baseline
+features $B_t$ (the \emph{Price} group) and returns $R_t$ over a much longer history.
+We run the same investment pipeline twice, without and with $Z_t$, and ask:
+\emph{by how much does $Z_t$ improve a prespecified utility, and how sure are we?}
+
+\paragraph{Notation (statement, Section 1).}
+At the start of period $t$ the fund observes $V_t^{(0)} = B_t$ or $V_t^{(1)} = (B_t, Z_t)$.
+It trains on the last $\ell$ completed periods
+\[
+  D_t^{(j)} = \{(V_s^{(j)}, R_s) : s = t-\ell, \dots, t-1\},
+  \qquad w_t^{(j)} = A\big(D_t^{(j)}, V_t^{(j)}\big), \qquad j = 0,1,
+\]
+and earns the net return $Q_t^{(j)} = (w_t^{(j)})^\top R_t - C_t^{(j)}$.
+With a fixed utility $u$, the paired observations and the target are
+\[
+  Y_t = u\big(Q_t^{(1)}\big) - u\big(Q_t^{(0)}\big), \qquad \theta^* = \E[Y_t].
+\]
+The evaluation dates are $t = a+\ell, \dots, b$, so $n = b - a + 1 - \ell$.
+The deliverable is a well-calibrated confidence interval for $\theta^*$.
+
+%======================================================================
+\section{Part 0: design choices fixed in advance}
+%======================================================================
+
+The statement insists that $u$, its parameters and the portfolio rules be fixed
+\emph{before} looking at preview results; otherwise the selection itself biases the inference.
+All choices live in \code{scripts/config.py}. Table~\ref{tab:config} lists the current draft,
+which the group still has to confirm before the first run on real data.
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Choice & Value & Variable in \code{config.py} \\
+\midrule
+Preview window $[a,b]$ & Jan 2000 -- Dec 2019 (240 months) & \code{PREVIEW\_START}, \code{PREVIEW\_END} \\
+Training length $\ell$ & 60 months & \code{WINDOW} \\
+Evaluation dates $n$ & $240 - 60 = 180$ & (derived) \\
+Model & Ridge regression & \code{ALPHAS}, \code{VALIDATION\_MONTHS} \\
+Penalty grid & $\alpha \in \{10^{-3}, \dots, 10^{2}\}$, 11 values & \code{ALPHAS} \\
+Tuning block & last 12 months of each window & \code{VALIDATION\_MONTHS} \\
+Portfolio & rank-weighted long--short on all stocks & (fixed in \code{pipeline.portfolio}) \\
+Trading cost & 10 bp per unit of traded weight & \code{COST\_BPS} \\
+Utility & $u(q) = \log(1+q)$ & \code{UTILITY} (\code{ETA} if exponential) \\
+Feature groups & baseline: Price; additional: Analyst + Event & \code{download\_monthly.py} \\
+\bottomrule
+\end{tabular}
+\caption{Current Part~0 choices (draft).}
+\label{tab:config}
+\end{table}
+
+\paragraph{Why these choices.}
+\begin{itemize}[nosep]
+  \item \emph{Ridge} is the simplest regularised linear model from the course: it handles many
+    correlated features and has a closed form, so each of the $2n$ fits is cheap.
+  \item \emph{Rank-weighted long--short on the whole universe.} The goal is a precise interval for
+    $\theta^*$, so the portfolio rule should translate differences in prediction quality into $Y_t$
+    with as little unrelated noise as possible:
+    \begin{itemize}[nosep]
+      \item every stock gets a weight, so the two \emph{whole} portfolios are compared and an
+        improvement anywhere in the ranking counts (deciles discard the middle 80\%);
+      \item weights move continuously with the ranking, whereas decile thresholds make a tiny change
+        in prediction jump a weight from $0$ to $2\%$, adding noise and turnover unrelated to $Z$;
+      \item it is more diversified, so $Q_t$ and $Y_t$ are less volatile (Section~\ref{sec:checks}:
+        the sd of $Y_t$ falls from $0.021$ with deciles to $0.009$);
+      \item weights sum to zero, which removes most of the market movement common to both versions,
+        and only ranks are used, so one extreme prediction cannot dominate.
+    \end{itemize}
+    Decile long--short was our first version and has been removed from the code; a mean--variance
+    optimiser, suggested in the statement, is a possible extension.
+  \item \emph{Log utility} is concave (risk averse) and needs $Q_t > -1$, which a $\pm1$
+    long--short book of large stocks satisfies in practice; the code raises an error otherwise.
+\end{itemize}
+
+%======================================================================
+\section{Data}
+%======================================================================
+
+\subsection{Real data (not yet available)}
+\code{scripts/download\_monthly.py} builds \code{data/monthly/panel.parquet}: one row per
+historical S\&P~500 stock and month \code{yyyymm}, with the features known at the end of that
+month and \code{target\_ret\_1m}, the CRSP return of the \emph{next} month.
+It needs a WRDS login with Duo Push, which we do not have yet; until a group member downloads it,
+all development uses synthetic data.
+
+\subsection{Synthetic panel}
+\label{sec:synthetic}
+A first generator script wrote \code{data/synthetic/} with exactly the same columns as the real
+panel, so \code{pipeline.py} runs unchanged on both sources. The script has been removed and will be
+rebuilt cleanly; the files it produced are still in \code{data/synthetic/} and follow the design below.
+For $N = 300$ stocks $i$ and months $t$ from 1995 to 2024:
+\begin{align*}
+  x_{i,t,k} &= \rho\, x_{i,t-1,k} + \sqrt{1-\rho^2}\,\varepsilon_{i,t,k},
+    \qquad \rho = 0.9,\ \varepsilon \sim N(0,1) \quad\text{(5 baseline, 8 additional features)}\\
+  m_t &= 0.006 + \sigma_t \eta_t, \qquad
+    \sigma_t = \begin{cases} 0.07 & \text{with prob. } 0.2 \text{ (volatile month)}\\
+    0.035 & \text{otherwise}\end{cases}\\
+  r_{i,t+1} &= \beta_i m_t + \sum_k \lambda_k x_{i,t,k} + 0.07\, \xi_{i,t},
+    \qquad \beta_i \sim U(0.6, 1.4).
+\end{align*}
+Only four loadings are non-zero: $\lambda_{b1} = 0.003$, $\lambda_{b2} = -0.002$ (baseline) and
+$\lambda_{z1} = 0.004$, $\lambda_{z2} = 0.003$ (additional), so $Z$ has true value.
+15\% of the additional features are set missing, mimicking sparse analyst coverage.
+Features start from their stationary law and the regimes are i.i.d., so the process is stationary.
+
+\paragraph{Limits.} The volatility regimes have no persistence, and neither features nor returns
+have heavy tails. Both are planned extensions (Section~\ref{sec:testing}).
+
+%======================================================================
+\section{Part 1: the rolling pipeline}
+%======================================================================
+
+Implemented in \code{scripts/pipeline.py}.
+
+\subsection{Timing}
+A panel row with \code{yyyymm} $= s$ contains features known at the end of month $s$ and the
+return of month $s+1$. Statement period $t$ is therefore ``trade at the end of $s$, earn during $s+1$''.
+At formation month $s$ we train on rows $s-\ell, \dots, s-1$, whose returns (months
+$s-\ell+1, \dots, s$) are all realised by the end of $s$: there is no look-ahead.
+The preview window in \code{config.py} refers to formation months.
+
+\subsection{Preprocessing}
+Each month, every feature is replaced by its cross-sectional rank $r \in \{1,\dots,N_t\}$,
+centred and scaled to unit variance,
+\[
+  \tilde x = \sqrt{12}\left(\frac{r}{N_t} - \frac{N_t + 1}{2N_t}\right),
+\]
+and missing values are set to $0$ (the median rank). This uses only the stocks of the same month,
+so it needs no fitting and cannot leak future information. The training target is the next-month
+return minus its cross-sectional mean, because a long--short book only cares about relative returns.
+
+\subsection{Ridge regression and tuning}
+On training data $(X, y)$ with $N$ rows we solve
+\[
+  \min_{c,\,b}\ \frac1N \lVert y - c\mathbf 1 - Xb \rVert^2 + \alpha \lVert b \rVert^2 .
+\]
+After centring, with the thin SVD $X - \bar x = U S V^\top$,
+\[
+  \hat b(\alpha) = V \operatorname{diag}\!\left(\frac{s_j}{s_j^2 + N\alpha}\right) U^\top (y - \bar y),
+  \qquad \hat c = \bar y - \bar x^\top \hat b(\alpha),
+\]
+which is the usual $(X^\top X + N\alpha I)^{-1} X^\top y$, but gives the whole $\alpha$ path from one SVD.
+Tuning is done \emph{inside} each fit: fit on the first $\ell - 12$ months of the window, choose the
+$\alpha$ with the lowest mean squared error on the last 12 months, then refit on all $\ell$ months.
+Rows whose next-month return is missing are not used as labels.
+
+\subsection{Portfolio, costs and utility}
+Let $\rho_{t,i} \in \{0, \dots, N_t - 1\}$ be the rank of stock $i$'s prediction in month $t$. The weights are
+\[
+  w_{t,i} = \frac{2\,\big(\rho_{t,i} - \tfrac{N_t - 1}{2}\big)}{\sum_k \big|\rho_{t,k} - \tfrac{N_t - 1}{2}\big|},
+  \qquad \sum_i w_{t,i} = 0, \quad \sum_i |w_{t,i}| = 2,
+\]
+so the long side sums to $+1$ and the short side to $-1$, the same exposure as a decile long--short
+book. The cost is $C_t = 10^{-3} \sum_i |w_{t,i} - w_{t-1,i}|$ (previous weights, not
+drifted; stocks leaving the universe count as sold). A held stock whose next-month return is missing
+(e.g. delisted) earns $0$: dropping it in advance would use future information.
+
+\begin{algorithm}[ht]
+\caption{Rolling evaluation (\code{pipeline.run})}
+\begin{algorithmic}[1]
+\For{each formation month $s = a+\ell, \dots, b$}
+  \For{$j \in \{0, 1\}$}
+    \State Tune $\alpha$ and fit ridge on months $s-\ell, \dots, s-1$ using features $V^{(j)}$
+    \State Predict month-$s$ stocks, build $w_s^{(j)}$, compute turnover and $Q_s^{(j)}$
+  \EndFor
+  \State $Y_s \gets u(Q_s^{(1)}) - u(Q_s^{(0)})$
+\EndFor
+\State Save $Q^{(0)}, Q^{(1)}, Y$, the chosen $\alpha$ and the turnover of each month to
+  \code{data/results/y\_series\_<source>.csv}
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{First checks on synthetic data}
+\label{sec:checks}
+\begin{itemize}[nosep]
+  \item \emph{With signal} (Section~\ref{sec:synthetic}), rank weights: $n = 180$, mean
+    $Q^{(0)} = 0.65\%$, mean $Q^{(1)} = 1.13\%$ per month, $\bar Y = 0.0047$, sd $0.0088$, i.i.d.\
+    standard error $0.0007$. The pipeline recovers the value of $Z$.
+    With decile weights the same run gave $\bar Y = 0.0068$, sd $0.0207$, standard error $0.0015$:
+    rank weights more than halve the noise in $Y_t$.
+  \item \emph{Null check} ($\lambda_{z1} = \lambda_{z2} = 0$): $\bar Y = -0.0006$ with i.i.d.\ standard
+    error $0.0003$. Look-ahead would bias $\bar Y$ \emph{upwards}; instead it is slightly negative,
+    because eight useless features add estimation noise and extra turnover. So $\theta^* < 0$ under
+    the null: adding uninformative data has a real cost, which an oracle run must capture
+    (Section~\ref{sec:testing}).
+  \item Chosen penalties: median $\alpha$ of $0.10$ (baseline) and $0.07$ (augmented).
+    Mean monthly turnover: $0.84$ and $1.12$. Lag-1 autocorrelation of $Y_t$: $-0.11$.
+\end{itemize}
+These numbers only check the code. They are \emph{not} results.
+
+%======================================================================
+\section{How we test everything on synthetic data}
+\label{sec:testing}
+%======================================================================
+
+The real data give a single interval and its true coverage is unobservable (statement, Section 4).
+Synthetic data let us repeat the experiment many times with a \emph{known} target and measure how
+often each interval contains it. We test at three levels.
+
+\subsection{Level 1: interval methods on a simulated $Y_t$ series}
+Parts 2--3 only need a series $Y_1, \dots, Y_n$. We simulate it directly with a known mean $\theta$,
+using one shared function (a first version, \code{simulate\_y.py}, was written and checked, then removed
+to be rebuilt cleanly with the synthetic panel):
+\begin{align*}
+  Y_t &= \theta + e_t, \qquad e_t = \phi\, e_{t-1} + s_t\, \varepsilon_t,\\
+  s_t &\in \{s_{\text{calm}},\ \kappa\, s_{\text{calm}}\}
+    \ \text{(two-state Markov chain)}, \qquad
+  \varepsilon_t = \sqrt{\tfrac{\nu-2}{\nu}}\; t_\nu \ \text{(unit variance)}.
+\end{align*}
+We chose this single design because each ingredient reproduces one property of $Y_t$ named in the
+statement, and switching them off recovers the simple cases:
+\begin{itemize}[nosep]
+  \item \emph{AR(1) term $\phi$}: overlapping training windows and shared market regimes make
+    neighbouring $Y_t$ correlated, which is exactly what HAC must correct. $\phi = 0$ removes it.
+  \item \emph{Persistent volatility regimes}: calm and volatile spells (volatile sd $\kappa$ times
+    larger, probability $p$, mean duration $1/(1-\pi_{\text{stay}})$ months) mimic volatility
+    clustering; they create dependence in $Y_t^2$ even when $Y_t$ itself is uncorrelated.
+    $\kappa = 1$ removes them.
+  \item \emph{Student-$t$ shocks}: heavy tails. $\nu = 5$ is about the heaviest choice that keeps the
+    $4+\delta$ finite moments assumed in Section 2.2.2; $\nu = \infty$ gives normal shocks.
+\end{itemize}
+$s_{\text{calm}}$ is set so that $\operatorname{sd}(Y_t) = \sigma$ exactly, using
+$\operatorname{Var}(e_t) = \E[s_t^2] / (1 - \phi^2)$. The autocorrelations are $\phi^h$.
+With $\phi = 0$, $\kappa = 1$, $\nu = \infty$ we get the i.i.d.\ normal case of Section 2.2.1.
+
+\begin{center}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Parameter & Default & Reason \\
+\midrule
+$\sigma$ & 0.01 & sd of the pipeline's $Y_t$ on the synthetic panel \\
+$\phi$ & 0.3 & moderate serial correlation \\
+$\nu$ & 5 & heavy tails with finite $4+\delta$ moments \\
+$\kappa$, $p$, $\pi_{\text{stay}}$ & 2, 0.2, 0.95 & volatile 20\% of the time, spells of 20 months \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\noindent\emph{Check} (5000 series of length 200, $\theta = 0.005$): simulated mean $0.0050$,
+sd $0.0100$, autocorrelations $0.29, 0.08, 0.02$ at lags 1--3 (target $0.30, 0.09, 0.03$; the gap
+is the usual small-sample bias), excess kurtosis $7.6$.
+For comparison, the $Y_t$ produced by the pipeline on the synthetic panel (rank weights) has sd
+$0.009$, lag-1 autocorrelation $-0.11$ and excess kurtosis $0.0$: the synthetic panel is milder than
+real markets, which is why the default simulator is deliberately harder.
+Since the interval methods are location--scale equivariant, $\sigma$ only sets the units.
+
+For each setting of $(\phi, \nu, \kappa)$, sample size $n \in \{50, 100, 200\}$ and interval method,
+we run $R = 2000$ replications and report
+\[
+  \widehat{\text{coverage}} = \frac1R \sum_{r=1}^R \mathbf 1\{\theta \in \mathrm{CI}_r\},
+  \qquad \text{mean width} = \frac1R \sum_{r=1}^R |\mathrm{CI}_r|.
+\]
+With $R = 2000$, the Monte Carlo standard error of a coverage near $95\%$ is
+$\sqrt{0.95 \cdot 0.05 / 2000} \approx 0.5$ percentage points. A good method has coverage close to
+$95\%$ \emph{and} a small width; under-coverage is the worse failure.
+
+\subsection{Level 2: end-to-end with the synthetic panel}
+Here the whole chain (data $\to$ pipeline $\to$ $Y_t$ $\to$ interval) is tested.
+The difficulty is that $\theta^*$ is not known in closed form: it depends on the model, $\ell$,
+the costs and the utility. We approximate it by an \emph{oracle run}: generate several independent,
+very long synthetic panels, run the pipeline and average all $Y_t$. Since the process is stationary,
+this average converges to $\theta^*$. Then:
+\begin{enumerate}[nosep]
+  \item draw $R$ fresh panels (new seeds) with the preview length of interest;
+  \item run the pipeline on each, compute every interval method;
+  \item report coverage of the oracle $\theta^*$ and mean width.
+\end{enumerate}
+This also yields the realistic dependence structure of $Y_t$, which Level~1 only imitates.
+Running time is about 7 seconds per pipeline run, so a few hundred replications are feasible.
+
+\subsection{Level 3: varying the knobs}
+The same machinery answers the two outcomes of the statement (Section 4):
+\begin{itemize}[nosep]
+  \item \emph{Preview-budget frontier}: vary the preview length and record, for each method, whether
+    it reaches adequate coverage and a prespecified width;
+  \item \emph{When does outside data help} (Part 4): vary how well baseline information predicts
+    $Y_t$ (e.g.\ make $Y_t$ depend on market volatility, which is observable outside the preview)
+    and compare HAC, Lynch--Wachter and PPI/PPI++ at equal preview budget;
+  \item \emph{Null design} ($\lambda_z = 0$) and \emph{strength} of $Z$, to check sign and power.
+\end{itemize}
+
+%======================================================================
+\section{Status and log}
+\label{sec:log}
+%======================================================================
+
+\begin{center}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Part & Content & Status \\
+\midrule
+0 & Design choices (\code{config.py}) & draft, to confirm as a group \\
+1 & Rolling ridge pipeline (\code{pipeline.py}) & done, tested on synthetic data \\
+  & Synthetic panel generator & removed, to rebuild \\
+  & Shared $Y_t$ simulator & removed, to rebuild \\
+2 & Naive CLT and HAC intervals & to do \\
+3 & Block bootstrap, self-normalisation & to do \\
+4 & PPI, PPI++, Lynch--Wachter & to do \\
+5 & Market states, influential dates & to do \\
+6 & Frontier, map, report & to do \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\paragraph{5 November 2026.}
+Repository cloned. WRDS download blocked (SMS two-factor is refused for Python connections),
+so we develop on synthetic data. Project split into Parts 0--6 (\code{project\_plan.txt}).
+Added \code{config.py}, \code{pipeline.py} and \code{make\_synthetic\_panel.py}; first checks in
+Section~\ref{sec:checks}. Testing strategy written (Section~\ref{sec:testing}).
+Added the shared simulator \code{simulate\_y.py}: AR(1) + volatility regimes + Student-$t$ shocks,
+with known mean and sd; moments checked.
+Portfolio rule changed from decile long--short to rank-weighted long--short on all stocks
+(decile kept as robustness option); sd of $Y_t$ on the synthetic panel fell from $0.021$ to $0.009$.
+Simulator default $\sigma$ updated to $0.01$ accordingly.
+Code reduced to \code{config.py} and \code{pipeline.py}: decile option, \code{QUANTILE} and
+\code{PORTFOLIO} removed (rank weights only); the synthetic generator and the $Y_t$ simulator were
+deleted and will be rebuilt cleanly later.
+
+%======================================================================
+\begin{thebibliography}{99}
+\bibitem{andrews91} D.~W.~K. Andrews. Heteroskedasticity and autocorrelation consistent covariance
+  matrix estimation. \emph{Econometrica}, 59(3):817--858, 1991.
+\bibitem{ppi} A.~N. Angelopoulos, S.~Bates, C.~Fannjiang, M.~I. Jordan, and T.~Zrnic.
+  Prediction-powered inference. \emph{Science}, 382(6671):669--674, 2023.
+\bibitem{ppipp} A.~N. Angelopoulos, J.~C. Duchi, and T.~Zrnic. PPI++: Efficient prediction-powered
+  inference. arXiv:2311.01453v2, 2024.
+\bibitem{gr} R.~Giacomini and B.~Rossi. Forecast comparisons in unstable environments.
+  \emph{Journal of Applied Econometrics}, 25(4):595--620, 2010.
+\bibitem{gw} R.~Giacomini and H.~White. Tests of conditional predictive ability.
+  \emph{Econometrica}, 74(6):1545--1578, 2006.
+\bibitem{lw} A.~W. Lynch and J.~A. Wachter. Using samples of unequal length in generalized method of
+  moments estimation. \emph{Journal of Financial and Quantitative Analysis}, 48(1):277--307, 2013.
+\bibitem{mp} R.~D. McLean and J.~Pontiff. Does academic research destroy stock return predictability?
+  \emph{Journal of Finance}, 71(1):5--32, 2016.
+\bibitem{nw} W.~K. Newey and K.~D. West. A simple, positive semi-definite, heteroskedasticity and
+  autocorrelation consistent covariance matrix. \emph{Econometrica}, 55(3):703--708, 1987.
+\bibitem{pr} D.~N. Politis and J.~P. Romano. The stationary bootstrap. \emph{Journal of the American
+  Statistical Association}, 89(428):1303--1313, 1994.
+\bibitem{shao} X.~Shao. A self-normalized approach to confidence interval construction in time series.
+  \emph{Journal of the Royal Statistical Society: Series B}, 72(3):343--366, 2010.
+\bibitem{cppi} T.~Zrnic and E.~J. Candès. Cross-prediction-powered inference. \emph{PNAS},
+  121(15):e2322083121, 2024.
+\end{thebibliography}
+
+\end{document}
