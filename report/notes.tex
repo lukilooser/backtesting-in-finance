@@ -122,9 +122,10 @@ all development uses synthetic data.
 
 \subsection{Synthetic panel}
 \label{sec:synthetic}
-A first generator script wrote \code{data/synthetic/} with exactly the same columns as the real
-panel, so \code{pipeline.py} runs unchanged on both sources. The script has been removed and will be
-rebuilt cleanly; the files it produced are still in \code{data/synthetic/} and follow the design below.
+\code{scripts/synthetic.py} generates a panel with exactly the same columns as the real one, so
+\code{pipeline.py} runs unchanged on both sources. In code, \code{simulate\_panel(PanelParams(), seed)}
+returns the panel in memory (for simulation studies); run as a script, it writes \code{data/synthetic/}
+(for \code{pipeline.py --synthetic}). The defaults of \code{PanelParams} give the design below.
 For $N = 300$ stocks $i$ and months $t$ from 1995 to 2024:
 \begin{align*}
   x_{i,t,k} &= \rho\, x_{i,t-1,k} + \sqrt{1-\rho^2}\,\varepsilon_{i,t,k},
@@ -140,8 +141,42 @@ $\lambda_{z1} = 0.004$, $\lambda_{z2} = 0.003$ (additional), so $Z$ has true val
 15\% of the additional features are set missing, mimicking sparse analyst coverage.
 Features start from their stationary law and the regimes are i.i.d., so the process is stationary.
 
-\paragraph{Limits.} The volatility regimes have no persistence, and neither features nor returns
-have heavy tails. Both are planned extensions (Section~\ref{sec:testing}).
+Returns are floored at $-0.99$, since simple returns cannot fall below $-100\%$; this only matters
+with heavy tails.
+
+\paragraph{Knobs.} Each field of \code{PanelParams} can be changed per run, e.g.\
+\code{replace(PanelParams(), signal\_scale=0)}. The ones the project plan asks for:
+\begin{center}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+Field & Default & Effect \\
+\midrule
+\code{signal\_scale} & 1 & multiplies $\lambda_z$; $0$ gives the null ``useless data'' design \\
+\code{corr\_zb} & 0 & $\operatorname{corr}(z_k, b_{k \bmod 5})$: $Z$ partly duplicates $B$ \\
+\code{volatile\_stay} & 0.2 & persistence of the volatile regime; $0.2$ = i.i.d., $0.95$ = spells of 20 months \\
+\code{market\_ar} & 0 & AR(1) coefficient of the market return \\
+\code{tail\_df} & normal & Student-$t$ market and idiosyncratic shocks, scaled to unit variance \\
+\bottomrule
+\end{tabular}
+\end{center}
+Every model component draws from its own random stream, so two panels with the same seed share their
+shocks: e.g.\ \code{signal\_scale} $= 0$ and $1$ have identical features and differ only in returns.
+This makes comparisons across knob settings much less noisy.
+
+\paragraph{Checks.} On long panels, the features have sd $1.000$ and lag-1 autocorrelation $0.900$,
+$\operatorname{corr}(z_1, b_1)$ equals \code{corr\_zb} to within $0.005$, 15.0\% of $Z$ is missing, an OLS
+regression recovers the loadings to within $0.0002$, the market mean is $0.0061 \pm 0.0002$ (target
+$0.006$) and \code{market\_ar} $= 0.3$ gives a lag-1 autocorrelation of $0.301$.
+Over 10 seeds, the pipeline with default settings gives mean $Q^{(0)} = 0.68\%$, $Q^{(1)} = 1.13\%$,
+$\bar Y = 0.0045$ (seed-to-seed sd $0.0007$) and $\operatorname{sd}(Y_t) = 0.0084$, in line with the
+first generator (Section~\ref{sec:checks}).
+
+\paragraph{Limits.} With the defaults, $Y_t$ is close to serially uncorrelated: across 10 seeds the
+lag-1 autocorrelation ranges from $-0.18$ to $+0.06$, around $0$ (its sampling sd at $n = 180$ is about
+$0.07$). The default panel is therefore too easy to test HAC; coverage studies should use persistent
+regimes, an autocorrelated market, or a signal that varies over time (a planned extension, together
+with a decaying signal and churn in the universe).
 
 %======================================================================
 \section{Part 1: the rolling pipeline}
@@ -330,7 +365,8 @@ Part & Content & Status \\
 \midrule
 0 & Design choices (\code{config.py}) & draft, to confirm as a group \\
 1 & Rolling ridge pipeline (\code{pipeline.py}) & done, tested on synthetic data \\
-  & Synthetic panel generator & removed, to rebuild \\
+  & Synthetic panel generator (\code{synthetic.py}) & done, checked \\
+  & Test suite (\code{tests/}, \code{pixi run test}) & done, 61 tests \\
   & Shared $Y_t$ simulator & removed, to rebuild \\
 2 & Naive CLT and HAC intervals & to do \\
 3 & Block bootstrap, self-normalisation & to do \\
@@ -362,6 +398,18 @@ argument, so preview length, $\ell$ and costs can be swept in simulations withou
 hard-coded); exponential utility requires an explicit $\eta$. Each run writes its settings to a
 \code{.json} file next to the results. On a fake panel, the outputs are identical to the previous
 version for the default settings.
+Synthetic panel generator rebuilt as \code{scripts/synthetic.py}, with the same design as the first one
+plus the plan's knobs (signal strength, $\operatorname{corr}(Z,B)$, regime persistence, market
+autocorrelation, heavy tails) and one random stream per model component. Checks and the finding that
+the default $Y_t$ is nearly uncorrelated are in Section~\ref{sec:synthetic}.
+Test suite added in \code{tests/} (61 tests, under two seconds, run with \code{pixi run test}). Besides
+unit tests of each building block and of every generator knob, it contains the plan's correctness
+checks: identical feature sets give $Y_t = 0$ exactly; scrambling all returns realised after a
+formation month leaves every earlier output and that month's penalties and turnover unchanged
+(no look-ahead); the same seed gives identical output; costs lower $Q_t$ by exactly cost $\times$
+turnover. Each check was confirmed to fail when the corresponding bug is injected (training on month
+$t$, ranking features across months, tuning the two models differently).
+The HAC cross-check, the PPI checks and the null-coverage check come with Parts 2--4.
 
 %======================================================================
 \begin{thebibliography}{99}
