@@ -57,7 +57,10 @@ The deliverable is a well-calibrated confidence interval for $\theta^*$.
 
 The statement insists that $u$, its parameters and the portfolio rules be fixed
 \emph{before} looking at preview results; otherwise the selection itself biases the inference.
-All choices live in \code{scripts/config.py}. Table~\ref{tab:config} lists the current draft,
+All choices live in the \code{Settings} class of \code{scripts/config.py}, which validates them
+when it is created. Its defaults are the agreed choices; simulations change them per run with
+\code{dataclasses.replace(Settings(), window=20)} instead of editing the file, and every run saves its
+settings next to its results. Table~\ref{tab:config} lists the current draft,
 which the group still has to confirm before the first run on real data.
 
 \begin{table}[ht]
@@ -65,17 +68,17 @@ which the group still has to confirm before the first run on real data.
 \small
 \begin{tabular}{@{}lll@{}}
 \toprule
-Choice & Value & Variable in \code{config.py} \\
+Choice & Value & Field of \code{Settings} \\
 \midrule
-Preview window $[a,b]$ & Jan 2000 -- Dec 2019 (240 months) & \code{PREVIEW\_START}, \code{PREVIEW\_END} \\
-Training length $\ell$ & 60 months & \code{WINDOW} \\
-Evaluation dates $n$ & $240 - 60 = 180$ & (derived) \\
-Model & Ridge regression & \code{ALPHAS}, \code{VALIDATION\_MONTHS} \\
-Penalty grid & $\alpha \in \{10^{-3}, \dots, 10^{2}\}$, 11 values & \code{ALPHAS} \\
-Tuning block & last 12 months of each window & \code{VALIDATION\_MONTHS} \\
+Preview window $[a,b]$ & Jan 2000 -- Dec 2019 (240 months) & \code{preview\_start}, \code{preview\_end} \\
+Training length $\ell$ & 60 months & \code{window} \\
+Evaluation dates $n$ & $240 - 60 = 180$ & \code{n\_eval} (derived) \\
+Model & Ridge regression & \code{alphas}, \code{validation\_months} \\
+Penalty grid & $\alpha \in \{10^{-3}, \dots, 10^{2}\}$, 11 values & \code{alphas} \\
+Tuning block & last 12 months of each window & \code{validation\_months} \\
 Portfolio & rank-weighted long--short on all stocks & (fixed in \code{pipeline.portfolio}) \\
-Trading cost & 10 bp per unit of traded weight & \code{COST\_BPS} \\
-Utility & $u(q) = \log(1+q)$ & \code{UTILITY} (\code{ETA} if exponential) \\
+Trading cost & 10 bp per unit of traded weight & \code{cost\_bps} \\
+Utility & $u(q) = \log(1+q)$ & \code{utility} (\code{eta} if exponential) \\
 Feature groups & baseline: Price; additional: Analyst + Event & \code{download\_monthly.py} \\
 \bottomrule
 \end{tabular}
@@ -200,7 +203,8 @@ drifted; stocks leaving the universe count as sold). A held stock whose next-mon
   \State $Y_s \gets u(Q_s^{(1)}) - u(Q_s^{(0)})$
 \EndFor
 \State Save $Q^{(0)}, Q^{(1)}, Y$, the chosen $\alpha$ and the turnover of each month to
-  \code{data/results/y\_series\_<source>.csv}
+  \code{data/results/y\_series\_<source>.csv}, and the settings and feature lists to the
+  \code{.json} file of the same name
 \end{algorithmic}
 \end{algorithm}
 
@@ -350,6 +354,14 @@ Simulator default $\sigma$ updated to $0.01$ accordingly.
 Code reduced to \code{config.py} and \code{pipeline.py}: decile option, \code{QUANTILE} and
 \code{PORTFOLIO} removed (rank weights only); the synthetic generator and the $Y_t$ simulator were
 deleted and will be rebuilt cleanly later.
+
+\paragraph{8 November 2026.}
+Design choices moved into a validated, immutable \code{Settings} object that the pipeline takes as an
+argument, so preview length, $\ell$ and costs can be swept in simulations without editing
+\code{config.py}. The \code{utility} choice is now actually applied (before, log utility was
+hard-coded); exponential utility requires an explicit $\eta$. Each run writes its settings to a
+\code{.json} file next to the results. On a fake panel, the outputs are identical to the previous
+version for the default settings.
 
 %======================================================================
 \begin{thebibliography}{99}
