@@ -13,6 +13,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from config import Settings
+from inference import hac_ci, naive_ci, newey_west_lag
 
 ROOT = Path(__file__).resolve().parents[1] / 'data'
 
@@ -176,11 +177,12 @@ def main():
     meta = {'source': source, 'settings': settings.to_dict(), 'baseline': baseline, 'additional': additional}
     path.with_suffix('.json').write_text(json.dumps(meta, indent=2))
 
-    n, mean, sd = len(out), out.y.mean(), out.y.std(ddof=1)
+    n, k = len(out), newey_west_lag(len(out))
     print(f'Saved {path.relative_to(ROOT.parent)}: n = {n} evaluation months', flush=True)
     print(f'Mean net return: Q0 {out.q0.mean():.4f}, Q1 {out.q1.mean():.4f} per month')
-    print(f'Mean utility difference Y = {mean:.5f}, sd {sd:.5f}, iid standard error {sd / np.sqrt(n):.5f} '
-          '(ignores serial dependence: see Part 2 for HAC)')
+    print(f'Mean utility difference Y = {out.y.mean():.5f}, sd {out.y.std(ddof=1):.5f}')
+    for name, ci in [('naive (iid)', naive_ci(out.y)), (f'HAC, k = {k}', hac_ci(out.y, k))]:
+        print(f'  95% CI {name:12s}: [{ci.low:.5f}, {ci.high:.5f}], se {ci.se:.5f}')
 
 
 if __name__ == '__main__':

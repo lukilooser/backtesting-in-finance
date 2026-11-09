@@ -262,6 +262,61 @@ drifted; stocks leaving the universe count as sold). A held stock whose next-mon
 These numbers only check the code. They are \emph{not} results.
 
 %======================================================================
+\section{Part 2: naive and HAC intervals}
+\label{sec:part2}
+%======================================================================
+
+Implemented in \code{scripts/inference.py}. Every interval method takes the chronological series
+$Y_1, \dots, Y_n$ and returns an \code{Interval} with fields \code{estimate}, \code{se}, \code{low},
+\code{high} and \code{width}, so the coverage studies of Section~\ref{sec:testing} can treat all
+methods (including the later bootstrap and PPI intervals) the same way.
+
+\paragraph{Naive interval} (\code{naive\_ci}, statement Section 2.2.1). Valid if the $Y_t$ are i.i.d.:
+\[
+  \bar Y \pm z\, \frac{s_Y}{\sqrt n}, \qquad s_Y^2 = \frac{1}{n-1}\sum_{t=1}^n (Y_t - \bar Y)^2,
+  \qquad z = \Phi^{-1}\!\Big(\frac{1 + \text{level}}{2}\Big) = 1.96 \text{ for } 95\%.
+\]
+
+\paragraph{HAC interval} (\code{hac\_ci}, statement Section 2.2.2, formulas (3)--(5)).
+With dependence, $\operatorname{Var}(\bar Y) \approx \Omega / n$ with the long-run variance
+$\Omega = \gamma_0 + 2 \sum_{h \ge 1} \gamma_h$, which the naive interval replaces by $\gamma_0$.
+For an AR(1) with coefficient $\phi$, $\Omega / \gamma_0 = (1 + \phi)/(1 - \phi)$: with $\phi = 0.3$ the
+true standard error is $1.36$ times the naive one and the naive 95\% interval covers only about $85\%$.
+We estimate $\Omega$ by Newey--West:
+\[
+  \hat\gamma_h = \frac1n \sum_{t=h+1}^n (Y_t - \bar Y)(Y_{t-h} - \bar Y), \qquad
+  \hat\Omega = \hat\gamma_0 + 2\sum_{h=1}^k \Big(1 - \frac{h}{k+1}\Big)\hat\gamma_h, \qquad
+  \bar Y \pm z \sqrt{\hat\Omega / n}.
+\]
+\begin{itemize}[nosep]
+  \item The divisor of $\hat\gamma_h$ is $n$, not $n - h$, and the Bartlett weights decrease to $0$:
+    together they guarantee $\hat\Omega \ge 0$. With unit weights, an alternating series gives a
+    negative variance (this is a test).
+  \item $k = 0$ gives $\hat\Omega = \hat\gamma_0 = \frac{n-1}{n} s_Y^2$: the naive interval up to the divisor.
+  \item \emph{Bandwidth.} By default \code{hac\_ci} uses the rule of thumb
+    $k = \lfloor 4 (n/100)^{2/9} \rfloor$ of Newey and West~\cite{nw94}, i.e.\ $k = 3$ for $n = 50$ and
+    $k = 4$ for $n = 100$ to $200$. A larger $k$ captures more dependence (less bias) but adds noisy
+    high-lag terms (more variance); as the statement notes, a fixed $k$ is not a consistency
+    guarantee, so the coverage study varies $k$. Like the other Part~0 choices, $k$ must be fixed
+    before looking at real preview results.
+\end{itemize}
+
+\paragraph{Checks} (\code{tests/test\_inference.py}). Values computed by hand on $Y = (1, 2, 4, 5)$;
+agreement with a direct loop implementation of (3)--(4); the $k = 0$ identity above;
+$\hat\Omega \ge 0$ for every $k$ on an alternating series; on an AR(1) with $\phi = 0.5$ and
+$n = 200\,000$, $\hat\Omega$ is within 5\% of the true $\Omega = 4$ and $\hat\Omega / \hat\gamma_0$
+within 5\% of $(1+\phi)/(1-\phi) = 3$; invalid inputs (fewer than 2 values, missing values,
+$k \notin \{0, \dots, n-1\}$, level outside $(0, 1)$) raise an error.
+
+\paragraph{First application.} \code{pipeline.py} now prints both intervals.
+On the default synthetic panel (seed 0, $n = 180$): $\bar Y = 0.00327$, naive 95\% interval
+$[0.00220, 0.00434]$ (se $0.00055$), HAC with $k = 4$: $[0.00217, 0.00436]$ (se $0.00056$).
+For $k$ from $0$ to $12$ the HAC standard error stays within $0.00055$--$0.00056$, because this
+$Y_t$ is nearly uncorrelated (sample autocorrelations $0.00, 0.04, 0.00$ at lags 1--3), as already
+found in Section~\ref{sec:synthetic}. The two methods can only be told apart on a dependent design:
+that is the role of the Level~1 coverage study.
+
+%======================================================================
 \section{How we test everything on synthetic data}
 \label{sec:testing}
 %======================================================================
@@ -366,9 +421,9 @@ Part & Content & Status \\
 0 & Design choices (\code{config.py}) & draft, to confirm as a group \\
 1 & Rolling ridge pipeline (\code{pipeline.py}) & done, tested on synthetic data \\
   & Synthetic panel generator (\code{synthetic.py}) & done, checked \\
-  & Test suite (\code{tests/}, \code{pixi run test}) & done, 61 tests \\
+  & Test suite (\code{tests/}, \code{pixi run test}) & done, 84 tests \\
   & Shared $Y_t$ simulator & removed, to rebuild \\
-2 & Naive CLT and HAC intervals & to do \\
+2 & Naive CLT and HAC intervals (\code{inference.py}) & done, tested; coverage study to do \\
 3 & Block bootstrap, self-normalisation & to do \\
 4 & PPI, PPI++, Lynch--Wachter & to do \\
 5 & Market states, influential dates & to do \\
@@ -411,6 +466,14 @@ turnover. Each check was confirmed to fail when the corresponding bug is injecte
 $t$, ranking features across months, tuning the two models differently).
 The HAC cross-check, the PPI checks and the null-coverage check come with Parts 2--4.
 
+\paragraph{9 November 2026.}
+Part 2 intervals added in \code{scripts/inference.py} (Section~\ref{sec:part2}): \code{naive\_ci} and
+\code{hac\_ci} (Newey--West, Bartlett weights, rule-of-thumb bandwidth by default), both returning a
+common \code{Interval}. 23 tests in \code{tests/test\_inference.py}, including the HAC cross-check
+against a direct implementation and against the known long-run variance of an AR(1).
+\code{pipeline.py} now prints the naive and HAC intervals instead of the i.i.d.\ standard error alone.
+Next: rebuild the Level~1 $Y_t$ simulator, then the coverage study (naive vs HAC over $n$, $\phi$, $k$).
+
 %======================================================================
 \begin{thebibliography}{99}
 \bibitem{andrews91} D.~W.~K. Andrews. Heteroskedasticity and autocorrelation consistent covariance
@@ -429,6 +492,8 @@ The HAC cross-check, the PPI checks and the null-coverage check come with Parts 
   \emph{Journal of Finance}, 71(1):5--32, 2016.
 \bibitem{nw} W.~K. Newey and K.~D. West. A simple, positive semi-definite, heteroskedasticity and
   autocorrelation consistent covariance matrix. \emph{Econometrica}, 55(3):703--708, 1987.
+\bibitem{nw94} W.~K. Newey and K.~D. West. Automatic lag selection in covariance matrix estimation.
+  \emph{Review of Economic Studies}, 61(4):631--653, 1994.
 \bibitem{pr} D.~N. Politis and J.~P. Romano. The stationary bootstrap. \emph{Journal of the American
   Statistical Association}, 89(428):1303--1313, 1994.
 \bibitem{shao} X.~Shao. A self-normalized approach to confidence interval construction in time series.

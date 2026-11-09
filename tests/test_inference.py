@@ -1,0 +1,124 @@
+"""Naive and HAC confidence intervals: hand-checked values, properties of the formulas, input checks."""
+import numpy as np
+import pytest
+from inference import (
+    Interval,
+    autocovariance,
+    hac_ci,
+    long_run_variance,
+    naive_ci,
+    newey_west_lag,
+)
+
+Y = [1.0, 2.0, 4.0, 5.0]  # mean 3, deviations (-2, -1, 1, 2)
+
+
+def test_naive_by_hand():
+    # s^2 = (4 + 1 + 1 + 4) / 3 = 10/3, se = sqrt(10/3) / 2.
+    ci = naive_ci(Y)
+    se = np.sqrt(10 / 3) / 2
+    assert isinstance(ci, Interval)
+    assert ci.estimate == pytest.approx(3.0)
+    assert ci.se == pytest.approx(se)
+    assert ci.low == pytest.approx(3 - 1.959964 * se, rel=1e-6)
+    assert ci.high == pytest.approx(3 + 1.959964 * se, rel=1e-6)
+    assert ci.width == pytest.approx(2 * 1.959964 * se, rel=1e-6)
+
+
+def test_level_sets_the_quantile():
+    se = naive_ci(Y).se
+    assert naive_ci(Y, level=0.90).width == pytest.approx(2 * 1.644854 * se, rel=1e-6)
+    assert naive_ci(Y, level=0.99).width > naive_ci(Y).width > naive_ci(Y, level=0.90).width
+
+
+def test_interval_is_centred_and_shrinks_like_sqrt_n():
+    y = np.random.default_rng(0).normal(size=50)
+    ci = naive_ci(y)
+    assert (ci.low + ci.high) / 2 == pytest.approx(y.mean())
+    # Four copies of the same data: same mean and almost the same s_Y, so width / 2.
+    big = naive_ci(np.tile(y, 4))
+    assert big.width == pytest.approx(ci.width / 2, rel=0.01)
+
+
+def test_autocovariance_by_hand():
+    # Divisor n = 4 for every lag, not n - h.
+    assert autocovariance(Y, 0) == pytest.approx(10 / 4)
+    assert autocovariance(Y, 1) == pytest.approx((2 - 1 + 2) / 4)   # (-1)(-2) + (1)(-1) + (2)(1)
+    assert autocovariance(Y, 2) == pytest.approx((-2 - 2) / 4)      # (1)(-2) + (2)(-1)
+    assert autocovariance(Y, 3) == pytest.approx(-4 / 4)            # (2)(-2)
+
+
+def test_long_run_variance_by_hand():
+    # k = 2: gamma_0 + 2 (2/3) gamma_1 + 2 (1/3) gamma_2 = 2.5 + 1 - 2/3.
+    assert long_run_variance(Y, 2) == pytest.approx(2.5 + 4 / 3 * 0.75 - 2 / 3)
+
+
+def test_long_run_variance_matches_a_direct_loop():
+    """Formulas (3)-(4) written as plainly as possible, as an independent implementation."""
+    y = np.random.default_rng(1).normal(size=37)
+    n, k, m = len(y), 5, y.mean()
+    gamma = [sum((y[t] - m) * (y[t - h] - m) for t in range(h, n)) / n for h in range(k + 1)]
+    direct = gamma[0] + 2 * sum((1 - h / (k + 1)) * gamma[h] for h in range(1, k + 1))
+    assert long_run_variance(y, k) == pytest.approx(direct)
+
+
+def test_hac_with_no_lags_is_naive_up_to_the_divisor():
+    # k = 0: Omega = gamma_0 = (n - 1)/n s^2, so se_HAC = sqrt((n - 1)/n) se_naive.
+    y = np.random.default_rng(2).normal(size=30)
+    assert hac_ci(y, k=0).se == pytest.approx(np.sqrt(29 / 30) * naive_ci(y).se)
+    assert hac_ci(y, k=0).estimate == naive_ci(y).estimate
+
+
+def test_bartlett_weights_keep_the_variance_non_negative():
+    # Alternating series: strongly negative autocovariances. Unweighted sums would go below 0
+    # (k = 1: gamma_0 + 2 gamma_1 < 0), Bartlett weights must not.
+    y = np.tile([1.0, -1.0], 20)
+    assert autocovariance(y, 0) + 2 * autocovariance(y, 1) < 0
+    for k in range(len(y)):
+        assert long_run_variance(y, k) >= -1e-12
+
+
+def test_hac_recovers_the_long_run_variance_of_an_ar1():
+    # AR(1) with unit innovations: Omega = 1 / (1 - phi)^2 = 4 for phi = 0.5, gamma_0 = 4/3.
+    rng = np.random.default_rng(3)
+    phi, n = 0.5, 200_000
+    e = rng.normal(size=n)
+    y = np.empty(n)
+    y[0] = e[0] / np.sqrt(1 - phi ** 2)
+    for t in range(1, n):
+        y[t] = phi * y[t - 1] + e[t]
+    assert long_run_variance(y, 60) == pytest.approx(4.0, rel=0.05)
+    # The naive variance misses the dependence by the factor (1 + phi) / (1 - phi) = 3.
+    assert long_run_variance(y, 60) / autocovariance(y, 0) == pytest.approx(3.0, rel=0.05)
+
+
+def test_hac_uses_the_rule_of_thumb_by_default():
+    y = np.random.default_rng(4).normal(size=180)
+    assert newey_west_lag(180) == 4
+    assert hac_ci(y) == hac_ci(y, k=4)
+    assert newey_west_lag(2) == 1  # never k >= n
+
+
+def test_constant_series_gives_a_zero_width_interval():
+    ci = hac_ci(np.full(10, 0.5), k=2)
+    assert ci.se == 0 and ci.low == ci.high == 0.5
+
+
+@pytest.mark.parametrize('bad', [[1.0], [], [1.0, np.nan, 2.0], [1.0, np.inf], [[1.0, 2.0], [3.0, 4.0]]])
+def test_invalid_series_are_rejected(bad):
+    with pytest.raises(ValueError):
+        naive_ci(bad)
+    with pytest.raises(ValueError):
+        hac_ci(bad, k=0)
+
+
+@pytest.mark.parametrize('k', [-1, 4, 10, 1.5])
+def test_invalid_bandwidths_are_rejected(k):
+    with pytest.raises(ValueError):
+        long_run_variance(Y, k)
+
+
+@pytest.mark.parametrize('level', [0, 1, 95])
+def test_invalid_levels_are_rejected(level):
+    with pytest.raises(ValueError):
+        naive_ci(Y, level=level)
