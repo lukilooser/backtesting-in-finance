@@ -5,6 +5,7 @@ from inference import (
     Interval,
     autocovariance,
     hac_ci,
+    known_variance_ci,
     long_run_variance,
     naive_ci,
     newey_west_lag,
@@ -104,7 +105,15 @@ def test_constant_series_gives_a_zero_width_interval():
     assert ci.se == 0 and ci.low == ci.high == 0.5
 
 
-@pytest.mark.parametrize('bad', [[1.0], [], [1.0, np.nan, 2.0], [1.0, np.inf], [[1.0, 2.0], [3.0, 4.0]]])
+def test_known_variance_interval():
+    ci = known_variance_ci(Y, omega=4.0)
+    assert ci.estimate == pytest.approx(3.0)
+    assert ci.se == pytest.approx(1.0)   # sqrt(4 / 4)
+    with pytest.raises(ValueError):
+        known_variance_ci(Y, omega=-1.0)
+
+
+@pytest.mark.parametrize('bad',[[1.0], [], [1.0, np.nan, 2.0], [1.0, np.inf], [[1.0, 2.0], [3.0, 4.0]]])
 def test_invalid_series_are_rejected(bad):
     with pytest.raises(ValueError):
         naive_ci(bad)

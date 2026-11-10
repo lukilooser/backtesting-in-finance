@@ -2,6 +2,7 @@
 \usepackage[margin=2.5cm]{geometry}
 \usepackage{amsmath,amssymb}
 \usepackage{booktabs}
+\usepackage{graphicx}
 \usepackage{enumitem}
 \usepackage{algorithm}
 \usepackage{algpseudocode}
@@ -327,8 +328,8 @@ often each interval contains it. We test at three levels.
 
 \subsection{Level 1: interval methods on a simulated $Y_t$ series}
 Parts 2--3 only need a series $Y_1, \dots, Y_n$. We simulate it directly with a known mean $\theta$,
-using one shared function (a first version, \code{simulate\_y.py}, was written and checked, then removed
-to be rebuilt cleanly with the synthetic panel):
+using one shared function, \code{simulate\_y(YParams(), n, n\_series, seed)} in \code{scripts/simulate\_y.py},
+which returns an array with one independent series per row:
 \begin{align*}
   Y_t &= \theta + e_t, \qquad e_t = \phi\, e_{t-1} + s_t\, \varepsilon_t,\\
   s_t &\in \{s_{\text{calm}},\ \kappa\, s_{\text{calm}}\}
@@ -348,8 +349,16 @@ statement, and switching them off recovers the simple cases:
     $4+\delta$ finite moments assumed in Section 2.2.2; $\nu = \infty$ gives normal shocks.
 \end{itemize}
 $s_{\text{calm}}$ is set so that $\operatorname{sd}(Y_t) = \sigma$ exactly, using
-$\operatorname{Var}(e_t) = \E[s_t^2] / (1 - \phi^2)$. The autocorrelations are $\phi^h$.
-With $\phi = 0$, $\kappa = 1$, $\nu = \infty$ we get the i.i.d.\ normal case of Section 2.2.1.
+$\operatorname{Var}(e_t) = \E[s_t^2] / (1 - \phi^2)$ with $\E[s_t^2] = s_{\text{calm}}^2(1 - p + p\kappa^2)$;
+changing $\phi$ or the regimes therefore changes the dependence but not the scale.
+Since $s_t\varepsilon_t$ is serially uncorrelated, the autocorrelations are exactly $\phi^h$ and the
+long-run variance is known in closed form, $\Omega = \sigma^2 (1+\phi)/(1-\phi)$, which gives the oracle
+interval below. With $\phi = 0$, $\kappa = 1$, $\nu = \infty$ (\code{tail\_df=None}) we get the i.i.d.\
+normal case of Section 2.2.1.
+In code, the regimes start from their stationary law and $e_t$ from the right variance; 100 burn-in
+periods are discarded so that $e_t$ also has its stationary distribution. Regimes and shocks use
+separate random streams, so the same seed gives the same $s_t$ and $\varepsilon_t$ for every $\phi$
+(common random numbers, as in \code{synthetic.py}).
 
 \begin{center}
 \small
@@ -367,14 +376,19 @@ $\kappa$, $p$, $\pi_{\text{stay}}$ & 2, 0.2, 0.95 & volatile 20\% of the time, s
 
 \noindent\emph{Check} (5000 series of length 200, $\theta = 0.005$): simulated mean $0.0050$,
 sd $0.0100$, autocorrelations $0.29, 0.08, 0.02$ at lags 1--3 (target $0.30, 0.09, 0.03$; the gap
-is the usual small-sample bias), excess kurtosis $7.6$.
+is the usual small-sample bias of per-series autocorrelations), excess kurtosis $11.0$ (a noisy
+estimate: Student-$t_5$ shocks have no finite eighth moment). The tests in \code{tests/test\_simulate\_y.py}
+also check, on pooled series, the autocorrelations $\phi^h$ for $\phi \in \{-0.4, 0.3, 0.6\}$,
+$\operatorname{Var}(\sqrt n\,\bar Y) \approx \Omega$, a volatile share of $20\%$ with spells of 20 months,
+no excess kurtosis in the i.i.d.\ case, and the exact AR recursion across two values of $\phi$ with
+the same seed.
 For comparison, the $Y_t$ produced by the pipeline on the synthetic panel (rank weights) has sd
 $0.009$, lag-1 autocorrelation $-0.11$ and excess kurtosis $0.0$: the synthetic panel is milder than
 real markets, which is why the default simulator is deliberately harder.
 Since the interval methods are location--scale equivariant, $\sigma$ only sets the units.
 
-For each setting of $(\phi, \nu, \kappa)$, sample size $n \in \{50, 100, 200\}$ and interval method,
-we run $R = 2000$ replications and report
+For each setting of $(\phi, \nu, \kappa)$, sample size $n \in \{50, 100, 180, 200\}$ ($180$ is our real
+preview) and interval method, we run $R = 2000$ replications and report
 \[
   \widehat{\text{coverage}} = \frac1R \sum_{r=1}^R \mathbf 1\{\theta \in \mathrm{CI}_r\},
   \qquad \text{mean width} = \frac1R \sum_{r=1}^R |\mathrm{CI}_r|.
@@ -382,6 +396,77 @@ we run $R = 2000$ replications and report
 With $R = 2000$, the Monte Carlo standard error of a coverage near $95\%$ is
 $\sqrt{0.95 \cdot 0.05 / 2000} \approx 0.5$ percentage points. A good method has coverage close to
 $95\%$ \emph{and} a small width; under-coverage is the worse failure.
+
+\subsubsection*{Level 1 results: naive versus HAC}
+\label{sec:level1-results}
+Implemented in \code{scripts/coverage.py} (\code{pixi run python scripts/coverage.py}, about 20 seconds;
+results in \code{data/results/coverage\_level1.csv}, settings in the \code{.json} of the same name).
+Five designs switch the ingredients on one at a time: \emph{iid} ($\phi = 0$, $\kappa = 1$, normal),
+\emph{ar} ($\phi = 0.3$), \emph{ar\_tails} ($+\,t_5$ shocks), \emph{full} ($+$ regimes: the default
+simulator) and \emph{strong\_ar} (full with $\phi = 0.6$). Methods: naive; HAC with $k \in \{1,2,4,8\}$;
+HAC with the rule-of-thumb $k$ ($3$ for $n = 50$, $4$ otherwise); and an \emph{oracle} interval
+$\bar Y \pm 1.96\sqrt{\Omega/n}$ with the true $\Omega$ (\code{known\_variance\_ci}), only possible in
+simulation. All methods are applied to the same 2000 series in each cell, and the same seed is used for
+every cell. This makes differences between methods and designs precise, but cells that share shocks
+also share their Monte Carlo error (e.g.\ the three designs with $t_5$ shocks).
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{@{}llrrrrrrr@{}}
+\toprule
+Design & $n$ & naive & $k{=}1$ & $k{=}2$ & $k{=}4$ & $k{=}8$ & rule & oracle \\
+\midrule
+iid        & 50  & 94.6 & 93.9 & 93.0 & 91.5 & 88.7 & 92.5 & 95.0 \\
+           & 180 & 95.2 & 95.0 & 94.6 & 94.2 & 94.4 & 94.2 & 95.4 \\
+ar         & 50  & 84.6 & 87.8 & 88.8 & 89.0 & 87.0 & 89.0 & 95.2 \\
+           & 180 & 85.6 & 90.4 & 91.9 & 93.1 & 93.1 & 93.1 & 95.6 \\
+ar\_tails  & 50  & 85.2 & 88.6 & 89.8 & 89.6 & 87.4 & 89.7 & 96.6 \\
+           & 180 & 84.6 & 89.3 & 91.1 & 92.2 & 92.4 & 92.2 & 95.5 \\
+full       & 50  & 84.6 & 88.0 & 89.4 & 89.4 & 87.2 & 89.2 & 95.0 \\
+           & 180 & 85.3 & 89.6 & 91.2 & 92.4 & 93.0 & 92.4 & 95.3 \\
+strong\_ar & 50  & 65.8 & 75.5 & 79.8 & 83.1 & 83.5 & 81.6 & 95.3 \\
+           & 180 & 66.6 & 77.9 & 83.0 & 87.9 & 90.6 & 87.9 & 95.3 \\
+\bottomrule
+\end{tabular}
+\caption{Coverage (\%) of nominal 95\% intervals, $R = 2000$ (Monte Carlo se $\approx 0.5$ points).
+$n = 100$ and $200$ are in the CSV and in Figure~\ref{fig:coverage}; they lie between and close to $180$.}
+\label{tab:coverage}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{figures/coverage_level1.pdf}
+\caption{Coverage of each method, one panel per design, one line per $n$. Dashed: nominal 95\%.}
+\label{fig:coverage}
+\end{figure}
+
+\paragraph{What we learn.}
+\begin{itemize}[nosep]
+  \item \emph{The naive interval fails as soon as $Y_t$ is autocorrelated}, by the amount theory
+    predicts (Section~\ref{sec:part2}): about $85\%$ for $\phi = 0.3$ (predicted $85\%$) and $66\%$ for
+    $\phi = 0.6$ (predicted $P(|Z| < 1.96\sqrt{0.4/1.6}) = 67\%$), whatever $n$: more data does not
+    fix a wrong standard error.
+  \item \emph{HAC repairs part of the gap, but under-covers at every $n$ we consider.} With $\phi = 0.3$
+    and $n = 180$ the best fixed $k$ reaches $93\%$, and the rule of thumb $92$--$93\%$; at $n = 50$ no $k$
+    exceeds $90\%$. With $\phi = 0.6$ the best $k$ reaches only $83.5\%$ at $n = 50$ and $90.6\%$ at $n = 180$. The oracle covers $95\%$ in every cell,
+    so the shortfall comes from \emph{estimating} $\Omega$ (truncation at lag $k$ and downward small-sample
+    bias of $\hat\gamma_h$), not from the normal approximation, even with heavy tails and regimes.
+  \item \emph{The choice of $k$ is a real trade-off.} Under i.i.d.\ data, extra lags only add noise
+    ($88.7\%$ for $k = 8$ at $n = 50$). Under strong dependence, larger $k$ is needed ($90.6\%$ for $k = 8$
+    at $n = 180$, against $87.9\%$ for the rule). The best $k$ grows with both $\phi$ and $n$; no single
+    fixed $k$ is right everywhere, as the statement warns.
+  \item \emph{Heavy tails and volatility regimes matter little here} once $\phi$ is fixed: \emph{ar},
+    \emph{ar\_tails} and \emph{full} give similar coverage. Serial correlation is the main enemy.
+  \item \emph{Width.} Under-coverage comes with intervals that are too narrow. On the full design at
+    $n = 180$, the mean widths (in units of $10^{-4}$) are $28.7$ (naive), $35.8$ (HAC, rule) and $39.8$
+    (oracle); at $n = 50$: $52.8$, $62.2$ and $75.5$.
+\end{itemize}
+\noindent For our preview ($n = 180$), a nominal 95\% HAC interval should be read as roughly a 92\%
+interval if $Y_t$ is as dependent as the default simulator, and less if it is more persistent.
+This motivates Part~3 (studentized block bootstrap, self-normalisation), which aims at better
+calibration in short dependent samples, and the Level~2 check of how dependent the pipeline's $Y_t$
+really is.
 
 \subsection{Level 2: end-to-end with the synthetic panel}
 Here the whole chain (data $\to$ pipeline $\to$ $Y_t$ $\to$ interval) is tested.
@@ -421,9 +506,10 @@ Part & Content & Status \\
 0 & Design choices (\code{config.py}) & draft, to confirm as a group \\
 1 & Rolling ridge pipeline (\code{pipeline.py}) & done, tested on synthetic data \\
   & Synthetic panel generator (\code{synthetic.py}) & done, checked \\
-  & Test suite (\code{tests/}, \code{pixi run test}) & done, 84 tests \\
-  & Shared $Y_t$ simulator & removed, to rebuild \\
-2 & Naive CLT and HAC intervals (\code{inference.py}) & done, tested; coverage study to do \\
+  & Test suite (\code{tests/}, \code{pixi run test}) & done, 110 tests \\
+  & Level 1 $Y_t$ simulator (\code{simulate\_y.py}) & done, checked \\
+2 & Naive CLT and HAC intervals (\code{inference.py}) & done, tested \\
+  & Level 1 coverage study (\code{coverage.py}) & done (Section~\ref{sec:level1-results}) \\
 3 & Block bootstrap, self-normalisation & to do \\
 4 & PPI, PPI++, Lynch--Wachter & to do \\
 5 & Market states, influential dates & to do \\
@@ -473,6 +559,65 @@ common \code{Interval}. 23 tests in \code{tests/test\_inference.py}, including t
 against a direct implementation and against the known long-run variance of an AR(1).
 \code{pipeline.py} now prints the naive and HAC intervals instead of the i.i.d.\ standard error alone.
 Next: rebuild the Level~1 $Y_t$ simulator, then the coverage study (naive vs HAC over $n$, $\phi$, $k$).
+
+\paragraph{10 November 2026.}
+Parts 0--2 merged into \code{main} after the meeting with the supervisors.
+Level~1 simulator rebuilt as \code{scripts/simulate\_y.py} (\code{YParams}, \code{simulate\_y}): AR(1),
+persistent volatility regimes and Student-$t$ shocks, with sd fixed to $\sigma$, known long-run variance
+and common random numbers across designs. Oracle interval \code{known\_variance\_ci} added to
+\code{inference.py}. Level~1 coverage study in \code{scripts/coverage.py}: five designs,
+$n \in \{50, 100, 180, 200\}$, naive, HAC ($k = 1, 2, 4, 8$, rule of thumb) and oracle, $R = 2000$
+(Section~\ref{sec:level1-results}). Main finding: the naive interval covers about $85\%$ for $\phi = 0.3$;
+HAC improves this to $89$--$93\%$ but under-covers at every $n$, and the oracle's $95\%$ shows that the
+gap comes from estimating $\Omega$. \code{matplotlib} added to the environment for the figure.
+26 new tests (110 in total).
+
+\subsection*{Next tasks}
+\label{sec:next}
+Ordered roughly by dependency; A and B continue Part~2, C to E can proceed in parallel.
+\begin{enumerate}[label=\Alph*., leftmargin=*, itemsep=0.3em]
+  \item \textbf{Calibration with $Y_t$ only} (statement 3.1).
+    \begin{enumerate}[label=\arabic*., nosep]
+      \item Studentized stationary bootstrap (Politis--Romano) in \code{inference.py}: resample blocks
+        of geometric length, recompute the mean and its HAC se, use quantiles of the studentized means.
+      \item Study the effect of the mean block length on coverage and width.
+      \item Optional: self-normalised interval (Shao, corrected version).
+      \item Add these methods to \code{coverage.py} and compare with naive, HAC and oracle.
+      \item Optional: automatic bandwidth (Andrews 1991) in place of the rule of thumb.
+    \end{enumerate}
+  \item \textbf{End-to-end validation (Level 2).}
+    \begin{enumerate}[label=\arabic*., nosep]
+      \item Measure the dependence of the pipeline's $Y_t$ under the panel's knobs (persistent regimes,
+        \code{market\_ar}, time-varying signal), to know which Level~1 design is realistic.
+      \item Oracle run: average $Y_t$ over several very long panels to approximate $\theta^*$.
+      \item End-to-end coverage: $R$ fresh panels $\to$ pipeline $\to$ intervals (about 7 s per run).
+    \end{enumerate}
+  \item \textbf{Data outside the preview} (statement 3.2).
+    \begin{enumerate}[label=\arabic*., nosep]
+      \item Auxiliary predictor $f(B_t, R_t)$ of $Y_t$ from baseline information on all dates.
+      \item PPI ($\lambda = 1$) and PPI++ (tuned $\lambda$) mean estimators.
+      \item Lynch--Wachter with a few baseline summaries.
+      \item Dependent-data version: joint long-run covariances.
+      \item Comparison at equal total preview budget.
+    \end{enumerate}
+  \item \textbf{Financial diagnostics} (statement 3.3).
+    \begin{enumerate}[label=\arabic*., nosep]
+      \item Market states $S_t$ (low/high volatility, thresholds fixed in advance) and $\theta(s)$.
+      \item Sensitivity to removing blocks of influential dates.
+    \end{enumerate}
+  \item \textbf{Real data.}
+    \begin{enumerate}[label=\arabic*., nosep]
+      \item Confirm the Part~0 choices as a group, including the HAC bandwidth rule.
+      \item Obtain WRDS access and download the panel.
+      \item Run the pipeline and all intervals on the real preview.
+    \end{enumerate}
+  \item \textbf{Deliverables} (statement 4).
+    \begin{enumerate}[label=\arabic*., nosep]
+      \item Preview-budget frontier: coverage and width against preview length, per method.
+      \item Map of when outside data improve precision.
+      \item Final report.
+    \end{enumerate}
+\end{enumerate}
 
 %======================================================================
 \begin{thebibliography}{99}

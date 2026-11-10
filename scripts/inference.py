@@ -86,6 +86,18 @@ def newey_west_lag(n):
     return min(math.floor(4 * (n / 100) ** (2 / 9)), n - 1)
 
 
+def known_variance_ci(y, omega, level=0.95):
+    """Benchmark interval Y_bar +/- z sqrt(omega / n) with the TRUE long-run variance omega.
+
+    Only possible in simulations. Comparing it with hac_ci separates the error due to estimating
+    Omega from the error of the normal approximation itself.
+    """
+    y = _series(y)
+    if omega < 0:
+        raise ValueError(f'omega must be non-negative, got {omega}')
+    return _normal_interval(y.mean(), np.sqrt(omega / len(y)), level)
+
+
 def hac_ci(y, k=None, level=0.95):
     """CLT interval with a HAC standard error: Y_bar +/- z sqrt(Omega_hat / n), formula (5).
 
