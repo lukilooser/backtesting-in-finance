@@ -6,7 +6,10 @@ In code: panel, baseline, additional = simulate_panel(PanelParams(signal_scale=0
 Model (row yyyymm = t holds features known at the end of t and the return of t+1):
     x_{i,t,k}   = rho x_{i,t-1,k} + sqrt(1 - rho^2) e_{i,t,k}        features, stationary N(0, 1)
     m_{t+1}     = mu + phi (m_t - mu) + sigma_{t+1} eta_{t+1}         market return, two volatility regimes
-    r_{i,t+1}   = beta_i m_{t+1} + sum_k lambda_k x_{i,t,k} + s_idio xi_{i,t+1}
+    r_{i,t+1}   = beta_i m_{t+1} + sum_k lambda_{k,t} x_{i,t,k} + s_idio xi_{i,t+1}
+    lambda_{k,t} = lambda_k for baseline features and lambda_k (1 + s u_t) for additional ones, where
+    u_t = rho_s u_{t-1} + sqrt(1 - rho_s^2) nu_t is stationary N(0, 1): the payoff of Z varies over time
+    with persistence rho_s = signal_ar and relative sd s = signal_vol (0: constant loadings).
 Additional feature k is correlated with baseline feature (k mod n_baseline) with correlation corr_zb.
 The defaults reproduce the design in report/notes.tex (Section "Synthetic panel").
 """
@@ -42,6 +45,10 @@ class PanelParams:
     baseline_loadings: tuple = (0.003, -0.002)
     additional_loadings: tuple = (0.004, 0.003)
     signal_scale: float = 1.0
+    # Time-varying payoff of Z (see the model above). It is what makes Y_t autocorrelated: the
+    # market and its regimes are hedged by the long-short books. signal_vol > 1 lets the sign flip.
+    signal_vol: float = 0.0
+    signal_ar: float = 0.9
 
     # Market return: mean, AR(1) coefficient, and a two-state volatility regime chain.
     # The volatile state has stationary probability p_volatile and stays with probability
@@ -74,7 +81,7 @@ class PanelParams:
             raise ValueError('more baseline loadings than baseline features')
         if len(self.additional_loadings) > self.n_additional:
             raise ValueError('more additional loadings than additional features')
-        if not -1 < self.feature_ar < 1 or not -1 < self.market_ar < 1:
+        if not all(-1 < a < 1 for a in (self.feature_ar, self.market_ar, self.signal_ar)):
             raise ValueError('AR coefficients must lie in (-1, 1)')
         if not -1 <= self.corr_zb <= 1:
             raise ValueError('corr_zb must lie in [-1, 1]')
@@ -84,8 +91,10 @@ class PanelParams:
             raise ValueError('p_volatile must lie in (0, 1) and volatile_stay in [0, 1]')
         if self.calm_to_volatile > 1:
             raise ValueError('volatile_stay too low for this p_volatile (calm -> volatile probability > 1)')
-        if min(self.calm_vol, self.volatile_vol, self.idio_vol) < 0 or self.beta_low > self.beta_high:
-            raise ValueError('volatilities must be non-negative and beta_low <= beta_high')
+        if min(self.calm_vol, self.volatile_vol, self.idio_vol, self.signal_vol) < 0:
+            raise ValueError('volatilities (incl. signal_vol) must be non-negative')
+        if self.beta_low > self.beta_high:
+            raise ValueError('beta_low must not exceed beta_high')
         if self.tail_df is not None and self.tail_df <= 2:
             raise ValueError('tail_df must exceed 2 for finite variance')
         for name in ('baseline_loadings', 'additional_loadings'):
@@ -131,8 +140,9 @@ def simulate_panel(params=None, seed=0):
     signal_scale=1 differ only in the loadings.
     """
     p = PanelParams() if params is None else params
-    feat_rng, regime_rng, market_rng, idio_rng, beta_rng, missing_rng = (
-        np.random.default_rng(s) for s in np.random.SeedSequence(seed).spawn(6))
+    # The first six streams are those of earlier versions, so old seeds give the same panels.
+    feat_rng, regime_rng, market_rng, idio_rng, beta_rng, missing_rng, signal_rng = (
+        np.random.default_rng(s) for s in np.random.SeedSequence(seed).spawn(7))
     months = pd.period_range(pd.Period(str(p.start), 'M'), pd.Period(str(p.end), 'M'), freq='M')
     n_t, n_s, n_b, n_z = len(months), p.n_stocks, p.n_baseline, p.n_additional
 
@@ -159,8 +169,18 @@ def simulate_panel(params=None, seed=0):
     for t in range(1, n_t):
         market[t] = p.market_mean + p.market_ar * (market[t - 1] - p.market_mean) + sigma[t] * eta[t]
 
+    # Payoff state u_t of the additional features: stationary AR(1) with unit variance.
+    nu = signal_rng.standard_normal(n_t)
+    u_signal = np.empty(n_t)
+    u_signal[0] = nu[0]
+    for t in range(1, n_t):
+        u_signal[t] = p.signal_ar * u_signal[t - 1] + np.sqrt(1 - p.signal_ar ** 2) * nu[t]
+    lam = p.loadings()
+    lam_z = np.where(np.arange(n_b + n_z) >= n_b, lam, 0.0)
+
     beta = beta_rng.uniform(p.beta_low, p.beta_high, n_s)
-    ret = (beta[None, :] * market[:, None] + x @ p.loadings()
+    ret = (beta[None, :] * market[:, None] + x @ lam
+           + p.signal_vol * u_signal[:, None] * (x @ lam_z)
            + p.idio_vol * unit_shocks(idio_rng, (n_t, n_s), p.tail_df))
     ret = np.maximum(ret, RETURN_FLOOR)
 

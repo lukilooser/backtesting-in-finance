@@ -47,6 +47,31 @@ def test_return_equation_without_noise():
     np.testing.assert_allclose(panel.target_ret_1m, expected)
 
 
+def test_signal_vol_zero_reproduces_constant_loadings(small_params):
+    """s = 0 ignores signal_ar; s > 0 changes the returns only (common random numbers)."""
+    panel, b, z = simulate_panel(small_params, seed=0)
+    assert simulate_panel(dataclasses.replace(small_params, signal_ar=0.3), seed=0)[0].equals(panel)
+    varying = simulate_panel(dataclasses.replace(small_params, signal_vol=1.0), seed=0)[0]
+    assert varying[b + z].equals(panel[b + z])
+    assert not np.allclose(varying.target_ret_1m, panel.target_ret_1m)
+
+
+def test_time_varying_payoff_of_z():
+    """Without noise, r - mu - lambda_b' b = (1 + s u_t) lambda_z' z (only Z's payoff varies): recover
+    u_t and check it is a stationary N(0, 1) AR(1) with coefficient signal_ar (3600 months;
+    tolerances are about 3 standard errors)."""
+    s, rho = 0.5, 0.9
+    p = PanelParams(n_stocks=1, start=180001, end=209912, calm_vol=0, volatile_vol=0, idio_vol=0,
+                    beta_low=1, beta_high=1, missing_additional=0, signal_vol=s, signal_ar=rho)
+    panel, b, z = simulate_panel(p, seed=4)
+    lam = p.loadings()
+    base = panel[b].to_numpy() @ lam[:p.n_baseline]
+    payoff_z = panel[z].to_numpy() @ lam[p.n_baseline:]
+    u = (((panel.target_ret_1m.to_numpy() - p.market_mean - base) / payoff_z) - 1) / s
+    assert abs(u.mean()) < 0.25 and u.std() == pytest.approx(1, rel=0.1)
+    assert np.corrcoef(u[1:], u[:-1])[0, 1] == pytest.approx(rho, abs=0.03)
+
+
 @pytest.fixture(scope='module')
 def long_panel():
     """Long, wide panel for statistical checks (tolerances are several standard errors)."""
@@ -122,7 +147,7 @@ def test_heavy_tails_keep_unit_variance_and_floor_returns():
     {'corr_zb': 1.5}, {'tail_df': 2}, {'start': 199513}, {'end': 199412},
     {'feature_ar': 1.0}, {'market_ar': -1.0}, {'missing_additional': 1.0},
     {'p_volatile': 0.6, 'volatile_stay': 0.0}, {'p_volatile': 0.0}, {'n_stocks': 0},
-    {'idio_vol': -0.1}, {'beta_low': 2.0},
+    {'idio_vol': -0.1}, {'beta_low': 2.0}, {'signal_vol': -0.5}, {'signal_ar': 1.0},
 ])
 def test_invalid_params_are_rejected(kwargs):
     with pytest.raises(ValueError):

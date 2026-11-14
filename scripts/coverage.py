@@ -3,6 +3,7 @@
 Run: pixi run python scripts/coverage.py [--reps 2000] [--seed 0]
      -> data/results/coverage_level1.csv (+ .json with the designs) and report/figures/coverage_level1.pdf
 In code: coverage(YParams(phi=0.6), n=100, n_rep=500)   ->  one row per interval method
+         score(y, theta, methods)   ->  the same table for any series y with known mean (Level 2)
 
 For every design and sample size n, simulate n_rep series with simulate_y, compute every interval
 on each series and report the share of intervals containing theta (coverage, target 95%), its
@@ -46,18 +47,31 @@ def methods(params, n, lags=LAGS):
     return out
 
 
-def coverage(params, n, n_rep=2000, seed=0, level=0.95, lags=LAGS):
-    """Coverage, its Monte Carlo standard error and the mean width of every method, as a DataFrame."""
-    y = simulate_y(params, n, n_rep, seed)
+def score(y, theta, methods, level=0.95):
+    """Score every interval method on the series y (array n_rep x n) whose true mean is theta.
+
+    Works for any source of series: the Level 1 simulator here, the pipeline run on fresh synthetic
+    panels in Level 2. `methods` is {name: (k, function y -> Interval)} as returned by methods().
+    Besides coverage, its Monte Carlo se and the mean width, it reports the decision each interval
+    implies: buy (interval above 0), don't buy (below 0), and wrong call (a decision whose sign
+    contradicts theta). Undecided intervals are neither.
+    """
     rows = []
-    for name, (k, method) in methods(params, n, lags).items():
-        bounds = np.array([method(series, level=level)[2:] for series in y])  # (low, high) per series
-        hit = (bounds[:, 0] <= params.theta) & (params.theta <= bounds[:, 1])
-        rate = hit.mean()
+    for name, (k, method) in methods.items():
+        low, high = np.array([method(series, level=level)[2:] for series in y]).T
+        rate = ((low <= theta) & (theta <= high)).mean()
+        buy, dont_buy = low > 0, high < 0
+        wrong = (buy & (theta <= 0)) | (dont_buy & (theta >= 0))
         rows.append({'method': name, 'k': k, 'coverage': rate,
-                     'mc_se': np.sqrt(rate * (1 - rate) / n_rep),
-                     'mean_width': (bounds[:, 1] - bounds[:, 0]).mean()})
+                     'mc_se': np.sqrt(rate * (1 - rate) / len(y)),
+                     'mean_width': (high - low).mean(),
+                     'buy': buy.mean(), 'dont_buy': dont_buy.mean(), 'wrong_call': wrong.mean()})
     return pd.DataFrame(rows)
+
+
+def coverage(params, n, n_rep=2000, seed=0, level=0.95, lags=LAGS):
+    """score() on n_rep series from the Level 1 simulator, with every method of methods()."""
+    return score(simulate_y(params, n, n_rep, seed), params.theta, methods(params, n, lags), level)
 
 
 def run_study(designs=None, sample_sizes=SAMPLE_SIZES, n_rep=2000, seed=0):
@@ -65,7 +79,8 @@ def run_study(designs=None, sample_sizes=SAMPLE_SIZES, n_rep=2000, seed=0):
     designs = DESIGNS if designs is None else designs
     tables = [coverage(params, n, n_rep, seed).assign(design=name, n=n)
               for name, params in designs.items() for n in sample_sizes]
-    return pd.concat(tables, ignore_index=True)[['design', 'n', 'method', 'k', 'coverage', 'mc_se', 'mean_width']]
+    columns = ['design', 'n', 'method', 'k', 'coverage', 'mc_se', 'mean_width', 'buy', 'dont_buy', 'wrong_call']
+    return pd.concat(tables, ignore_index=True)[columns]
 
 
 def plot(results, path, level=0.95):

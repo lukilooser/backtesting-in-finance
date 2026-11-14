@@ -112,14 +112,23 @@ Feature groups & baseline: Price; additional: Analyst + Event & \code{download\_
 
 %======================================================================
 \section{Data}
+\label{sec:data}
 %======================================================================
 
-\subsection{Real data (not yet available)}
+\subsection{Real data}
 \code{scripts/download\_monthly.py} builds \code{data/monthly/panel.parquet}: one row per
 historical S\&P~500 stock and month \code{yyyymm}, with the features known at the end of that
 month and \code{target\_ret\_1m}, the CRSP return of the \emph{next} month.
-It needs a WRDS login with Duo Push, which we do not have yet; until a group member downloads it,
-all development uses synthetic data.
+It needs a WRDS login with Duo Push. The panel was downloaded on 10 November 2026 (licensed data:
+\code{data/} is never committed).
+
+\paragraph{Quality check (no results looked at).} About 500 stocks per month over the 2000--2019
+preview, 0.05\% missing next-month returns, 45 baseline and 26 additional features. Some features are
+almost empty in the preview: \code{ChNAnalyst} 0\%, \code{AgeIPO} 1\%, \code{sfe} 3\%,
+\code{Recomm\_ShortInterest} 4\% (additional); \code{IndRetBig}, \code{MomRev}, \code{FirmAgeMom} 2--4\%
+(baseline). The coverage of the additional features falls from 70\% (2000) to 65\% (2019).
+A minimum-coverage rule for features is therefore a Part~0 choice, to fix before any real-data result
+is computed. The pipeline has not been run on real data.
 
 \subsection{Synthetic panel}
 \label{sec:synthetic}
@@ -158,12 +167,21 @@ Field & Default & Effect \\
 \code{volatile\_stay} & 0.2 & persistence of the volatile regime; $0.2$ = i.i.d., $0.95$ = spells of 20 months \\
 \code{market\_ar} & 0 & AR(1) coefficient of the market return \\
 \code{tail\_df} & normal & Student-$t$ market and idiosyncratic shocks, scaled to unit variance \\
+\code{signal\_vol} & 0 & $s$: time-varying payoff of $Z$, $\lambda_{z,t} = \lambda_z (1 + s\,u_t)$ (below) \\
+\code{signal\_ar} & 0.9 & persistence $\rho_s$ of $u_t$ \\
 \bottomrule
 \end{tabular}
 \end{center}
 Every model component draws from its own random stream, so two panels with the same seed share their
 shocks: e.g.\ \code{signal\_scale} $= 0$ and $1$ have identical features and differ only in returns.
 This makes comparisons across knob settings much less noisy.
+
+\paragraph{Time-varying payoff of $Z$.} With \code{signal\_vol} $= s > 0$ the additional loadings
+become $\lambda_{z,t} = \lambda_z(1 + s\,u_t)$, where $u_t = \rho_s u_{t-1} + \sqrt{1-\rho_s^2}\,\nu_t$
+is a stationary $N(0,1)$ AR(1) common to all stocks: $Z$ pays more in some periods than in
+others, and these periods persist. The baseline loadings stay constant. $s = 0$ reproduces the
+earlier panels exactly (the new stream is drawn after the old ones), and $s > 1$ lets the sign of
+$Z$'s payoff flip. This is the knob that makes $Y_t$ dependent (Section~\ref{sec:testing}).
 
 \paragraph{Checks.} On long panels, the features have sd $1.000$ and lag-1 autocorrelation $0.900$,
 $\operatorname{corr}(z_1, b_1)$ equals \code{corr\_zb} to within $0.005$, 15.0\% of $Z$ is missing, an OLS
@@ -480,7 +498,59 @@ this average converges to $\theta^*$. Then:
   \item report coverage of the oracle $\theta^*$ and mean width.
 \end{enumerate}
 This also yields the realistic dependence structure of $Y_t$, which Level~1 only imitates.
-Running time is about 7 seconds per pipeline run, so a few hundred replications are feasible.
+Running time is about 2 seconds per pipeline run, and replications are independent, so a few
+hundred can run in parallel. \code{score} in \code{coverage.py} scores any set of series with known mean,
+so the Level~1 code is reused unchanged on the pipeline's $Y_t$.
+
+\paragraph{Which designs make $Y_t$ dependent.} Over 5 panels each ($n = 180$), lag-1 to lag-3
+autocorrelations of $Y_t$ stay within noise of $0$ and $\hat\Omega / \hat\gamma_0 \approx 1$ for the
+default panel, i.i.d.\ months (\code{feature\_ar = 0}, the statement's benchmark), an AR(1) market with
+$\phi = 0.5$, and persistent regimes. The long--short books hedge the market, and overlapping training
+windows move the coefficients too little to matter against the month's stock-level noise. $Y_t$
+becomes dependent only if the \emph{payoff of the signal} is persistent; without that, Level~2 would
+only test the i.i.d.\ case, where the naive interval is already right. With \code{signal\_vol}
+($\rho_s = 0.9$, 8 panels each, $n = 180$; se of an averaged autocorrelation about $0.03$):
+\begin{center}
+\small
+\begin{tabular}{@{}rccccccc@{}}
+\toprule
+$s$ & mean $Y_t$ & sd $Y_t$ & $\hat\rho_1$ & $\hat\rho_2$ & $\hat\rho_3$ & $\hat\rho_6$ & $\hat\Omega/\hat\gamma_0$ ($k=12$) \\
+\midrule
+0   & 0.0045 & 0.0082 & $-0.03$ & 0.04 & 0.01 & $-0.03$ & 0.8 \\
+0.5 & 0.0049 & 0.0087 & 0.06 & 0.13 & 0.09 & 0.02 & 1.6 \\
+1   & 0.0053 & 0.0101 & 0.28 & 0.32 & 0.25 & 0.13 & 3.3 \\
+2   & 0.0062 & 0.0145 & 0.58 & 0.55 & 0.46 & 0.26 & 5.4 \\
+\bottomrule
+\end{tabular}
+\end{center}
+The autocorrelations decay more slowly than an AR(1)'s (still $0.13$ at lag 6 for $s = 1$), so the
+rule-of-thumb $k = 4$ should under-cover more than in Level~1. The rise of the mean with $s$ in this
+table is noise (its se is about $0.0016$ at $s = 2$): the oracle runs below give the same $\theta^*$
+for every $s$.
+
+\paragraph{Oracle $\theta^*$.} \code{scripts/level2.py} (\code{pixi run python scripts/level2.py oracle},
+about 4 minutes on 14 cores) runs the pipeline on 40 independent panels of 1000 evaluation dates per
+design, with the default \code{Settings} except a later \code{preview\_end}, and seeds disjoint from
+those of the replications. The panels are independent, so se$(\theta^*)$ comes from the spread of the
+40 panel means, and $1000\,\widehat{\operatorname{Var}}(\text{panel mean})$ is a rough ($\pm 22\%$)
+estimate of $\Omega$. The error of $\theta^*$ is $\sqrt{180/40\,000} = 0.067$ preview standard
+errors, which lowers a 95\% coverage by about $0.03 \times 0.067^2$, i.e.\ nothing.
+\begin{center}
+\small
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+design & $\theta^*$ & se & sd $Y_t$ & $\hat\Omega$ & $\hat\Omega / \hat\gamma_0$ \\
+\midrule
+\code{iid} ($s = 0$)      & 0.00426 & 0.00004 & 0.0083 & $6.2 \times 10^{-5}$ & 0.9 \\
+\code{signal\_1} ($s = 1$) & 0.00414 & 0.00017 & 0.0107 & $1.1 \times 10^{-3}$ & 10 \\
+\code{signal\_2} ($s = 2$) & 0.00429 & 0.00030 & 0.0162 & $3.5 \times 10^{-3}$ & 13 \\
+\bottomrule
+\end{tabular}
+\end{center}
+So $s$ changes the dependence of $Y_t$ but not $\theta^*$ ($E[1 + s\,u_t] = 1$), which keeps the
+designs comparable. The dependence is much stronger than the $k = 12$ HAC ratio above suggested:
+with $\Omega/\gamma_0 \approx 10$ the naive se is about 3 times too small, so the naive interval
+should cover only about 45\%.
 
 \subsection{Level 3: varying the knobs}
 The same machinery answers the two outcomes of the statement (Section 4):
@@ -506,7 +576,7 @@ Part & Content & Status \\
 0 & Design choices (\code{config.py}) & draft, to confirm as a group \\
 1 & Rolling ridge pipeline (\code{pipeline.py}) & done, tested on synthetic data \\
   & Synthetic panel generator (\code{synthetic.py}) & done, checked \\
-  & Test suite (\code{tests/}, \code{pixi run test}) & done, 110 tests \\
+  & Test suite (\code{tests/}, \code{pixi run test}) & done, 127 tests \\
   & Level 1 $Y_t$ simulator (\code{simulate\_y.py}) & done, checked \\
 2 & Naive CLT and HAC intervals (\code{inference.py}) & done, tested \\
   & Level 1 coverage study (\code{coverage.py}) & done (Section~\ref{sec:level1-results}) \\
@@ -572,6 +642,22 @@ HAC improves this to $89$--$93\%$ but under-covers at every $n$, and the oracle'
 gap comes from estimating $\Omega$. \code{matplotlib} added to the environment for the figure.
 26 new tests (110 in total).
 
+\paragraph{14 November 2026.}
+Brandon's Level~1 (built the same day, in parallel) merged into Clement's: \code{coverage.py} now
+separates \code{score}, which scores any series with known mean, from the Level~1 simulation, so
+Level~2 reuses it; it also reports the decision each interval implies (buy, don't buy, wrong call).
+New tests: \code{score} checked by hand, and the positive control (naive coverage under AR(1) matches
+$2\Phi(1.96\sqrt{(1-\phi)/(1+\phi)}) - 1$ at $\phi = 0.3, 0.6$); 113 in total.
+Added the real-data quality check (Section~\ref{sec:data}) and the finding that the synthetic panel's
+$Y_t$ is uncorrelated unless the signal's payoff is persistent (task B1).
+Added that knob to \code{synthetic.py} (\code{signal\_vol}, \code{signal\_ar}); default panels are
+unchanged bit for bit. With $s = 1$, $Y_t$ has lag-1 autocorrelation $0.28$ and long memory. 4 new
+tests (117 in total), each confirmed to fail when the knob is broken.
+Level~2 runner \code{scripts/level2.py}: one pipeline run per seed on a panel covering exactly the
+preview, in parallel (one BLAS thread per process: 1.4 s instead of 2.5 s per run; parallel and serial
+results identical), and the oracle $\theta^*$ for three designs (task B2). $\theta^*$ does not depend on
+\code{signal\_vol}; $\Omega/\gamma_0 \approx 10$ at $s = 1$. 10 new tests (127 in total).
+
 \subsection*{Next tasks}
 \label{sec:next}
 Ordered roughly by dependency; A and B continue Part~2, C to E can proceed in parallel.
@@ -587,10 +673,11 @@ Ordered roughly by dependency; A and B continue Part~2, C to E can proceed in pa
     \end{enumerate}
   \item \textbf{End-to-end validation (Level 2).}
     \begin{enumerate}[label=\arabic*., nosep]
-      \item Measure the dependence of the pipeline's $Y_t$ under the panel's knobs (persistent regimes,
-        \code{market\_ar}, time-varying signal), to know which Level~1 design is realistic.
-      \item Oracle run: average $Y_t$ over several very long panels to approximate $\theta^*$.
-      \item End-to-end coverage: $R$ fresh panels $\to$ pipeline $\to$ intervals (about 7 s per run).
+      \item \emph{Done:} the dependence of the pipeline's $Y_t$ under the panel's knobs. Persistent
+        regimes and \code{market\_ar} leave $Y_t$ uncorrelated; the time-varying payoff
+        \code{signal\_vol} does not (Section~\ref{sec:testing}).
+      \item \emph{Done:} oracle $\theta^*$ from 40 panels of 1000 dates per design (Section~\ref{sec:testing}).
+      \item End-to-end coverage: $R$ fresh panels $\to$ pipeline $\to$ intervals (about 2 s per run, parallel).
     \end{enumerate}
   \item \textbf{Data outside the preview} (statement 3.2).
     \begin{enumerate}[label=\arabic*., nosep]

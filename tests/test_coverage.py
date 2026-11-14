@@ -1,14 +1,17 @@
 """Coverage study: output format, and the coverage results that theory predicts."""
+from statistics import NormalDist
+
 import numpy as np
 import pytest
-from coverage import DESIGNS, coverage, methods, run_study
+from coverage import DESIGNS, coverage, methods, run_study, score
+from inference import Interval
 from simulate_y import YParams
 
 
 def test_methods_and_output_columns():
     table = coverage(YParams(), n=50, n_rep=20)
     assert list(table.method) == ['naive', 'hac_k1', 'hac_k2', 'hac_k4', 'hac_k8', 'hac_rule', 'oracle']
-    assert list(table.columns) == ['method', 'k', 'coverage', 'mc_se', 'mean_width']
+    assert list(table.columns) == ['method', 'k', 'coverage', 'mc_se', 'mean_width', 'buy', 'dont_buy', 'wrong_call']
     assert table.set_index('method').k['hac_rule'] == 3
     assert ((table.coverage >= 0) & (table.coverage <= 1)).all()
 
@@ -47,3 +50,31 @@ def test_run_study_stacks_designs_and_sizes():
     out = run_study({'iid': DESIGNS['iid'], 'ar': DESIGNS['ar']}, sample_sizes=(20, 40), n_rep=10)
     assert len(out) == 2 * 2 * 7
     assert set(out.design) == {'iid', 'ar'} and set(out.n) == {20, 40}
+
+
+def test_score_by_hand():
+    """Four series whose intervals are fixed by hand: one per decision, theta = 0.5."""
+    bounds = {0: (0.2, 0.8), 1: (-0.5, -0.1), 2: (-0.3, 0.4), 3: (0.6, 0.9)}   # buy, don't buy, undecided, buy
+
+    def by_hand(series, level):
+        low, high = bounds[int(series[0])]
+        return Interval((low + high) / 2, 0.0, low, high)
+
+    row = score(np.arange(4.0)[:, None], 0.5, {'fixed': (None, by_hand)}).iloc[0]
+    assert row.coverage == 0.25                      # only (0.2, 0.8) contains 0.5
+    assert row.mc_se == pytest.approx(np.sqrt(0.25 * 0.75 / 4))
+    assert row.mean_width == pytest.approx((0.6 + 0.4 + 0.7 + 0.3) / 4)
+    assert (row.buy, row.dont_buy, row.wrong_call) == (0.5, 0.25, 0.25)  # don't buy is wrong as theta > 0
+    negative = score(np.arange(4.0)[:, None], -0.2, {'fixed': (None, by_hand)}).iloc[0]
+    assert negative.wrong_call == 0.5                # now the two buys are wrong
+
+
+@pytest.mark.parametrize('phi', [0.3, 0.6])
+def test_naive_coverage_matches_theory_under_ar1(phi):
+    """Positive control: the naive se is sqrt((1 - phi) / (1 + phi)) times the true one, so its 95%
+    interval covers 2 Phi(1.96 sqrt((1 - phi) / (1 + phi))) - 1 (85.0% at 0.3, 67.3% at 0.6)."""
+    z = NormalDist()
+    theory = 2 * z.cdf(z.inv_cdf(0.975) * np.sqrt((1 - phi) / (1 + phi))) - 1
+    p = YParams(phi=phi, vol_ratio=1.0, tail_df=None)
+    table = coverage(p, n=400, n_rep=2000, seed=4, lags=()).set_index('method')
+    assert table.coverage['naive'] == pytest.approx(theory, abs=0.03)
