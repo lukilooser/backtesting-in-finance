@@ -10,7 +10,8 @@ from simulate_y import YParams
 
 def test_methods_and_output_columns():
     table = coverage(YParams(), n=50, n_rep=20)
-    assert list(table.method) == ['naive', 'hac_k1', 'hac_k2', 'hac_k4', 'hac_k8', 'hac_rule', 'oracle']
+    assert list(table.method) == ['naive', 'hac_k1', 'hac_k2', 'hac_k4', 'hac_k8', 'hac_rule', 'hac_andrews',
+                                  'oracle']
     assert list(table.columns) == ['method', 'k', 'coverage', 'mc_se', 'mean_width', 'buy', 'dont_buy', 'wrong_call']
     assert table.set_index('method').k['hac_rule'] == 3
     assert ((table.coverage >= 0) & (table.coverage <= 1)).all()
@@ -48,8 +49,17 @@ def test_dependence_breaks_naive_and_hac_repairs_part_of_it():
 
 def test_run_study_stacks_designs_and_sizes():
     out = run_study({'iid': DESIGNS['iid'], 'ar': DESIGNS['ar']}, sample_sizes=(20, 40), n_rep=10)
-    assert len(out) == 2 * 2 * 7
+    assert len(out) == 2 * 2 * 8
     assert set(out.design) == {'iid', 'ar'} and set(out.n) == {20, 40}
+
+
+def test_andrews_reports_its_average_bandwidth_and_beats_the_rule_under_strong_dependence():
+    # phi = 0.6, n = 180: the rule keeps k = 4 while Andrews picks about 9 lags, closer to what
+    # the dependence needs, so it covers more (common random numbers: same series for both).
+    table = coverage(YParams(phi=0.6, vol_ratio=1.0, tail_df=None), n=180, n_rep=1000, seed=5,
+                     lags=()).set_index('method')
+    assert table.k['hac_andrews'] == pytest.approx(9, abs=0.8)
+    assert table.coverage['hac_andrews'] > table.coverage['hac_rule'] + 0.01
 
 
 def test_score_by_hand():

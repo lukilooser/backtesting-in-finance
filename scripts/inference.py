@@ -1,6 +1,7 @@
 """Confidence intervals for theta* = E[Y_t] from the series Y_1, ..., Y_n (statement, Sections 2.2, 3.1).
 
 In code: ci = hac_ci(out.y, k=4); ci.low, ci.high, ci.width
+         ci = hac_ci(out.y, k='andrews')            (bandwidth chosen from the data, Andrews 1991)
          ci = bootstrap_ci(out.y, block_length=6)   (studentised stationary block bootstrap)
 Every method returns an Interval, so simulation studies can treat all methods the same way.
 """
@@ -87,6 +88,26 @@ def newey_west_lag(n):
     return min(math.floor(4 * (n / 100) ** (2 / 9)), n - 1)
 
 
+def andrews_lag(y, max_rho=0.97):
+    """Data-driven bandwidth of Andrews (1991) for the Bartlett weights, with an AR(1) plug-in.
+
+    Approximates Y_t by an AR(1) with coefficient rho = gamma_1 / gamma_0 and uses the bandwidth that
+    minimises the mean squared error of Omega_hat under that approximation:
+        alpha = 4 rho^2 / ((1 - rho)^2 (1 + rho)^2),    S = 1.1447 (alpha n)^(1/3).
+    Andrews' weights 1 - h / S match ours, 1 - h / (k + 1), for S = k + 1, so k = round(S) - 1,
+    kept in 0..n-1. No dependence gives k = 0; rho = 0.3 gives k = 4 and rho = 0.6 gives k = 9 at n = 180.
+    |rho| is capped at max_rho, since alpha explodes as rho -> 1.
+    """
+    y = _series(y)
+    n = len(y)
+    gamma_0 = autocovariance(y, 0)
+    rho = autocovariance(y, 1) / gamma_0 if gamma_0 > 0 else 0.0
+    rho = float(np.clip(rho, -max_rho, max_rho))
+    alpha = 4 * rho ** 2 / ((1 - rho) ** 2 * (1 + rho) ** 2)
+    bandwidth = 1.1447 * (alpha * n) ** (1 / 3)
+    return int(min(max(round(bandwidth) - 1, 0), n - 1))
+
+
 def known_variance_ci(y, omega, level=0.95):
     """Benchmark interval Y_bar +/- z sqrt(omega / n) with the TRUE long-run variance omega.
 
@@ -102,12 +123,17 @@ def known_variance_ci(y, omega, level=0.95):
 def hac_ci(y, k=None, level=0.95):
     """CLT interval with a HAC standard error: Y_bar +/- z sqrt(Omega_hat / n), formula (5).
 
-    `k` is the number of lags; None uses newey_west_lag(n). The bandwidth should be fixed
+    `k` is the number of lags; None uses newey_west_lag(n), which depends on n only, and 'andrews'
+    uses andrews_lag(y), which adapts to the dependence seen in y. The bandwidth rule should be fixed
     before looking at the results, like the other Part 0 choices.
     """
     y = _series(y)
     if k is None:
         k = newey_west_lag(len(y))
+    elif isinstance(k, str):
+        if k != 'andrews':
+            raise ValueError(f"k must be an integer, None or 'andrews', got {k!r}")
+        k = andrews_lag(y)
     return _normal_interval(y.mean(), np.sqrt(long_run_variance(y, k) / len(y)), level)
 
 

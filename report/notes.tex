@@ -348,6 +348,26 @@ We estimate $\Omega$ by Newey--West:
     high-lag terms (more variance); as the statement notes, a fixed $k$ is not a consistency
     guarantee, so the coverage study varies $k$. Like the other Part~0 choices, $k$ must be fixed
     before looking at real preview results.
+  \item \emph{Data-driven bandwidth} (\code{hac\_ci(y, k='andrews')}, \code{andrews\_lag}; statement
+    Section 2.2.2 cites Andrews~\cite{andrews91} for this choice). The rule above depends on $n$ only.
+    Andrews chooses the bandwidth that minimises the mean squared error of $\hat\Omega$, using an AR(1)
+    approximation of $Y_t$ fitted to the data:
+    \[
+      \hat\rho = \hat\gamma_1 / \hat\gamma_0, \qquad
+      \hat\alpha = \frac{4\hat\rho^2}{(1-\hat\rho)^2(1+\hat\rho)^2},
+    \]
+    \[
+      S = 1.1447\,(\hat\alpha\, n)^{1/3}, \qquad k = \operatorname{round}(S) - 1 \in \{0, \dots, n-1\}.
+    \]
+    Andrews' Bartlett weights $1 - h/S$ equal ours for $S = k + 1$, hence the $-1$. $|\hat\rho|$ is capped at
+    $0.97$, since $\hat\alpha$ explodes as $\hat\rho \to 1$. At $n = 180$ this gives $k = 0$ without
+    dependence, $k = 4$ for $\hat\rho = 0.3$ and $k = 9$ for $\hat\rho = 0.6$; on simulated AR(1) series
+    the average chosen $k$ is $0.6$, $3.8$ and $8.6$. The default of \code{hac\_ci} is unchanged.
+    \emph{Checks}: an independent step-by-step implementation; the values above; $k$ increasing with
+    $\phi$ and growing like $n^{1/3}$ (eight times more data roughly doubles $k + 1$); the cap
+    ($|\hat\rho| = 0.994$ and $0.998$ both give $k = 92$ at $n = 500$) and $k \le n - 1$.
+    Limitation: the AR(1) approximation only sees the lag-1 autocorrelation, so it cannot detect the
+    slowly decaying (long-memory) dependence found at Level~2.
 \end{itemize}
 
 \paragraph{Checks} (\code{tests/test\_inference.py}). Values computed by hand on $Y = (1, 2, 4, 5)$;
@@ -820,6 +840,56 @@ $L$ turns the nominal 95\% interval into a $92.6\%$ interval (HAC: $92.4\%$), an
 $88\%$) if $Y_t$ is as persistent as \emph{strong\_ar}. We suggest reporting it next to HAC, with $L$
 fixed in Part~0 at the rule of thumb. Self-normalisation (optional) remains to be compared.
 
+\subsubsection*{Level 1 results: data-driven HAC bandwidth (Andrews)}
+\label{sec:andrews-results}
+Same study, same series (\code{coverage.py} now includes \code{hac\_andrews}; the other methods' results
+are unchanged to the last digit). The CSV's \code{k} column gives the average $k$ chosen.
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{@{}llrrrrrr@{}}
+\toprule
+Design & $n$ & HAC rule & HAC $k{=}8$ & Andrews & (mean $k$) & boot rule & oracle \\
+\midrule
+iid        & 50  & 92.5 & 88.7 & 93.6 & 0.6 & 92.5 & 95.0 \\
+           & 180 & 94.2 & 94.4 & 95.0 & 0.6 & 94.5 & 95.4 \\
+ar         & 50  & 89.0 & 87.0 & 88.9 & 1.9 & 91.4 & 95.2 \\
+           & 180 & 93.1 & 93.1 & 92.9 & 3.8 & 94.4 & 95.6 \\
+full       & 50  & 89.2 & 87.2 & 89.2 & 1.9 & 90.8 & 95.0 \\
+           & 180 & 92.4 & 93.0 & 92.7 & 3.7 & 92.6 & 95.3 \\
+strong\_ar & 50  & 81.6 & 83.5 & 83.0 & 4.7 & 87.4 & 95.3 \\
+           & 180 & 87.9 & 90.6 & 90.7 & 8.5 & 91.0 & 95.3 \\
+\bottomrule
+\end{tabular}
+\caption{Coverage (\%) of nominal 95\% intervals, $R = 2000$, with the HAC bandwidth chosen by the rule
+of thumb ($k = 3$ at $n = 50$, $4$ at $n = 180$), fixed at $8$, or by Andrews. \emph{ar\_tails} is close
+to \emph{ar}; $n = 100$, $200$ are in the CSV.}
+\label{tab:andrews}
+\end{table}
+
+\paragraph{What we learn.}
+\begin{itemize}[nosep]
+  \item \emph{Andrews adapts $k$ to the dependence, as intended.} It picks almost no lags under i.i.d.\
+    data (mean $k = 0.6$), about $4$ with $\phi = 0.3$ and about $8.5$ with $\phi = 0.6$ at $n = 180$, and
+    fewer lags in shorter samples.
+  \item \emph{It is never clearly worse than the rule, and better where the rule is wrong.} Without
+    dependence it avoids the noise of useless lags ($93.6$ against $92.5\%$ at $n = 50$; $95.0$ against
+    $94.2\%$ at $n = 180$). With strong dependence it matches the best fixed $k$ of the grid without
+    knowing it in advance ($90.7\%$ against $87.9\%$ for the rule at $n = 180$), with wider and more honest
+    intervals ($49.3$ against $45.2 \times 10^{-4}$; oracle $58.4$). With $\phi = 0.3$ it chooses about
+    the rule's $k$ and covers the same (within $0.7$ points in every cell).
+  \item \emph{It does not remove the small-sample problem.} Like any HAC interval, it still under-covers
+    at $n = 50$ ($83$--$90\%$ in the dependent designs), where the bootstrap does better ($87$--$91\%$):
+    choosing $k$ well does not fix the downward bias of $\hat\gamma_h$ nor the normal quantile.
+\end{itemize}
+\noindent The Andrews rule is a safer default than the fixed rule of thumb for HAC: it costs nothing when
+$Y_t$ is uncorrelated or mildly dependent and gains up to 3 points under strong dependence. Its limit,
+an AR(1) view of the dependence, shows on the pipeline's long-memory $Y_t$ at Level~2
+(Section~\ref{sec:level2-results}): $+11$ points when the lag-1 autocorrelation is high, almost nothing
+when it is moderate but the memory long. We suggest Andrews as the HAC bandwidth rule in Part~0
+(also for studentising the bootstrap, still to be tested), reported next to the bootstrap.
+
 \subsection{Level 2: end-to-end with the synthetic panel}
 Here the whole chain (data $\to$ pipeline $\to$ $Y_t$ $\to$ interval) is tested.
 The difficulty is that $\theta^*$ is not known in closed form: it depends on the model, $\ell$,
@@ -899,16 +969,16 @@ which proved too imprecise. Monte Carlo se of a coverage: about 1 point.
 \begin{table}[ht]
 \centering
 \small
-\setlength{\tabcolsep}{4pt}
-\begin{tabular}{@{}lrrrrrrrrr@{}}
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}lrrrrrrrrrr@{}}
 \toprule
-Design & $\hat\rho_1$ & $\Omega/\gamma_0$ & $\hat\Omega_{12}/\hat\gamma_0$ & naive & HAC $k{=}4$ & HAC $k{=}8$ & boot rule & boot $L{=}10$ & oracle \\
+Design & $\hat\rho_1$ & $\Omega/\gamma_0$ & $\hat\Omega_{12}/\hat\gamma_0$ & naive & HAC $k{=}4$ & HAC $k{=}8$ & Andrews & boot rule & boot $L{=}10$ & oracle \\
 \midrule
-iid ($s = 0$)        & $0.00$ & 1.2  & 0.95 & 92.0 & 91.0 & 90.4 & 91.0 & 90.2 & 94.2 \\
-signal\_1 ($s = 1$)  & $0.34$ & 9.8  & 3.7  & 45.0 & 60.6 & 68.4 & 76.0 & 79.0 & 95.4 \\
-signal\_2 ($s = 2$)  & $0.61$ & 13.0 & 5.5  & 35.4 & 59.8 & 70.0 & 76.6 & 78.6 & 95.6 \\
+iid ($s = 0$)        & $0.00$ & 1.2  & 0.95 & 92.0 & 91.0 & 90.4 & 91.6 & 91.0 & 90.2 & 94.2 \\
+signal\_1 ($s = 1$)  & $0.34$ & 9.8  & 3.7  & 45.0 & 60.6 & 68.4 & 62.2 & 76.0 & 79.0 & 95.4 \\
+signal\_2 ($s = 2$)  & $0.61$ & 13.0 & 5.5  & 35.4 & 59.8 & 70.0 & 70.8 & 76.6 & 78.6 & 95.6 \\
 \midrule
-\multicolumn{4}{@{}l}{\emph{width / oracle width}, signal\_1} & 0.31 & 0.46 & 0.54 & 0.63 & 0.68 & 1 \\
+\multicolumn{4}{@{}l}{\emph{width / oracle width}, signal\_1} & 0.31 & 0.46 & 0.54 & 0.48 & 0.63 & 0.68 & 1 \\
 \bottomrule
 \end{tabular}
 \caption{Level~2 coverage (\%) of nominal 95\% intervals on the pipeline's $Y_t$, 500 synthetic panels
@@ -942,6 +1012,13 @@ relative to the oracle (bottom), $n = 180$.}
     covers $76\%$ (+15 points over HAC), and longer blocks reach $79\%$ ($L = 10$ or $20$; with $n = 180$
     long blocks no longer hurt, unlike Level~1 at $n = 50$). Its intervals are still only $0.63$--$0.73$
     of the oracle width.
+  \item \emph{The Andrews bandwidth helps only where the lag-1 autocorrelation reveals the dependence.}
+    In \emph{signal\_2} ($\hat\rho_1 = 0.61$) it picks $k \approx 9.5$ on average and covers $70.8\%$,
+    11 points above the rule ($59.8\%$), as well as a fixed $k = 8$. In \emph{signal\_1}
+    ($\hat\rho_1 = 0.34$) it picks $k \approx 4.5$, about the rule's, and gains only $1.6$ points
+    ($62.2\%$): its AR(1) view reads a modest lag-1 autocorrelation as short memory and misses the slow
+    decay. Under \emph{iid} it costs nothing ($91.6\%$). It remains well below the bootstrap in both
+    persistent designs.
   \item \emph{Over-confidence changes decisions.} In \emph{signal\_1} ($\theta^* > 0$) the oracle interval
     excludes 0 in only $39\%$ of the previews: 180 months are not enough to be sure. HAC claims a positive
     value in $83\%$ and the naive interval in $89\%$. Here $\theta^* > 0$, so this over-confidence rarely
@@ -977,10 +1054,11 @@ Part & Content & Status \\
 0 & Design choices (\code{config.py}) & draft, to confirm as a group \\
 1 & Rolling ridge pipeline (\code{pipeline.py}) & done, tested on synthetic data \\
   & Synthetic panel generator (\code{synthetic.py}) & done, checked \\
-  & Test suite (\code{tests/}, \code{pixi run test}) & done, 215 tests \\
+  & Test suite (\code{tests/}, \code{pixi run test}) & done, 222 tests \\
   & Level 1 $Y_t$ simulator (\code{simulate\_y.py}) & done, checked \\
 2 & Naive CLT and HAC intervals (\code{inference.py}) & done, tested \\
   & Level 1 coverage study (\code{coverage.py}) & done (Section~\ref{sec:level1-results}) \\
+  & Data-driven HAC bandwidth (Andrews) & done, Levels 1--2 (Sec.~\ref{sec:andrews-results}) \\
 3 & Block bootstrap (\code{inference.py}) & done, tested (Sec.~\ref{sec:part3}) \\
   & Bootstrap in the Level 1 study, effect of $L$ & done (Sec.~\ref{sec:bootstrap-results}) \\
   & Self-normalisation (optional) & to do \\
@@ -1096,6 +1174,17 @@ replications, since the oracle run's $\hat\Omega$ was too imprecise. 4 new tests
 Not yet done: the Level~2 version, which needs the regime-dependent payoff knob in \code{synthetic.py}
 (see Section~\ref{sec:synthetic}).
 
+\paragraph{16 November 2026 (Clement).}
+Data-driven HAC bandwidth of Andrews (1991), the reference the statement gives for choosing $k$:
+\code{andrews\_lag} and the option \code{hac\_ci(y, k='andrews')} in \code{inference.py} (AR(1) plug-in,
+$|\hat\rho|$ capped at $0.97$; the default of \code{hac\_ci} is unchanged). Added as \code{hac\_andrews}
+to the Level~1 and Level~2 studies, with the average chosen $k$ in the \code{k} column; all other
+results reproduce exactly, including the Level~2 oracle $\theta^*$. Results in
+Section~\ref{sec:andrews-results} and Table~\ref{tab:level2}: Andrews matches or beats the rule of thumb
+everywhere, by up to 3 points at Level~1 and 11 points at Level~2 when the lag-1 autocorrelation is
+high, but barely helps with long memory behind a moderate lag-1 autocorrelation (\emph{signal\_1}:
+$60.6 \to 62.2\%$) and stays below the bootstrap there. 7 new tests (222 in total).
+
 \subsection*{Next tasks}
 \label{sec:next}
 Ordered roughly by dependency; A and B continue Part~2, C to E can proceed in parallel.
@@ -1109,7 +1198,9 @@ Ordered roughly by dependency; A and B continue Part~2, C to E can proceed in pa
       \item Optional: self-normalised interval (Shao, corrected version).
       \item \emph{Done for the bootstrap:} added to \code{coverage.py} and compared with naive, HAC and
         oracle; to do for self-normalisation.
-      \item Optional: automatic bandwidth (Andrews 1991) in place of the rule of thumb.
+      \item \emph{Done:} automatic bandwidth (Andrews 1991), \code{hac\_ci(y, k='andrews')}, at Levels 1
+        and 2 (Section~\ref{sec:andrews-results}). To do: studentise the bootstrap with it, and decide
+        the Part~0 bandwidth rule as a group.
     \end{enumerate}
   \item \textbf{End-to-end validation (Level 2).}
     \begin{enumerate}[label=\arabic*., nosep]

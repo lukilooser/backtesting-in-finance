@@ -22,7 +22,7 @@ from types import SimpleNamespace
 import numpy as np
 import pandas as pd
 from config import Settings
-from coverage import BLOCK_LENGTHS, LAGS, methods, plot_bootstrap, score
+from coverage import BLOCK_LENGTHS, LAGS, methods, plot_bootstrap, score, with_andrews_k
 from inference import long_run_variance
 from level2 import DESIGNS, pipeline_ys
 
@@ -63,7 +63,7 @@ def run_study(designs, settings, oracle, n_rep=1000, workers=None, ys=None):
         sd_ybar = float(ys[name].mean(axis=1).std(ddof=1))
         compared = methods(SimpleNamespace(long_run_variance=n * sd_ybar ** 2), n, LAGS, BLOCK_LENGTHS)
         acf1, ratio = dependence(ys[name])
-        tables.append(score(ys[name], oracle[name], compared)
+        tables.append(with_andrews_k(score(ys[name], oracle[name], compared), ys[name])
                       .assign(design=name, n=n, sd_ybar=sd_ybar, acf1=acf1, omega_ratio=ratio))
     columns = ['design', 'n', 'method', 'k', 'coverage', 'mc_se', 'mean_width', 'buy', 'dont_buy', 'wrong_call',
                'sd_ybar', 'acf1', 'omega_ratio']
