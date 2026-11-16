@@ -653,6 +653,93 @@ of $\hat\beta$ or $f$ (e.g.\ a block bootstrap of the whole procedure), and use 
 $X_t$ is persistent.
 
 %======================================================================
+\section{Part 5: value across market states}
+\label{sec:part5}
+%======================================================================
+
+Statement Section 3.3.2. A preview that covers a crisis or a calm period may misrepresent the long-run
+value of $Z$. Alongside $\theta^*$, we estimate $\theta(s) = \E[Y_t \mid S_t = s]$ for a few market
+states, and check whether earlier and later parts of the preview agree. Code: \code{scripts/states.py}
+(analysis), \code{scripts/coverage\_states.py} (validation), \code{influence\_ci} in \code{inference.py}.
+
+\paragraph{States, fixed in advance.} $S_t$ must use only information available before trading at $t$,
+and its thresholds must be fixed before looking at any $Y_t$. We use the trailing 12-month volatility
+of the equal-weighted market return: at formation month $s$, the sd of the market returns of months
+$s-11, \dots, s$ (panel rows $s-12, \dots, s-1$, all realised by the end of $s$). $S_t = $ \emph{high} if it
+exceeds its median over the months \emph{before} the preview, \emph{low} otherwise
+(\code{market\_volatility}, \code{volatility\_states}). Only baseline returns are used, so the threshold
+also exists on real data before any preview result. A second split compares the \emph{earlier} and
+\emph{later} halves of the preview (\code{halves}).
+
+\paragraph{Estimation and inference.} $\hat\theta(s)$ is the mean of $Y_t$ over the $n_s$ dates in state $s$.
+To first order, $\hat\theta(s) - \theta(s)$ is the average of the influence series
+\[
+  \psi_t(s) = \frac{\mathbf 1\{S_t = s\}\,(Y_t - \hat\theta(s))}{\hat p_s}, \qquad \hat p_s = n_s / n,
+\]
+which is zero outside state $s$ and keeps the calendar order. Applying HAC or self-normalisation to
+$\psi_t(s)$ instead of $Y_t - \bar Y$ (\code{influence\_ci}) therefore accounts both for the dependence of
+$Y_t$ and for the persistence of the state, which a plain interval on the $n_s$ dates of the state would
+ignore. The difference $\theta(\text{high}) - \theta(\text{low})$ uses $\psi_t(\text{high}) - \psi_t(\text{low})$.
+With a single state covering all dates, $\psi_t = Y_t - \bar Y$ and the intervals are exactly those of
+Parts~2--3 (a test). A state with fewer than 2 dates gets no interval.
+
+\paragraph{Validation} (\code{coverage\_states.py}, about 10 seconds; $R = 2000$). Series from the Part~4
+simulator: $Y_t = \theta + c\,x_t + e_t$, with $x_t$ an AR(1) market state with $N(0,1)$ margin,
+$c = \sigma\sqrt{R^2}$ and $e_t$ the default Level~1 noise. The state is $x_t > 0$ (threshold fixed at the
+median), so $\theta(\text{high}) = \theta + c\sqrt{2/\pi}$, $\theta(\text{low}) = \theta - c\sqrt{2/\pi}$ and
+the difference is $2c\sqrt{2/\pi} = 0.0087$ for $R^2 = 0.3$ (checked against long simulations).
+Designs: \emph{no\_effect} ($R^2 = 0$, persistent state $\rho_x = 0.9$), \emph{effect} ($R^2 = 0.3$,
+$\rho_x = 0.9$) and \emph{effect\_fast\_state} ($R^2 = 0.3$, $\rho_x = 0$).
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{@{}llrrr|rrr@{}}
+\toprule
+ & & \multicolumn{3}{c|}{coverage of $\theta(\text{high}) - \theta(\text{low})$} &
+     \multicolumn{3}{c}{interval excludes 0} \\
+Design & $n$ & HAC rule & Andrews & SN & HAC rule & Andrews & SN \\
+\midrule
+no\_effect          & 50  & 84.8 & 85.4 & 88.4 & 12.3 & 11.7 & 8.7 \\
+                    & 180 & 92.4 & 92.5 & 94.7 & 7.6  & 7.5  & 5.3 \\
+effect              & 50  & 75.8 & 75.9 & 83.6 & 70.0 & 69.2 & 52.2 \\
+                    & 180 & 87.0 & 86.8 & 91.6 & 99.1 & 99.1 & 90.2 \\
+effect\_fast\_state & 50  & 93.4 & 94.4 & 96.0 & 92.2 & 92.0 & 79.1 \\
+                    & 180 & 93.8 & 94.0 & 94.8 & 100  & 100  & 98.2 \\
+\bottomrule
+\end{tabular}
+\caption{State-conditional intervals, $R = 2000$, nominal 95\%. Left: coverage (\%) of the true
+difference. Right: share (\%) of previews in which the interval declares a state effect (size under
+\emph{no\_effect}, power otherwise). The per-state means and $n = 100$ are in the CSV.}
+\label{tab:states}
+\end{table}
+
+\paragraph{What we learn.}
+\begin{itemize}[nosep]
+  \item \emph{The method works when the state changes often.} With \emph{effect\_fast\_state} every method
+    covers $93$--$96\%$ and detects the effect in almost every preview at $n = 180$.
+  \item \emph{A persistent state is the hard case, as for the unconditional mean.} With $\rho_x = 0.9$ a
+    preview contains only a few long spells of each state, so $\theta(s)$ rests on few independent
+    episodes. HAC then under-covers ($76\%$ at $n = 50$, $87\%$ at $n = 180$) and declares a non-existent
+    effect in $8$--$12\%$ of the previews; self-normalisation is better calibrated ($84\%$ and $92\%$;
+    false effects $5$--$9\%$).
+  \item \emph{Calibration costs power.} Self-normalisation detects the true effect less often ($52\%$
+    against $70\%$ at $n = 50$, $90$ against $99\%$ at $n = 180$): part of HAC's ``power'' is its
+    over-confidence, which also shows up as false effects under \emph{no\_effect}.
+  \item \emph{Enough observations.} At $n = 50$ even self-normalisation stays below $90\%$ with a persistent
+    state, and up to $3\%$ of the previews have fewer than 2 dates in one state. State-specific claims
+    need a long preview, or a state that changes often.
+\end{itemize}
+
+\paragraph{First application} (\code{pixi run python scripts/states.py --synthetic}). On the default
+synthetic panel (seed 0), the volatility threshold (median of 1996--1999) is $0.0426$: 106 evaluation
+months are \emph{low}, 74 \emph{high}. $\hat\theta(\text{low}) = 0.00330$, $\hat\theta(\text{high}) = 0.00323$;
+the self-normalised interval for the difference is $[-0.0029, 0.0027]$, so no state effect, as expected
+since the synthetic payoff of $Z$ does not depend on market volatility. The earlier and later halves
+agree as well ($0.00353$ and $0.00300$, difference $[-0.0020, 0.0009]$). On real data this is where a
+concentration of the value of $Z$ in volatile months would show up.
+
+%======================================================================
 \section{How we test everything on synthetic data}
 \label{sec:testing}
 %======================================================================
@@ -1141,7 +1228,7 @@ Part & Content & Status \\
 0 & Design choices (\code{config.py}) & draft, to confirm as a group \\
 1 & Rolling ridge pipeline (\code{pipeline.py}) & done, tested on synthetic data \\
   & Synthetic panel generator (\code{synthetic.py}) & done, checked \\
-  & Test suite (\code{tests/}, \code{pixi run test}) & done, 227 tests \\
+  & Test suite (\code{tests/}, \code{pixi run test}) & done, 243 tests \\
   & Level 1 $Y_t$ simulator (\code{simulate\_y.py}) & done, checked \\
 2 & Naive CLT and HAC intervals (\code{inference.py}) & done, tested \\
   & Level 1 coverage study (\code{coverage.py}) & done (Section~\ref{sec:level1-results}) \\
@@ -1153,7 +1240,8 @@ Part & Content & Status \\
   & LW, PPI, PPI++ (\code{outside\_data.py}) & done, tested \\
   & Coverage study at equal budget (\code{coverage\_outside.py}) & done (Sec.~\ref{sec:part4-results}) \\
   & Level 2 on the synthetic panel & to do \\
-5 & Market states, influential dates & to do \\
+5 & Market states $\theta(s)$, earlier vs later (\code{states.py}) & done, validated (Sec.~\ref{sec:part5}) \\
+  & Influential dates & to do \\
 6 & Frontier, map, report & to do \\
 \bottomrule
 \end{tabular}
@@ -1283,6 +1371,18 @@ the price of intervals $1.1$--$1.3$ times the oracle width; at Level~2 it covers
 memory, against $76$--$79\%$ for the bootstrap and $60$--$71\%$ for HAC, with about the right width.
 5 new tests (227 in total).
 
+\paragraph{17 November 2026 (Clement).}
+Part~5, market states (statement 3.3.2; Section~\ref{sec:part5}): \code{scripts/states.py} estimates
+$\theta(s)$ for low and high trailing market volatility (threshold = median over the months before the
+preview) and for the earlier and later halves of the preview; intervals come from HAC or
+self-normalisation applied to the influence series of each conditional mean, through the new
+\code{influence\_ci} in \code{inference.py} (which reproduces \code{hac\_ci} and \code{self\_normalised\_ci}
+for the plain mean). Validation in \code{scripts/coverage\_states.py} on the Part~4 simulator, where
+$\theta(s)$ is known: calibrated when the state changes often; with a persistent state HAC under-covers
+($87\%$ at $n = 180$) and declares false effects, self-normalisation does better ($92\%$, false effects
+$5\%$) at some cost in power. On the synthetic pipeline output: no state effect, as expected.
+16 new tests (243 in total), including a no-look-ahead check of the volatility.
+
 \subsection*{Next tasks}
 \label{sec:next}
 Ordered roughly by dependency; A and B continue Part~2, C to E can proceed in parallel.
@@ -1328,7 +1428,11 @@ Ordered roughly by dependency; A and B continue Part~2, C to E can proceed in pa
     \end{enumerate}
   \item \textbf{Financial diagnostics} (statement 3.3).
     \begin{enumerate}[label=\arabic*., nosep]
-      \item Market states $S_t$ (low/high volatility, thresholds fixed in advance) and $\theta(s)$.
+      \item \emph{Done:} market states $S_t$ (trailing market volatility, threshold fixed on the months
+        before the preview) and $\theta(s)$, plus earlier vs later halves, with HAC and self-normalised
+        intervals on the influence series; validated on simulated series (Section~\ref{sec:part5}).
+        To do: other states (e.g.\ market drawdown, dispersion) only if fixed as a group before real data;
+        a Level~2 check needs a payoff of $Z$ that depends on volatility in \code{synthetic.py}.
       \item Sensitivity to removing blocks of influential dates.
     \end{enumerate}
   \item \textbf{Real data.}

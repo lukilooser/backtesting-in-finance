@@ -237,3 +237,33 @@ def self_normalised_ci(y, level=0.95):
     half = np.sqrt(SELF_NORMALISED_CRITICAL[level]) * scale
     estimate = y.mean()
     return Interval(float(estimate), float(scale), float(estimate - half), float(estimate + half))
+
+
+def influence_ci(estimate, psi, method='self_norm', k=None, level=0.95):
+    """Interval for any estimate that is, to first order, an average: estimate - theta ~ mean(psi_t).
+
+    `psi` is the chronological influence series of the estimate (mean zero by construction): for the
+    mean, psi_t = Y_t - Y_bar; for the mean within a market state, see states.py. This lets HAC and
+    self-normalisation serve estimators other than Y_bar, with the same formulas:
+        'hac':       estimate +/- z sqrt(Omega_hat(psi) / n), with k as in hac_ci (None, int or 'andrews');
+        'self_norm': estimate +/- sqrt(c V_n / n), V_n from the partial sums of psi, as in self_normalised_ci.
+    With psi = y - y.mean() both reproduce hac_ci and self_normalised_ci exactly.
+    """
+    psi = _series(psi)
+    n = len(psi)
+    if method == 'hac':
+        if k is None:
+            k = newey_west_lag(n)
+        elif isinstance(k, str):
+            if k != 'andrews':
+                raise ValueError(f"k must be an integer, None or 'andrews', got {k!r}")
+            k = andrews_lag(psi)
+        return _normal_interval(estimate, np.sqrt(long_run_variance(psi, k) / n), level)
+    if method == 'self_norm':
+        if level not in SELF_NORMALISED_CRITICAL:
+            raise ValueError(f'level must be one of {sorted(SELF_NORMALISED_CRITICAL)}, got {level}')
+        partial_sums = np.cumsum(psi - psi.mean())
+        scale = np.sqrt((partial_sums ** 2).sum() / n ** 2 / n)
+        half = np.sqrt(SELF_NORMALISED_CRITICAL[level]) * scale
+        return Interval(float(estimate), float(scale), float(estimate - half), float(estimate + half))
+    raise ValueError(f"method must be 'hac' or 'self_norm', got {method!r}")
