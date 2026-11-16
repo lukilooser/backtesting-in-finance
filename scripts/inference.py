@@ -1,6 +1,7 @@
-"""Confidence intervals for theta* = E[Y_t] from the series Y_1, ..., Y_n (statement, Section 2.2).
+"""Confidence intervals for theta* = E[Y_t] from the series Y_1, ..., Y_n (statement, Sections 2.2, 3.1).
 
 In code: ci = hac_ci(out.y, k=4); ci.low, ci.high, ci.width
+         ci = bootstrap_ci(out.y, block_length=6)   (studentised stationary block bootstrap)
 Every method returns an Interval, so simulation studies can treat all methods the same way.
 """
 import math
@@ -108,3 +109,77 @@ def hac_ci(y, k=None, level=0.95):
     if k is None:
         k = newey_west_lag(len(y))
     return _normal_interval(y.mean(), np.sqrt(long_run_variance(y, k) / len(y)), level)
+
+
+def rule_block_length(n):
+    """Rule-of-thumb mean block length round(n^(1/3)) for the block bootstrap: 6 for n = 180.
+
+    Like the HAC bandwidth, blocks must grow with n to keep the dependence, but more slowly than n.
+    """
+    if n < 2:
+        raise ValueError('need at least 2 observations')
+    return max(1, round(n ** (1 / 3)))
+
+
+def stationary_indices(n, block_length, n_boot, rng):
+    """Index matrix (n_boot, n) of the Politis-Romano stationary bootstrap, one resample per row.
+
+    A resample is a sequence of blocks of consecutive dates, wrapped around the end of the series.
+    Each block starts at a uniform date and has a geometric length with mean block_length: at every
+    date a new block starts with probability 1 / block_length. block_length = 1 gives the i.i.d.
+    bootstrap. The wrapping makes every date equally likely, so the resampled mean averages to Y_bar.
+    """
+    t = np.arange(n)
+    new_block = rng.random((n_boot, n)) < 1 / block_length
+    new_block[:, 0] = True
+    starts = rng.integers(0, n, (n_boot, n))
+    # Date at which the current block began, then the position reached inside that block.
+    begun = np.maximum.accumulate(np.where(new_block, t, 0), axis=1)
+    return (np.take_along_axis(starts, begun, axis=1) + t - begun) % n
+
+
+def _long_run_variances(d, k):
+    """long_run_variance for every row of d at once; the rows must already be demeaned."""
+    n = d.shape[1]
+    omega = (d * d).sum(axis=1) / n
+    for h in range(1, k + 1):
+        omega += 2 * (1 - h / (k + 1)) * (d[:, h:] * d[:, :n - h]).sum(axis=1) / n
+    return omega
+
+
+def bootstrap_ci(y, block_length=None, k=None, n_boot=999, level=0.95, seed=0):
+    """Studentised stationary block bootstrap interval for theta* (statement, Section 3.1.2).
+
+    Draws n_boot stationary-bootstrap resamples of y with mean block length `block_length` (None uses
+    rule_block_length(n)). In each one, recomputes the mean and its HAC standard error with the same
+    bandwidth k as hac_ci (None uses newey_west_lag(n)), and forms T* = (Y*_bar - Y_bar) / se*.
+    With se the HAC standard error of y and q* the quantiles of T*, the interval is
+        [Y_bar - q*_{(1 + level)/2} se,  Y_bar - q*_{(1 - level)/2} se].
+    The bootstrap quantiles replace the N(0, 1) ones of hac_ci: they reflect the skewness of Y_t and
+    the error made in estimating Omega, so the interval need not be symmetric around Y_bar.
+    The same seed gives the same resampling indices for every series (common random numbers).
+    """
+    y = _series(y)
+    n = len(y)
+    block_length = rule_block_length(n) if block_length is None else block_length
+    k = newey_west_lag(n) if k is None else k
+    if not block_length >= 1:
+        raise ValueError(f'block_length must be at least 1, got {block_length}')
+    if not isinstance(n_boot, (int, np.integer)) or n_boot < 1:
+        raise ValueError(f'n_boot must be a positive integer, got {n_boot}')
+    if not 0 < level < 1:
+        raise ValueError(f'level must be in (0, 1), got {level}')
+
+    estimate, se = y.mean(), np.sqrt(long_run_variance(y, k) / n)
+    if se == 0:
+        return Interval(float(estimate), 0.0, float(estimate), float(estimate))
+    resamples = y[stationary_indices(n, block_length, n_boot, np.random.default_rng(seed))]
+    means = resamples.mean(axis=1)
+    se_boot = np.sqrt(_long_run_variances(resamples - means[:, None], k) / n)
+    with np.errstate(divide='ignore', invalid='ignore'):
+        t_stats = (means - estimate) / se_boot
+    t_stats = t_stats[np.isfinite(t_stats)]  # a constant resample has se* = 0
+    if not len(t_stats):
+        raise ValueError('every bootstrap resample is constant')
+    q_low, q_high = np.quantile(t_stats, [(1 - level) / 2, (1 + level) / 2])
+    return Interval(float(estimate), float(se), float(estimate - q_high * se), float(estimate - q_low * se))
