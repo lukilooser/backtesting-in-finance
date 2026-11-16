@@ -886,6 +886,73 @@ designs comparable. The dependence is much stronger than the $k = 12$ HAC ratio 
 with $\Omega/\gamma_0 \approx 10$ the naive se is about 3 times too small, so the naive interval
 should cover only about 45\%.
 
+\subsubsection*{Level 2 results: end-to-end coverage}
+\label{sec:level2-results}
+\code{scripts/coverage\_level2.py} (after \code{level2.py oracle}; about 23 minutes on 10 cores for
+500 panels per design; \code{--reuse} rescores the saved series in 20 seconds). Each replication is a
+fresh synthetic panel (seeds $0, \dots, 499$, disjoint from the oracle's), run through the pipeline with
+the Part~0 settings ($n = 180$); every Level~1 method is then applied to its $Y_t$ and scored against
+the oracle $\theta^*$. The \emph{oracle} interval uses the true sd of $\bar Y$, measured across the 500
+replications ($\pm 6\%$), rather than the oracle run's $\hat\Omega$ ($\pm 22\%$ from 40 panel means),
+which proved too imprecise. Monte Carlo se of a coverage: about 1 point.
+
+\begin{table}[ht]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrrrrrrrrr@{}}
+\toprule
+Design & $\hat\rho_1$ & $\Omega/\gamma_0$ & $\hat\Omega_{12}/\hat\gamma_0$ & naive & HAC $k{=}4$ & HAC $k{=}8$ & boot rule & boot $L{=}10$ & oracle \\
+\midrule
+iid ($s = 0$)        & $0.00$ & 1.2  & 0.95 & 92.0 & 91.0 & 90.4 & 91.0 & 90.2 & 94.2 \\
+signal\_1 ($s = 1$)  & $0.34$ & 9.8  & 3.7  & 45.0 & 60.6 & 68.4 & 76.0 & 79.0 & 95.4 \\
+signal\_2 ($s = 2$)  & $0.61$ & 13.0 & 5.5  & 35.4 & 59.8 & 70.0 & 76.6 & 78.6 & 95.6 \\
+\midrule
+\multicolumn{4}{@{}l}{\emph{width / oracle width}, signal\_1} & 0.31 & 0.46 & 0.54 & 0.63 & 0.68 & 1 \\
+\bottomrule
+\end{tabular}
+\caption{Level~2 coverage (\%) of nominal 95\% intervals on the pipeline's $Y_t$, 500 synthetic panels
+per design, $n = 180$. $\hat\rho_1$ and $\hat\Omega_{12}/\hat\gamma_0$: averages within a series;
+$\Omega/\gamma_0$: the true ratio, $n \operatorname{Var}(\bar Y)$ across panels over $\operatorname{Var}(Y_t)$.}
+\label{tab:level2}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{figures/bootstrap_level2.pdf}
+\caption{Level~2: HAC (left point) and the bootstrap by mean block length, coverage (top) and width
+relative to the oracle (bottom), $n = 180$.}
+\label{fig:bootstrap-level2}
+\end{figure}
+
+\paragraph{What we learn.}
+\begin{itemize}[nosep]
+  \item \emph{The set-up is right.} Over 500 panels the mean of $\bar Y$ equals $\theta^*$ within $0.07$
+    of its sd in every design, and the oracle interval covers $94$--$96\%$.
+  \item \emph{Even the default panel is slightly dependent.} Its true $\Omega/\gamma_0 \approx 1.2$ comes
+    from many tiny autocorrelations that no within-series estimate sees ($\hat\Omega_{12}/\hat\gamma_0 =
+    0.95$), so every feasible method covers $90$--$92\%$, about 3 points short.
+  \item \emph{A persistent payoff of $Z$ gives $Y_t$ long memory, and that is much harder than Level~1.}
+    The true $\Omega/\gamma_0$ is about 10 to 13, but a series of 180 dates only shows 3.7 to 5.5: the
+    autocorrelations decay so slowly that the HAC truncation and the downward bias of $\hat\gamma_h$ remove
+    most of $\Omega$. HAC with the rule $k$ covers $60\%$ (Level~1's \emph{strong\_ar}, with
+    $\Omega/\gamma_0 = 4$, gave $88\%$); the naive interval covers $45\%$, as predicted in
+    Section~\ref{sec:testing}.
+  \item \emph{The bootstrap is the best feasible method by far, but not enough.} With the rule $L = 6$ it
+    covers $76\%$ (+15 points over HAC), and longer blocks reach $79\%$ ($L = 10$ or $20$; with $n = 180$
+    long blocks no longer hurt, unlike Level~1 at $n = 50$). Its intervals are still only $0.63$--$0.73$
+    of the oracle width.
+  \item \emph{Over-confidence changes decisions.} In \emph{signal\_1} ($\theta^* > 0$) the oracle interval
+    excludes 0 in only $39\%$ of the previews: 180 months are not enough to be sure. HAC claims a positive
+    value in $83\%$ and the naive interval in $89\%$. Here $\theta^* > 0$, so this over-confidence rarely
+    gives a wrong sign (at most $4\%$), but with $\theta^* \approx 0$ it would produce false discoveries.
+\end{itemize}
+\noindent The information is simply not in one short, strongly dependent series: no method that uses
+$Y_t$ alone can recover the right width. Three ways forward: check how persistent the real $Y_t$ is
+before trusting any interval; inference designed for strong dependence (self-normalisation, Part~3
+optional, or a much larger bandwidth); and outside data that remove the persistent component (Part~4),
+which at Level~2 requires linking $Z$'s payoff to an observable state.
+
 \subsection{Level 3: varying the knobs}
 The same machinery answers the two outcomes of the statement (Section 4):
 \begin{itemize}[nosep]
@@ -910,7 +977,7 @@ Part & Content & Status \\
 0 & Design choices (\code{config.py}) & draft, to confirm as a group \\
 1 & Rolling ridge pipeline (\code{pipeline.py}) & done, tested on synthetic data \\
   & Synthetic panel generator (\code{synthetic.py}) & done, checked \\
-  & Test suite (\code{tests/}, \code{pixi run test}) & done, 211 tests \\
+  & Test suite (\code{tests/}, \code{pixi run test}) & done, 215 tests \\
   & Level 1 $Y_t$ simulator (\code{simulate\_y.py}) & done, checked \\
 2 & Naive CLT and HAC intervals (\code{inference.py}) & done, tested \\
   & Level 1 coverage study (\code{coverage.py}) & done (Section~\ref{sec:level1-results}) \\
@@ -1021,6 +1088,11 @@ i.i.d.; with a persistent market state it also repairs part of HAC's under-cover
 slope under persistence is the main danger. 9 new tests (209 in total), all in new files.
 Guided tour of the synthetic panel added (\code{scripts/tour\_synthetic.py}, Figure~\ref{fig:tour}):
 six panels from the features to the dependence of $Y_t$; 2 new tests (211 in total).
+Level~2 end-to-end coverage (\code{scripts/coverage\_level2.py}, Section~\ref{sec:level2-results}):
+oracle $\theta^*$ recomputed (identical to the 14 November values), then 500 pipeline runs per design.
+With a persistent payoff of $Z$, $Y_t$ has long memory ($\Omega/\gamma_0 \approx 10$): HAC covers $60\%$,
+the bootstrap $76$--$79\%$, the oracle $95\%$. The oracle interval now uses the sd of $\bar Y$ across
+replications, since the oracle run's $\hat\Omega$ was too imprecise. 4 new tests (215 in total).
 Not yet done: the Level~2 version, which needs the regime-dependent payoff knob in \code{synthetic.py}
 (see Section~\ref{sec:synthetic}).
 
@@ -1045,7 +1117,8 @@ Ordered roughly by dependency; A and B continue Part~2, C to E can proceed in pa
         regimes and \code{market\_ar} leave $Y_t$ uncorrelated; the time-varying payoff
         \code{signal\_vol} does not (Section~\ref{sec:testing}).
       \item \emph{Done:} oracle $\theta^*$ from 40 panels of 1000 dates per design (Section~\ref{sec:testing}).
-      \item End-to-end coverage: $R$ fresh panels $\to$ pipeline $\to$ intervals (about 2 s per run, parallel).
+      \item \emph{Done:} end-to-end coverage of naive, HAC and bootstrap, 500 panels per design
+        (Section~\ref{sec:level2-results}).
     \end{enumerate}
   \item \textbf{Data outside the preview} (statement 3.2).
     \begin{enumerate}[label=\arabic*., nosep]
