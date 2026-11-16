@@ -197,6 +197,36 @@ $0.07$). The default panel is therefore too easy to test HAC; coverage studies s
 regimes, an autocorrelated market, or a signal that varies over time (a planned extension, together
 with a decaying signal and churn in the universe).
 
+\paragraph{A guided tour.} Figure~\ref{fig:tour} (\code{pixi run python scripts/tour\_synthetic.py},
+seed 0, default panel and settings) shows the data and what the pipeline makes of them.
+\begin{itemize}[nosep]
+  \item[A.] Features drift slowly (AR(1) coefficient $0.9$): a stock that ranks high this month tends to
+    rank high next month. The gaps in $z_1$ are its missing values ($14.9\%$ of $Z$).
+  \item[B.] The market return, seen through the average stock return of each month, is a shock common
+    to all stocks; volatile months show as spikes (sd $4.3\%$). It is not a feature and not in the
+    panel: it only builds the returns, and the month-demeaned target and the long--short book remove it.
+  \item[C.] Only $b_1, b_2, z_1, z_2$ have non-zero loadings (bars); an OLS regression of month-demeaned
+    returns on all 13 features over the 30 years recovers them up to $7 \times 10^{-4}$ (dots), the
+    other loadings being estimated near $0$.
+  \item[D.] The prediction problem is hard: in one month, the slope of next-month returns on $z_1$ is
+    invisible in the noise; the four useful features together explain only $0.7\%$ of the variance of
+    returns. Small but real signals of this size are typical of stock returns.
+  \item[E.] The pipeline output $Y_t$ over the 180 evaluation months: noisy (positive in only $69\%$ of
+    months) but positive on average ($\bar Y = 3.27 \times 10^{-3}$) when $Z$ is useful, and around $0$
+    ($-0.31 \times 10^{-3}$) when it is useless (\code{signal\_scale = 0}, same random draws).
+  \item[F.] Dependence: with the default panel the autocorrelations of $Y_t$ stay inside the noise
+    band ($\pm 2/\sqrt n$); when the payoff of $Z$ is persistent (\code{signal\_vol = 1}) they are
+    $0.24$ at lag 1 and decay slowly, which is what makes HAC or the bootstrap necessary.
+\end{itemize}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{figures/synthetic_tour.pdf}
+\caption{Guided tour of the synthetic panel (seed 0). Blue: baseline features or the case of
+interest; orange: additional features; grey: the comparison case.}
+\label{fig:tour}
+\end{figure}
+
 %======================================================================
 \section{Part 1: the rolling pipeline}
 %======================================================================
@@ -336,6 +366,238 @@ found in Section~\ref{sec:synthetic}. The two methods can only be told apart on 
 that is the role of the Level~1 coverage study.
 
 %======================================================================
+\section{Part 3: studentised block bootstrap}
+\label{sec:part3}
+%======================================================================
+
+Implemented in \code{scripts/inference.py} as \code{bootstrap\_ci} (statement Section 3.1.2,
+Politis--Romano~\cite{pr}). Self-normalisation (3.1.3, optional) is not implemented yet.
+
+\paragraph{Why.} The Level~1 study (Section~\ref{sec:level1-results}) shows that HAC under-covers in
+short dependent samples although the oracle, which uses the true $\Omega$, does not: $\hat\Omega$ is
+biased downwards and noisy, and $\pm 1.96$ ignores that error. The studentised bootstrap keeps the
+same estimate $\bar Y$ and the same HAC standard error, but replaces $\pm 1.96$ by quantiles of the
+bootstrap distribution of the $t$-statistic. That distribution includes the error in $\hat\Omega$,
+provided the resamples keep the serial dependence of $Y_t$.
+
+\paragraph{Algorithm.} With $k$ the HAC bandwidth (same default as \code{hac\_ci}), $L$ the mean block
+length and $B = 999$ resamples:
+\begin{enumerate}[nosep]
+  \item compute $\bar Y$ and $\widehat{\mathrm{se}} = \sqrt{\hat\Omega_k / n}$ on the data;
+  \item for $b = 1, \dots, B$, draw a \emph{stationary bootstrap} resample $Y^*_1, \dots, Y^*_n$: blocks of
+    consecutive dates, each starting at a uniform date and wrapping around the end of the series, with
+    geometric lengths of mean $L$ (at every date a new block starts with probability $1/L$); compute
+    its mean $\bar Y^*_b$ and HAC standard error $\widehat{\mathrm{se}}^*_b$ with the same $k$, and
+    $T^*_b = (\bar Y^*_b - \bar Y) / \widehat{\mathrm{se}}^*_b$;
+  \item with $q^*_\alpha$ the $\alpha$-quantile of $T^*_1, \dots, T^*_B$, the 95\% interval is
+    \[
+      \big[\, \bar Y - q^*_{0.975}\, \widehat{\mathrm{se}},\ \ \bar Y - q^*_{0.025}\, \widehat{\mathrm{se}} \,\big].
+    \]
+\end{enumerate}
+\begin{itemize}[nosep]
+  \item \emph{Centring at $\bar Y$} is exact: thanks to the wrapping, every date is equally likely to be
+    drawn, so $\E^*[\bar Y^*] = \bar Y$.
+  \item $L = 1$ is the i.i.d.\ bootstrap (it destroys the dependence); $L \to \infty$ gives rotations of
+    the series. Blocks must be long enough to keep the dependence but short enough to give many distinct
+    resamples. The default is the rule of thumb $L = \operatorname{round}(n^{1/3})$: $6$ for $n = 180$,
+    $4$ for $n = 50$. Like $k$, $L$ is a Part~0 choice to fix before looking at real results; the
+    coverage study varies it.
+  \item The interval need not be symmetric around $\bar Y$: the quantiles reflect skewness of $Y_t$.
+  \item $B = 999$ makes $(B + 1) \times 0.025$ an integer. The same seed gives the same resampling
+    indices for every series, so in the coverage study all series and block lengths share them (common
+    random numbers). One interval takes about $2.5$~ms at $n = 180$ (resamples are vectorised).
+\end{itemize}
+
+\paragraph{Checks} (24 tests in their own file, \code{tests/test\_bootstrap.py}; the existing test files
+are unchanged). The index generator produces blocks
+of consecutive dates whose breaks occur with probability $(1 - 1/n)/L$ (for $L = 1$ and $5$), and pure
+rotations for very long blocks; resampled means average to $\bar Y$; the vectorised long-run variance
+equals the scalar one; the bootstrap keeps the HAC estimate and standard error and is reproducible by
+seed; on a long i.i.d.\ series it agrees with HAC within 5\% in width; it covers $95 \pm 3\%$ under
+i.i.d.\ data ($n = 100$); with $\phi = 0.6$ and $n = 50$ it covers at least 2 points more than HAC with the
+same $k$ (about $87\%$ against $83\%$) with intervals more than 10\% wider; invalid arguments raise errors.
+
+\paragraph{First application.} \code{pipeline.py} now also prints the bootstrap interval. On the
+default synthetic panel (seed 0, $n = 180$, $k = 4$, $L = 6$): $[0.00216, 0.00434]$, against
+$[0.00217, 0.00436]$ for HAC. As expected for a nearly uncorrelated $Y_t$, the two agree.
+
+\paragraph{$n$ is not fixed.} $n = 180$ is the number of evaluation dates of the \emph{current} Part~0
+preview (240 months minus a 60-month window); it changes with the preview, the window and the data
+available. Nothing in the code assumes it: $k$ and $L$ follow their rules of thumb in $n$, and the
+coverage study covers $n \in \{50, 100, 180, 200\}$.
+
+%======================================================================
+\section{Part 4: data outside the preview (steps 1--3)}
+\label{sec:part4}
+%======================================================================
+
+Statement Section 3.2. $Y_t$ exists only on the $n$ preview dates, but baseline information
+$(B_t, R_t)$ exists on $m$ further dates. If it predicts $Y_t$, it can tell us whether the preview was
+lucky, and so sharpen the estimate of $\theta^*$. Like $n$, $m$ depends on the data (history before and
+after the preview); both are parameters everywhere. Step 1 is a Level~1 test bed with known truth
+(\code{scripts/simulate\_xy.py}), step 2 the estimators (\code{scripts/outside\_data.py}), step 3 the
+coverage study at equal preview budget (\code{scripts/coverage\_outside.py},
+Section~\ref{sec:part4-results}). Step 4 (Level~2 on the synthetic panel) is still to do.
+
+\subsection{Step 1: simulator of $(Y_t, X_t)$}
+On a timeline of $n + m$ dates (the preview is one contiguous block, by default at the end), with
+$X_t$ observed everywhere and $Y_t$ only on the preview:
+\begin{align*}
+  X_t &= (x_t, \text{noise summaries}), \quad \text{each a stationary AR(1), } N(0,1) \text{ margin, coefficient } \rho_x,\\
+  Y_t &= \theta + g(x_t) + e_t, \qquad
+  g(x) = \sigma\sqrt{R^2}\Big[\sqrt{1-\nu}\; x + \sqrt{\nu}\; \tfrac{x^2 - 1}{\sqrt 2}\Big],
+\end{align*}
+with $e_t$ the Level~1 series of \code{simulate\_y} (mean $0$, sd $\sigma\sqrt{1 - R^2}$, AR(1), regimes,
+Student-$t$). Since $x$ and $(x^2-1)/\sqrt 2$ are uncorrelated with unit variance under $N(0,1)$:
+$\E[Y_t] = \theta$, $\operatorname{sd}(Y_t) = \sigma$, and $X_t$ explains a share $R^2$ of
+$\operatorname{Var}(Y_t)$, of which $R^2(1-\nu)$ linearly and $R^2\nu$ only through $x^2$. Knobs
+(\code{XYParams}): $R^2$ (\code{r2}, default $0.3$), $\nu$ (\code{nonlinear}, $0$), $\rho_x$ (\code{x\_ar},
+$0.9$: a persistent market state such as volatility), irrelevant summaries (\code{n\_noise}, $0$), and
+the dependence of $e_t$ (\code{noise}, a \code{YParams}). Summaries and $e_t$ use separate random
+streams: designs that differ only in $R^2$ or $\nu$ share the same $X_t$ (common random numbers).
+
+\subsection{Step 2: estimators}
+Inputs on the whole timeline: \code{y} ($Y_t$ on the preview, missing elsewhere), \code{x} (summaries)
+or \code{f} (predictions of $Y_t$ on every date). All return an \code{Interval}.
+\begin{itemize}[nosep]
+  \item \emph{Lynch--Wachter} (\code{lynch\_wachter\_ci}, statement 3.2.2) with linear summaries:
+    $\hat\theta_{LW} = \bar Y_I - \hat\beta^\top(\bar X_I - \bar X_{\text{all}})$, with $\hat\beta$ the OLS
+    slope of $Y_t$ on $X_t$ over the preview. It corrects $\bar Y$ for the part of the preview's luck that
+    the long history of $X_t$ reveals.
+  \item \emph{PPI} (\code{ppi\_ci}, statement 3.2.1):
+    $\hat\theta_\lambda = \bar Y_I + \lambda(\bar f_O - \bar f_I)$; $\lambda = 1$ is PPI, $\lambda = 0$ is $\bar Y$.
+  \item \emph{PPI++} (\code{ppi\_plus\_ci}): $\lambda$ chosen to minimise the variance,
+    $\hat\lambda = -\widehat{\operatorname{Cov}}(\bar Y_I, D) / \widehat{\operatorname{Var}}(D)$ with
+    $D = \bar f_O - \bar f_I$ (\code{ppi\_lambda}). For i.i.d.\ data and a calibrated $f$ it tends to
+    $m / (n + m)$, the PPI++ value of Example~6.1. $\hat\lambda$ is clipped to $[0, 1]$, between $\bar Y$
+    alone and PPI. Without clipping, a useless cross-fitted $f$ gets a large \emph{negative} $\hat\lambda$
+    (median $-2.9$ with no signal, $n = 180$, $m = 400$): each preview block is predicted from the other
+    blocks' $Y_t$, so out-of-fold predictions are slightly anti-correlated with the block they predict, and
+    PPI++ exploits that spurious link (coverage $89.7\%$ against $92.2\%$ for HAC). Clipped, $\hat\lambda = 0$
+    in most such series and PPI++ is back to HAC; with signal the clip does not bind.
+  \item \emph{Cross-fitting} (\code{cross\_fit}): $f$ must not be fitted on the $Y_t$ it predicts on the
+    preview. The preview is cut into 5 contiguous blocks; each is predicted by a model trained on the
+    other blocks (optionally minus a buffer of \code{gap} dates against serial dependence); outside
+    dates get the average of the 5 models (cross-prediction~\cite{cppi}). Learners: \code{linear\_fit}
+    (OLS) and \code{polynomial\_fit} (ridge on $x, x^2, x^3$, for nonlinear links).
+\end{itemize}
+\paragraph{Variance under dependence.} To first order every estimator is
+$\theta + \frac1N\sum_{t=1}^N \psi_t$, $N = n + m$, for an influence series $\psi_t$ defined on every date:
+for PPI, $\psi_t = \frac Nn[(Y_t - \bar Y_I) - \lambda(f_t - \bar f_I)]$ on the preview and
+$\frac Nm \lambda (f_t - \bar f_O)$ outside; for Lynch--Wachter, $\frac Nn \hat e_t$ (OLS residual) on the
+preview plus $\hat\beta^\top(X_t - \bar X_{\text{all}})$ on every date. We estimate
+$\operatorname{Var}(\hat\theta) \approx N^{-2}\sum_{|h| \le k}(1 - \tfrac{|h|}{k+1})\sum_t \psi_t\psi_{t-h}$:
+the Newey--West estimator of Part~2 applied to the joint series, so dependence within the preview,
+within the outside dates and across the boundary is counted (the ``joint long-run covariances'' the
+statement asks for). The same sums give $\hat\lambda$. Default $k$: the rule of thumb for $n$, as in
+\code{hac\_ci}. The intervals are $\hat\theta \pm 1.96\,\widehat{\mathrm{se}}$.
+
+\paragraph{Exact identities} (tested). \code{ppi\_ci} with $\lambda = 0$ equals \code{hac\_ci} on the preview
+(estimate and se), wherever the preview sits; Lynch--Wachter equals PPI with in-sample linear
+predictions and $\lambda = m/(n + m)$, since $\bar X_I - \bar X_{\text{all}} = \frac{m}{n+m}(\bar X_I - \bar X_O)$.
+So Lynch--Wachter is the linear, in-sample special case of PPI++.
+
+\paragraph{Checks} (\code{tests/test\_simulate\_xy.py}, 21 tests; \code{tests/test\_outside\_data.py},
+28 tests). The simulator has the stated mean, sd, explained shares, AR coefficient and irrelevant
+noise summaries. With i.i.d.\ data and $R^2 = 0.5$: the Lynch--Wachter se matches
+$\sigma\sqrt{(1-R^2)/n + R^2/(n+m)}$ within 10\% ($n = 2000$, $m = 4000$); $\hat\lambda \to m/(n+m)$ for the
+true conditional mean and $\approx 0$ for a useless predictor; with $n = 180$, $m = 400$ every method
+covers $95 \pm 4\%$ and Lynch--Wachter and PPI++ shorten the HAC interval by the predicted factor
+$\sqrt{(1 - R^2) + R^2\, n/(n+m)} = 0.81$. With a purely quadratic link, linear methods gain nothing and
+only the polynomial learner narrows the interval. Cross-fitting never uses a date to predict itself
+and respects the buffer.
+
+\paragraph{First look at the default design} ($R^2 = 0.3$, $\rho_x = 0.9$, $e_t$ as the full Level~1
+design; $n = 180$, $m = 400$, 500 series; not yet the step-3 study). Coverage / mean width
+($10^{-4}$): HAC $72.8\%$ / $42.7$, Lynch--Wachter $80.4\%$ / $34.7$, PPI $75.2\%$ / $38.2$, PPI++
+$79.0\%$ / $35.3$. A persistent explained part makes $Y_t$ very persistent, so every interval
+under-covers; but using the long history of $X_t$ both \emph{narrows} the interval and
+\emph{improves} its coverage, because it corrects the preview's lucky draw of the market state
+instead of only widening around it. This is the situation the statement worries about (a preview
+covering one particular episode).
+
+\subsection{Step 3 results: when does outside data help?}
+\label{sec:part4-results}
+\code{scripts/coverage\_outside.py} (\code{pixi run python scripts/coverage\_outside.py}, about 4
+minutes; results in \code{data/results/coverage\_outside.csv}). Grid: five designs (\emph{no\_signal}:
+$R^2 = 0$; \emph{linear}: $R^2 = 0.3$ or $0.6$, $\nu = 0$; \emph{quadratic}: $R^2 = 0.3$ or $0.6$,
+$\nu = 1$), $\rho_x \in \{0, 0.9\}$, $m \in \{100, 400, 1000\}$, $n \in \{50, 100, 180\}$; $e_t$ is the
+full Level~1 design; $R = 1000$ series per cell (Monte Carlo se $0.7$ points). Methods: HAC and the
+bootstrap (Part~3) on $Y_t$ only, Lynch--Wachter, PPI ($\lambda = 1$), PPI++ with a linear predictor and
+PPI++ with the polynomial one. \emph{Equal preview budget}: every method sees the same $n$ preview
+dates; the predictors are cross-fitted on them only. All methods use the HAC rule-of-thumb $k$ for $n$.
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{@{}llrrrrrr@{}}
+\toprule
+Design & $\rho_x$ & HAC & boot & LW & PPI & PPI++ & PPI++ poly \\
+\midrule
+no\_signal     & 0   & 92.6 & 93.2 (1.08) & 93.0 (1.00) & 94.0 (1.04) & 92.5 (1.00) & 92.6 (1.00) \\
+               & 0.9 & 92.6 & 93.2 (1.08) & 91.1 (0.99) & 93.1 (1.06) & 92.5 (1.00) & 92.0 (1.00) \\
+linear 0.3     & 0   & 93.2 & 92.9 (1.07) & 92.9 (0.90) & 94.3 (0.94) & 93.4 (0.92) & 93.1 (0.92) \\
+               & 0.9 & 72.3 & 81.9 (1.28) & 85.1 (0.76) & 85.9 (0.81) & 84.1 (0.78) & 81.5 (0.81) \\
+linear 0.6     & 0   & 93.5 & 92.5 (1.04) & 93.8 (0.76) & 94.2 (0.80) & 94.1 (0.78) & 93.8 (0.78) \\
+               & 0.9 & 65.0 & 79.3 (1.40) & 76.6 (0.59) & 76.7 (0.64) & 76.5 (0.61) & 75.1 (0.62) \\
+quadratic 0.3  & 0   & 93.3 & 93.3 (1.07) & 92.8 (1.00) & 93.9 (1.04) & 93.2 (1.00) & 92.5 (0.92) \\
+               & 0.9 & 82.7 & 87.5 (1.22) & 73.9 (0.94) & 78.4 (1.11) & 79.4 (0.98) & 85.2 (0.81) \\
+quadratic 0.6  & 0   & 92.9 & 92.1 (1.05) & 92.6 (0.99) & 93.2 (1.04) & 93.0 (1.00) & 92.9 (0.78) \\
+               & 0.9 & 77.0 & 85.1 (1.34) & 63.6 (0.91) & 71.7 (1.13) & 72.5 (0.97) & 81.6 (0.64) \\
+\bottomrule
+\end{tabular}
+\caption{Coverage (\%) of nominal 95\% intervals, $n = 180$, $m = 1000$; in brackets the mean width
+relative to HAC in the same cell. All cells are in the CSV and in Figure~\ref{fig:outside}.}
+\label{tab:outside}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{figures/coverage_outside.pdf}
+\caption{Part~4 study at $n = 180$: coverage and width relative to HAC against the number of outside
+dates $m$, one column per design, top two rows with i.i.d.\ summaries ($\rho_x = 0$), bottom two
+with a persistent market state ($\rho_x = 0.9$). Grey dashed: the $Y_t$-only methods.}
+\label{fig:outside}
+\end{figure}
+
+\paragraph{What we learn.}
+\begin{itemize}[nosep]
+  \item \emph{With i.i.d.\ summaries, outside data buys precision at no calibration cost.} No method
+    loses more than about 2 points of coverage against HAC in any cell (PPI with $\lambda = 1$ even
+    gains up to 3 points, by being wider). With a linear link the interval shrinks with
+    $R^2$ and $m$: at $R^2 = 0.6$, $n = 180$, Lynch--Wachter gives $0.91$, $0.81$, $0.76$ of the HAC width
+    for $m = 100$, $400$, $1000$, and PPI++ nearly the same. The tuned $\hat\lambda$ tracks $m/(n+m)$
+    ($0.35$, $0.65$, $0.80$ against $0.36$, $0.69$, $0.85$).
+  \item \emph{PPI with $\lambda = 1$ is not a safe default.} With few outside dates it can be wider than
+    HAC ($1.19$ at $R^2 = 0.6$, $m = 100$), because it gives full weight to the noisy $\bar f_O$. PPI++
+    fixes this by tuning $\lambda$.
+  \item \emph{A nonlinear link needs a nonlinear learner.} With $Y_t$ depending on $x_t^2$ only, the linear
+    methods gain nothing (width $1.00$, $\hat\lambda \approx 0.05$); the polynomial PPI++ gives $0.92$
+    ($R^2 = 0.3$) and $0.78$ ($R^2 = 0.6$) of the HAC width at $m = 1000$.
+  \item \emph{No signal, no harm, thanks to the clipping.} PPI++ then keeps the HAC width and coverage
+    ($\hat\lambda \le 0.1$ on average); Lynch--Wachter also stays close, except at $n = 50$ with
+    persistent summaries ($81.3\%$ against $89.5\%$ at $m = 1000$).
+  \item \emph{A persistent market state is where the stakes are.} With $\rho_x = 0.9$ the explained part
+    of $Y_t$ inherits the persistence and HAC with $k = 4$ collapses ($72\%$ at $R^2 = 0.3$, $65\%$ at
+    $R^2 = 0.6$). With a linear link, the long history corrects the preview's lucky draw of the state:
+    coverage rises to $85\%$ ($R^2 = 0.3$) with intervals $24\%$ narrower. The $Y_t$-only bootstrap also
+    raises coverage ($82\%$) but by widening the interval by $28$--$40\%$. No method reaches 95\%: the
+    remaining error is the Newey--West variance with $k = 4$ on a series this persistent.
+  \item \emph{Danger: a wrong or spurious slope under persistence.} With a quadratic link and persistent
+    summaries, the linear methods \emph{lose} coverage against HAC ($63.6\%$ against $77.0\%$ at $R^2 = 0.6$;
+    at $n = 50$, Lynch--Wachter falls to $43\%$). A slope fitted on a short preview of persistent series
+    is often spurious, and $\bar X_I - \bar X_{\text{all}}$ is large when $X_t$ is persistent, so the term
+    $(\hat\beta - \beta)^\top(\bar X_I - \bar X_{\text{all}})$, which our first-order variance ignores, is
+    no longer negligible. The polynomial PPI++ suffers less ($81.6\%$) because its model is right.
+\end{itemize}
+\noindent \emph{Practical reading.} PPI++ (clipped, cross-fitted) is the safest way to use outside
+data: never much worse than HAC when the summaries are useless, close to the best when they predict.
+Its benefit grows with $R^2$ and $m$, and it is largest exactly when the preview may be a lucky episode
+of a persistent state. Two improvements follow from the last points: account for the estimation error
+of $\hat\beta$ or $f$ (e.g.\ a block bootstrap of the whole procedure), and use a larger bandwidth when
+$X_t$ is persistent.
+
+%======================================================================
 \section{How we test everything on synthetic data}
 \label{sec:testing}
 %======================================================================
@@ -417,8 +679,9 @@ $95\%$ \emph{and} a small width; under-coverage is the worse failure.
 
 \subsubsection*{Level 1 results: naive versus HAC}
 \label{sec:level1-results}
-Implemented in \code{scripts/coverage.py} (\code{pixi run python scripts/coverage.py}, about 20 seconds;
-results in \code{data/results/coverage\_level1.csv}, settings in the \code{.json} of the same name).
+Implemented in \code{scripts/coverage.py}, run with \code{pixi run python scripts/coverage.py}: about
+8 minutes with the Part~3 bootstrap, 20 seconds with the option \code{--no-bootstrap}. Results are in
+\code{data/results/coverage\_level1.csv}, settings in the \code{.json} of the same name.
 Five designs switch the ingredients on one at a time: \emph{iid} ($\phi = 0$, $\kappa = 1$, normal),
 \emph{ar} ($\phi = 0.3$), \emph{ar\_tails} ($+\,t_5$ shocks), \emph{full} ($+$ regimes: the default
 simulator) and \emph{strong\_ar} (full with $\phi = 0.6$). Methods: naive; HAC with $k \in \{1,2,4,8\}$;
@@ -485,6 +748,77 @@ interval if $Y_t$ is as dependent as the default simulator, and less if it is mo
 This motivates Part~3 (studentized block bootstrap, self-normalisation), which aims at better
 calibration in short dependent samples, and the Level~2 check of how dependent the pipeline's $Y_t$
 really is.
+
+\subsubsection*{Level 1 results: studentised block bootstrap (Part 3)}
+\label{sec:bootstrap-results}
+Same 2000 series per cell as above, so the bootstrap is compared with naive, HAC and oracle on
+identical data. Mean block lengths $L \in \{2, 5, 10, 20\}$ plus the rule of thumb
+$\operatorname{round}(n^{1/3})$ ($4$ at $n = 50$, $5$ at $n = 100$, $6$ at $n = 180$ and $200$);
+studentisation with the rule-of-thumb HAC bandwidth, so ``boot, rule'' differs from ``HAC, rule''
+only by its quantiles. $B = 999$ resamples per interval.
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{@{}llrrrrrrr@{}}
+\toprule
+Design & $n$ & HAC rule & $L{=}2$ & $L{=}5$ & $L{=}10$ & $L{=}20$ & boot rule & oracle \\
+\midrule
+iid        & 50  & 92.5 & 94.0 & 91.6 & 87.4 & 82.6 & 92.5 & 95.0 \\
+           & 180 & 94.2 & 94.8 & 94.8 & 93.8 & 91.6 & 94.5 & 95.4 \\
+ar         & 50  & 89.0 & 92.4 & 90.8 & 86.6 & 82.0 & 91.4 & 95.2 \\
+           & 180 & 93.1 & 94.2 & 94.2 & 93.4 & 91.0 & 94.4 & 95.6 \\
+ar\_tails  & 50  & 89.7 & 91.6 & 90.9 & 87.0 & 81.0 & 91.2 & 96.6 \\
+           & 180 & 92.2 & 93.4 & 92.9 & 92.1 & 89.4 & 92.9 & 95.5 \\
+full       & 50  & 89.2 & 90.8 & 90.0 & 87.0 & 80.2 & 90.8 & 95.0 \\
+           & 180 & 92.4 & 93.2 & 92.6 & 91.6 & 89.0 & 92.6 & 95.3 \\
+strong\_ar & 50  & 81.6 & 86.4 & 87.4 & 84.1 & 77.2 & 87.4 & 95.3 \\
+           & 180 & 87.9 & 90.5 & 91.4 & 90.8 & 87.8 & 91.0 & 95.3 \\
+\bottomrule
+\end{tabular}
+\caption{Coverage (\%) of nominal 95\% intervals: HAC with the rule-of-thumb $k$, the studentised
+stationary bootstrap by mean block length $L$, and the oracle. $R = 2000$ (Monte Carlo se
+$\approx 0.5$ points). All sample sizes are in the CSV and in Figure~\ref{fig:bootstrap}.}
+\label{tab:bootstrap}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{figures/bootstrap_level1.pdf}
+\caption{Effect of the mean block length $L$. Top: coverage; bottom: mean width divided by the oracle
+width. One column per design, one line per $n$; the unconnected point on the left is HAC with the
+rule-of-thumb $k$. Dashed: nominal 95\% (top) and the oracle width (bottom).}
+\label{fig:bootstrap}
+\end{figure}
+
+\paragraph{What we learn.}
+\begin{itemize}[nosep]
+  \item \emph{The bootstrap improves on HAC wherever $Y_t$ is dependent, most where HAC is worst.} With
+    the rule-of-thumb $L$: $81.6 \to 87.4\%$ (\emph{strong\_ar}, $n = 50$), $87.9 \to 91.0\%$
+    (\emph{strong\_ar}, $n = 180$), $89.0 \to 91.4\%$ (\emph{ar}, $n = 50$), $93.1 \to 94.4\%$
+    (\emph{ar}, $n = 180$). Under i.i.d.\ data it matches HAC ($92.5$ and $94.5\%$), so it costs nothing
+    when there is no dependence.
+  \item \emph{It closes part of the gap, not all of it.} At \emph{strong\_ar}, $n = 50$, the shortfall
+    from 95\% falls from $13.4$ to $7.6$ points; only the oracle reaches 95\% everywhere.
+  \item \emph{The gain comes from wider, more honest intervals.} Mean widths in units of $10^{-4}$, HAC /
+    bootstrap (rule) / oracle: $74.6$ / $98.6$ / $110.9$ at \emph{strong\_ar}, $n = 50$; $35.8$ / $38.6$
+    / $39.8$ at \emph{full}, $n = 180$. The bootstrap moves the width towards the oracle's, which is the
+    width a correctly calibrated interval needs.
+  \item \emph{Long blocks are harmful in short samples.} $L = 20$ covers only $77$--$83\%$ at $n = 50$ in
+    every design, worse than HAC: a resample then holds about $2.5$ blocks, so resamples look too much
+    like the original series, $T^*$ is too concentrated and the interval too narrow ($0.75$--$0.8$ of
+    the oracle width). Short blocks ($L = 2$) suit weak dependence, $L = 5$ strong dependence.
+  \item \emph{The rule of thumb is a safe default:} in every cell it is within $1.5$ points of the best
+    $L$ in the grid, and it equals the best in most dependent cells.
+  \item \emph{Heavy tails and persistent regimes are not fixed by the bootstrap.} At $n = 180$ the gain
+    over HAC is $0.7$ points on \emph{ar\_tails} and $0.2$ on \emph{full}, against $1.3$ on \emph{ar}:
+    volatility spells last 20 months on average, longer than blocks of $6$, so the resamples lose part of
+    that dependence.
+\end{itemize}
+\noindent For our preview ($n = 180$) under the default simulator, the bootstrap with the rule-of-thumb
+$L$ turns the nominal 95\% interval into a $92.6\%$ interval (HAC: $92.4\%$), and into $91\%$ (HAC:
+$88\%$) if $Y_t$ is as persistent as \emph{strong\_ar}. We suggest reporting it next to HAC, with $L$
+fixed in Part~0 at the rule of thumb. Self-normalisation (optional) remains to be compared.
 
 \subsection{Level 2: end-to-end with the synthetic panel}
 Here the whole chain (data $\to$ pipeline $\to$ $Y_t$ $\to$ interval) is tested.
@@ -576,12 +910,17 @@ Part & Content & Status \\
 0 & Design choices (\code{config.py}) & draft, to confirm as a group \\
 1 & Rolling ridge pipeline (\code{pipeline.py}) & done, tested on synthetic data \\
   & Synthetic panel generator (\code{synthetic.py}) & done, checked \\
-  & Test suite (\code{tests/}, \code{pixi run test}) & done, 127 tests \\
+  & Test suite (\code{tests/}, \code{pixi run test}) & done, 211 tests \\
   & Level 1 $Y_t$ simulator (\code{simulate\_y.py}) & done, checked \\
 2 & Naive CLT and HAC intervals (\code{inference.py}) & done, tested \\
   & Level 1 coverage study (\code{coverage.py}) & done (Section~\ref{sec:level1-results}) \\
-3 & Block bootstrap, self-normalisation & to do \\
-4 & PPI, PPI++, Lynch--Wachter & to do \\
+3 & Block bootstrap (\code{inference.py}) & done, tested (Sec.~\ref{sec:part3}) \\
+  & Bootstrap in the Level 1 study, effect of $L$ & done (Sec.~\ref{sec:bootstrap-results}) \\
+  & Self-normalisation (optional) & to do \\
+4 & Simulator of $(Y_t, X_t)$ (\code{simulate\_xy.py}) & done, tested (Sec.~\ref{sec:part4}) \\
+  & LW, PPI, PPI++ (\code{outside\_data.py}) & done, tested \\
+  & Coverage study at equal budget (\code{coverage\_outside.py}) & done (Sec.~\ref{sec:part4-results}) \\
+  & Level 2 on the synthetic panel & to do \\
 5 & Market states, influential dates & to do \\
 6 & Frontier, map, report & to do \\
 \bottomrule
@@ -658,17 +997,46 @@ preview, in parallel (one BLAS thread per process: 1.4 s instead of 2.5 s per ru
 results identical), and the oracle $\theta^*$ for three designs (task B2). $\theta^*$ does not depend on
 \code{signal\_vol}; $\Omega/\gamma_0 \approx 10$ at $s = 1$. 10 new tests (127 in total).
 
+\paragraph{16 November 2026.}
+Part~3 bootstrap added to \code{scripts/inference.py} (Section~\ref{sec:part3}): \code{bootstrap\_ci}
+(studentised Politis--Romano stationary bootstrap, HAC studentisation with the same $k$, $B = 999$),
+with the index generator \code{stationary\_indices} and the rule of thumb \code{rule\_block\_length}
+($\operatorname{round}(n^{1/3})$). \code{coverage.py} adds the bootstrap for $L \in \{2, 5, 10, 20\}$ and
+the rule (option \code{--no-bootstrap} to skip it) and draws \code{figures/bootstrap\_level1.pdf};
+naive and HAC results are unchanged. Results in Section~\ref{sec:bootstrap-results}: the bootstrap
+improves HAC most in short, strongly dependent samples ($81.6 \to 87.4\%$ at $\phi = 0.6$, $n = 50$),
+long blocks under-cover at small $n$, and the rule of thumb is close to the best $L$.
+\code{pipeline.py} also prints the bootstrap interval. 24 new tests in a separate file,
+\code{tests/test\_bootstrap.py}; the existing test files are unchanged.
+The synthetic panel in \code{data/synthetic/} was regenerated with \code{synthetic.py} (seed 0).
+Part~4 steps 1--2 (Victor; Section~\ref{sec:part4}): Level~1 simulator \code{simulate\_xy.py} of $(Y_t, X_t)$
+with known $\theta$, explained share $R^2$, nonlinear share and persistence of $X_t$; estimators in
+\code{outside\_data.py}: Lynch--Wachter, PPI, PPI++ (tuned $\lambda$) and contiguous cross-fitting, with
+variances from a Newey--West sum over the joint influence series. 49 new tests in two new files.
+Step 3 (Section~\ref{sec:part4-results}): \code{coverage\_outside.py} compares HAC, bootstrap,
+Lynch--Wachter, PPI and PPI++ (linear and polynomial) over 90 cells. PPI++'s $\hat\lambda$ is now clipped
+to $[0, 1]$ after the study showed that cross-fitting noise makes the raw $\hat\lambda$ negative without
+signal. Main results: outside data narrows the interval at no calibration cost when the summaries are
+i.i.d.; with a persistent market state it also repairs part of HAC's under-coverage; a spurious linear
+slope under persistence is the main danger. 9 new tests (209 in total), all in new files.
+Guided tour of the synthetic panel added (\code{scripts/tour\_synthetic.py}, Figure~\ref{fig:tour}):
+six panels from the features to the dependence of $Y_t$; 2 new tests (211 in total).
+Not yet done: the Level~2 version, which needs the regime-dependent payoff knob in \code{synthetic.py}
+(see Section~\ref{sec:synthetic}).
+
 \subsection*{Next tasks}
 \label{sec:next}
 Ordered roughly by dependency; A and B continue Part~2, C to E can proceed in parallel.
 \begin{enumerate}[label=\Alph*., leftmargin=*, itemsep=0.3em]
   \item \textbf{Calibration with $Y_t$ only} (statement 3.1).
     \begin{enumerate}[label=\arabic*., nosep]
-      \item Studentized stationary bootstrap (Politis--Romano) in \code{inference.py}: resample blocks
-        of geometric length, recompute the mean and its HAC se, use quantiles of the studentized means.
-      \item Study the effect of the mean block length on coverage and width.
+      \item \emph{Done:} studentized stationary bootstrap (Politis--Romano) in \code{inference.py}
+        (Section~\ref{sec:part3}).
+      \item \emph{Done:} effect of the mean block length on coverage and width
+        (Section~\ref{sec:bootstrap-results}).
       \item Optional: self-normalised interval (Shao, corrected version).
-      \item Add these methods to \code{coverage.py} and compare with naive, HAC and oracle.
+      \item \emph{Done for the bootstrap:} added to \code{coverage.py} and compared with naive, HAC and
+        oracle; to do for self-normalisation.
       \item Optional: automatic bandwidth (Andrews 1991) in place of the rule of thumb.
     \end{enumerate}
   \item \textbf{End-to-end validation (Level 2).}
@@ -681,11 +1049,16 @@ Ordered roughly by dependency; A and B continue Part~2, C to E can proceed in pa
     \end{enumerate}
   \item \textbf{Data outside the preview} (statement 3.2).
     \begin{enumerate}[label=\arabic*., nosep]
-      \item Auxiliary predictor $f(B_t, R_t)$ of $Y_t$ from baseline information on all dates.
-      \item PPI ($\lambda = 1$) and PPI++ (tuned $\lambda$) mean estimators.
-      \item Lynch--Wachter with a few baseline summaries.
-      \item Dependent-data version: joint long-run covariances.
-      \item Comparison at equal total preview budget.
+      \item Auxiliary predictor $f(B_t, R_t)$ of $Y_t$ from baseline information on all dates
+        (\emph{done at Level 1:} \code{cross\_fit} with linear and polynomial learners; to do on the
+        pipeline, e.g.\ $Q^{(0)}_t$, which only needs $B_t$).
+      \item \emph{Done:} PPI ($\lambda = 1$) and PPI++ (tuned $\lambda$) mean estimators (Section~\ref{sec:part4}).
+      \item \emph{Done:} Lynch--Wachter with a few baseline summaries.
+      \item \emph{Done:} dependent-data version: Newey--West sum over the joint influence series.
+      \item \emph{Done:} comparison at equal total preview budget (step 3, Section~\ref{sec:part4-results}).
+      \item Level~2 with a regime-dependent payoff of $Z$ in \code{synthetic.py} (step 4).
+      \item Account for the estimation error of $\hat\beta$ or $f$ (block bootstrap of the whole procedure)
+        and a larger bandwidth for persistent summaries.
     \end{enumerate}
   \item \textbf{Financial diagnostics} (statement 3.3).
     \begin{enumerate}[label=\arabic*., nosep]
