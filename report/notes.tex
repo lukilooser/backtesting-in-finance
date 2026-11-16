@@ -446,6 +446,41 @@ preview (240 months minus a 60-month window); it changes with the preview, the w
 available. Nothing in the code assumes it: $k$ and $L$ follow their rules of thumb in $n$, and the
 coverage study covers $n \in \{50, 100, 180, 200\}$.
 
+\subsection{Self-normalisation}
+\label{sec:self-norm}
+Statement Section 3.1.3 (Shao~\cite{shao}, corrected version; for the mean, the statistic is that of
+Lobato~\cite{lobato}). Implemented as \code{self\_normalised\_ci} in \code{scripts/inference.py}.
+
+\paragraph{Why.} Every interval so far must \emph{estimate} the long-run variance $\Omega$ (HAC
+directly, the bootstrap through its studentisation), and that estimate is what fails: it needs a
+bandwidth $k$ or a block length $L$, and with a persistent $Y_t$ it misses most of $\Omega$ (Level~2).
+Self-normalisation avoids estimating $\Omega$ at all.
+
+\paragraph{Method.} With the partial sums of the demeaned series and their mean square,
+\[
+  S_t = \sum_{j=1}^t (Y_j - \bar Y), \qquad V_n = \frac{1}{n^2}\sum_{t=1}^n S_t^2,
+\]
+the functional CLT gives $\sqrt n(\bar Y - \theta^*) \to \sqrt\Omega\, W(1)$ and
+$V_n \to \Omega \int_0^1 (W(r) - rW(1))^2\,dr$ for a standard Brownian motion $W$. $\Omega$ is a common
+factor and cancels:
+\[
+  \frac{n(\bar Y - \theta^*)^2}{V_n} \xrightarrow{d} U = \frac{W(1)^2}{\int_0^1 (W(r) - rW(1))^2\,dr},
+  \qquad \text{interval } \bar Y \pm \sqrt{c_{\text{level}}\, V_n / n},
+\]
+with $c$ the quantile of $U$: $28.31$, $45.40$, $99.76$ at 90, 95, 99\% (Lobato's table; only these
+levels are accepted). At 95\% the multiplier is $\sqrt{45.40} = 6.74$ instead of $1.96$: $V_n$ is a
+noisy normaliser, so $U$ has heavy tails. No tuning parameter is needed. The price is width: the
+interval is wider than the oracle's on average, and its width varies more from series to series.
+
+\paragraph{Checks} (\code{tests/test\_inference.py}, \code{tests/test\_coverage.py}). Hand computation
+on $Y = (1, 2, 4, 5)$ ($V_n = 17/16$, half-width $3.473$); the tabulated quantiles against a simulation
+of $U$ (20\,000 Brownian paths of 1000 steps); location--scale equivariance; zero width for a constant
+series; coverage $95 \pm 2\%$ for an AR(1) with $\phi = 0.6$ at $n = 200$, where HAC covers about $87\%$.
+
+\paragraph{First application.} On the default synthetic panel (seed 0): $[0.00247, 0.00407]$, narrower
+than HAC ($[0.00217, 0.00436]$) on this particular series. This is not a contradiction: the width of the
+self-normalised interval varies a lot between series, and it is wider only on average.
+
 %======================================================================
 \section{Part 4: data outside the preview (steps 1--3)}
 \label{sec:part4}
@@ -838,7 +873,7 @@ rule-of-thumb $k$. Dashed: nominal 95\% (top) and the oracle width (bottom).}
 \noindent For our preview ($n = 180$) under the default simulator, the bootstrap with the rule-of-thumb
 $L$ turns the nominal 95\% interval into a $92.6\%$ interval (HAC: $92.4\%$), and into $91\%$ (HAC:
 $88\%$) if $Y_t$ is as persistent as \emph{strong\_ar}. We suggest reporting it next to HAC, with $L$
-fixed in Part~0 at the rule of thumb. Self-normalisation (optional) remains to be compared.
+fixed in Part~0 at the rule of thumb. Self-normalisation is compared in Section~\ref{sec:self-norm-results}.
 
 \subsubsection*{Level 1 results: data-driven HAC bandwidth (Andrews)}
 \label{sec:andrews-results}
@@ -889,6 +924,48 @@ an AR(1) view of the dependence, shows on the pipeline's long-memory $Y_t$ at Le
 (Section~\ref{sec:level2-results}): $+11$ points when the lag-1 autocorrelation is high, almost nothing
 when it is moderate but the memory long. We suggest Andrews as the HAC bandwidth rule in Part~0
 (also for studentising the bootstrap, still to be tested), reported next to the bootstrap.
+
+\subsubsection*{Level 1 results: self-normalisation}
+\label{sec:self-norm-results}
+Same study, same series (\code{self\_norm}, Section~\ref{sec:self-norm}); the other results are unchanged.
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{@{}llrrrrr|rr@{}}
+\toprule
+ & & \multicolumn{5}{c|}{coverage (\%)} & \multicolumn{2}{c}{width / oracle} \\
+Design & $n$ & HAC rule & Andrews & boot rule & SN & oracle & boot rule & SN \\
+\midrule
+iid        & 50  & 92.5 & 93.6 & 92.5 & 95.0 & 95.0 & 1.01 & 1.28 \\
+           & 180 & 94.2 & 95.0 & 94.5 & 95.2 & 95.4 & 0.99 & 1.30 \\
+ar         & 50  & 89.0 & 88.9 & 91.4 & 94.0 & 95.2 & 0.98 & 1.24 \\
+           & 180 & 93.1 & 92.9 & 94.4 & 94.8 & 95.6 & 0.98 & 1.29 \\
+full       & 50  & 89.2 & 89.2 & 90.8 & 95.3 & 95.0 & 0.97 & 1.21 \\
+           & 180 & 92.4 & 92.7 & 92.6 & 94.6 & 95.3 & 0.97 & 1.24 \\
+strong\_ar & 50  & 81.6 & 83.0 & 87.4 & 93.6 & 95.3 & 0.89 & 1.13 \\
+           & 180 & 87.9 & 90.7 & 91.0 & 94.2 & 95.3 & 0.92 & 1.21 \\
+\bottomrule
+\end{tabular}
+\caption{Level~1, $R = 2000$: coverage of nominal 95\% intervals and mean width relative to the oracle
+interval. SN: self-normalised. \emph{ar\_tails}, $n = 100$ and $200$ are in the CSV.}
+\label{tab:self-norm}
+\end{table}
+
+\paragraph{What we learn.}
+\begin{itemize}[nosep]
+  \item \emph{Self-normalisation is calibrated everywhere}: $93.6$--$95.9\%$ in all 20 cells, including
+    $n = 50$ with $\phi = 0.6$ ($93.6\%$, against $81.6\%$ for HAC and $87.4\%$ for the bootstrap), with
+    heavy tails and with persistent volatility regimes. It is the only feasible method within 1.5 points
+    of 95\% in every cell.
+  \item \emph{The price is width.} Its intervals are $1.13$--$1.30$ times as wide as the oracle's (the
+    bootstrap: $0.89$--$1.01$). Under i.i.d.\ data it is $30\%$ wider than needed; the more dependent
+    the series, the closer it gets to the oracle width, because the other methods' under-estimation of
+    $\Omega$ is what the oracle width corrects.
+  \item \emph{Trade-off for the report.} When $Y_t$ is (nearly) uncorrelated, HAC and the bootstrap are
+    calibrated and narrower. When the dependence is strong or unknown, self-normalisation is the safe
+    choice; at Level~2 (Section~\ref{sec:level2-results}) this matters most.
+\end{itemize}
 
 \subsection{Level 2: end-to-end with the synthetic panel}
 Here the whole chain (data $\to$ pipeline $\to$ $Y_t$ $\to$ interval) is tested.
@@ -968,17 +1045,17 @@ which proved too imprecise. Monte Carlo se of a coverage: about 1 point.
 
 \begin{table}[ht]
 \centering
-\small
-\setlength{\tabcolsep}{3.5pt}
-\begin{tabular}{@{}lrrrrrrrrrr@{}}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lrrrrrrrrrrr@{}}
 \toprule
-Design & $\hat\rho_1$ & $\Omega/\gamma_0$ & $\hat\Omega_{12}/\hat\gamma_0$ & naive & HAC $k{=}4$ & HAC $k{=}8$ & Andrews & boot rule & boot $L{=}10$ & oracle \\
+Design & $\hat\rho_1$ & $\Omega/\gamma_0$ & $\hat\Omega_{12}/\hat\gamma_0$ & naive & HAC $k{=}4$ & HAC $k{=}8$ & Andrews & boot rule & boot $L{=}10$ & SN & oracle \\
 \midrule
-iid ($s = 0$)        & $0.00$ & 1.2  & 0.95 & 92.0 & 91.0 & 90.4 & 91.6 & 91.0 & 90.2 & 94.2 \\
-signal\_1 ($s = 1$)  & $0.34$ & 9.8  & 3.7  & 45.0 & 60.6 & 68.4 & 62.2 & 76.0 & 79.0 & 95.4 \\
-signal\_2 ($s = 2$)  & $0.61$ & 13.0 & 5.5  & 35.4 & 59.8 & 70.0 & 70.8 & 76.6 & 78.6 & 95.6 \\
+iid ($s = 0$)        & $0.00$ & 1.2  & 0.95 & 92.0 & 91.0 & 90.4 & 91.6 & 91.0 & 90.2 & 93.4 & 94.2 \\
+signal\_1 ($s = 1$)  & $0.34$ & 9.8  & 3.7  & 45.0 & 60.6 & 68.4 & 62.2 & 76.0 & 79.0 & 88.0 & 95.4 \\
+signal\_2 ($s = 2$)  & $0.61$ & 13.0 & 5.5  & 35.4 & 59.8 & 70.0 & 70.8 & 76.6 & 78.6 & 86.2 & 95.6 \\
 \midrule
-\multicolumn{4}{@{}l}{\emph{width / oracle width}, signal\_1} & 0.31 & 0.46 & 0.54 & 0.48 & 0.63 & 0.68 & 1 \\
+\multicolumn{4}{@{}l}{\emph{width / oracle width}, signal\_1} & 0.31 & 0.46 & 0.54 & 0.48 & 0.63 & 0.68 & 1.07 & 1 \\
 \bottomrule
 \end{tabular}
 \caption{Level~2 coverage (\%) of nominal 95\% intervals on the pipeline's $Y_t$, 500 synthetic panels
@@ -1019,16 +1096,26 @@ relative to the oracle (bottom), $n = 180$.}
     ($62.2\%$): its AR(1) view reads a modest lag-1 autocorrelation as short memory and misses the slow
     decay. Under \emph{iid} it costs nothing ($91.6\%$). It remains well below the bootstrap in both
     persistent designs.
+  \item \emph{Self-normalisation is by far the best $Y_t$-only method here} (Section~\ref{sec:self-norm};
+    rescored on the same 500 series per design). It covers $88.0\%$ (\emph{signal\_1}) and $86.2\%$
+    (\emph{signal\_2}), against $76$--$79\%$ for the bootstrap and $60$--$71\%$ for HAC, and $93.4\%$ under
+    \emph{iid}. Its intervals have about the right width ($1.07$--$1.09$ of the oracle's, against
+    $0.63$--$0.73$ for the bootstrap), so its decisions are as cautious as the oracle's: in
+    \emph{signal\_1} it claims a positive value in $35\%$ of the previews (oracle $39\%$, bootstrap $69\%$,
+    HAC $83\%$). It does not reach 95\%: the limit law $U$ assumes short memory (a functional CLT with
+    a finite $\Omega$ reached at the scale of the sample), which long memory over 180 dates only
+    approximately satisfies.
   \item \emph{Over-confidence changes decisions.} In \emph{signal\_1} ($\theta^* > 0$) the oracle interval
     excludes 0 in only $39\%$ of the previews: 180 months are not enough to be sure. HAC claims a positive
     value in $83\%$ and the naive interval in $89\%$. Here $\theta^* > 0$, so this over-confidence rarely
     gives a wrong sign (at most $4\%$), but with $\theta^* \approx 0$ it would produce false discoveries.
 \end{itemize}
-\noindent The information is simply not in one short, strongly dependent series: no method that uses
-$Y_t$ alone can recover the right width. Three ways forward: check how persistent the real $Y_t$ is
-before trusting any interval; inference designed for strong dependence (self-normalisation, Part~3
-optional, or a much larger bandwidth); and outside data that remove the persistent component (Part~4),
-which at Level~2 requires linking $Z$'s payoff to an observable state.
+\noindent The information is hard to extract from one short, strongly dependent series: no method that
+\emph{estimates} $\Omega$ from it recovers the right width. Self-normalisation, which does not estimate
+$\Omega$, comes closest ($86$--$88\%$ with the right width); this is the method we suggest reporting first.
+Further ways forward: check how persistent the real $Y_t$ is before trusting any interval, and outside
+data that remove the persistent component (Part~4), which at Level~2 requires linking $Z$'s payoff to
+an observable state.
 
 \subsection{Level 3: varying the knobs}
 The same machinery answers the two outcomes of the statement (Section 4):
@@ -1054,14 +1141,14 @@ Part & Content & Status \\
 0 & Design choices (\code{config.py}) & draft, to confirm as a group \\
 1 & Rolling ridge pipeline (\code{pipeline.py}) & done, tested on synthetic data \\
   & Synthetic panel generator (\code{synthetic.py}) & done, checked \\
-  & Test suite (\code{tests/}, \code{pixi run test}) & done, 222 tests \\
+  & Test suite (\code{tests/}, \code{pixi run test}) & done, 227 tests \\
   & Level 1 $Y_t$ simulator (\code{simulate\_y.py}) & done, checked \\
 2 & Naive CLT and HAC intervals (\code{inference.py}) & done, tested \\
   & Level 1 coverage study (\code{coverage.py}) & done (Section~\ref{sec:level1-results}) \\
   & Data-driven HAC bandwidth (Andrews) & done, Levels 1--2 (Sec.~\ref{sec:andrews-results}) \\
 3 & Block bootstrap (\code{inference.py}) & done, tested (Sec.~\ref{sec:part3}) \\
   & Bootstrap in the Level 1 study, effect of $L$ & done (Sec.~\ref{sec:bootstrap-results}) \\
-  & Self-normalisation (optional) & to do \\
+  & Self-normalisation (\code{inference.py}) & done, Levels 1--2 (Sec.~\ref{sec:self-norm}) \\
 4 & Simulator of $(Y_t, X_t)$ (\code{simulate\_xy.py}) & done, tested (Sec.~\ref{sec:part4}) \\
   & LW, PPI, PPI++ (\code{outside\_data.py}) & done, tested \\
   & Coverage study at equal budget (\code{coverage\_outside.py}) & done (Sec.~\ref{sec:part4-results}) \\
@@ -1185,6 +1272,17 @@ everywhere, by up to 3 points at Level~1 and 11 points at Level~2 when the lag-1
 high, but barely helps with long memory behind a moderate lag-1 autocorrelation (\emph{signal\_1}:
 $60.6 \to 62.2\%$) and stays below the bootstrap there. 7 new tests (222 in total).
 
+\paragraph{16 November 2026 (Clement, continued).}
+Self-normalised interval (Part~3, optional; statement 3.1.3): \code{self\_normalised\_ci} in
+\code{inference.py}, with Lobato's critical values checked against a simulation of the Brownian limit.
+No bandwidth and no blocks: it does not estimate $\Omega$. Added as \code{self\_norm} to the Level~1 study
+(Section~\ref{sec:self-norm-results}) and the Level~2 study (rescored on the saved series,
+Table~\ref{tab:level2}); \code{pipeline.py} prints it, together with HAC (Andrews), and now reports the
+width of each interval instead of its se. Results: at Level~1 it covers $93.6$--$95.9\%$ in every cell, at
+the price of intervals $1.1$--$1.3$ times the oracle width; at Level~2 it covers $86$--$88\%$ with long
+memory, against $76$--$79\%$ for the bootstrap and $60$--$71\%$ for HAC, with about the right width.
+5 new tests (227 in total).
+
 \subsection*{Next tasks}
 \label{sec:next}
 Ordered roughly by dependency; A and B continue Part~2, C to E can proceed in parallel.
@@ -1195,9 +1293,13 @@ Ordered roughly by dependency; A and B continue Part~2, C to E can proceed in pa
         (Section~\ref{sec:part3}).
       \item \emph{Done:} effect of the mean block length on coverage and width
         (Section~\ref{sec:bootstrap-results}).
-      \item Optional: self-normalised interval (Shao, corrected version).
-      \item \emph{Done for the bootstrap:} added to \code{coverage.py} and compared with naive, HAC and
-        oracle; to do for self-normalisation.
+      \item \emph{Done:} self-normalised interval (Shao, corrected version; Lobato's statistic for the
+        mean), \code{self\_normalised\_ci} (Section~\ref{sec:self-norm}).
+      \item \emph{Done:} bootstrap and self-normalisation added to \code{coverage.py} and to the
+        Level~2 study, compared with naive, HAC and oracle (Sections~\ref{sec:self-norm-results},
+        \ref{sec:level2-results}).
+      \item To do as a group: choose the interval(s) to report on real data. The Level~1--2 results
+        suggest self-normalisation as the main interval, with HAC (Andrews) and the bootstrap next to it.
       \item \emph{Done:} automatic bandwidth (Andrews 1991), \code{hac\_ci(y, k='andrews')}, at Levels 1
         and 2 (Section~\ref{sec:andrews-results}). To do: studentise the bootstrap with it, and decide
         the Part~0 bandwidth rule as a group.
@@ -1257,6 +1359,8 @@ Ordered roughly by dependency; A and B continue Part~2, C to E can proceed in pa
   \emph{Econometrica}, 74(6):1545--1578, 2006.
 \bibitem{lw} A.~W. Lynch and J.~A. Wachter. Using samples of unequal length in generalized method of
   moments estimation. \emph{Journal of Financial and Quantitative Analysis}, 48(1):277--307, 2013.
+\bibitem{lobato} I.~N. Lobato. Testing that a dependent process is uncorrelated. \emph{Journal of the
+  American Statistical Association}, 96(455):1066--1076, 2001.
 \bibitem{mp} R.~D. McLean and J.~Pontiff. Does academic research destroy stock return predictability?
   \emph{Journal of Finance}, 71(1):5--32, 2016.
 \bibitem{nw} W.~K. Newey and K.~D. West. A simple, positive semi-definite, heteroskedasticity and

@@ -3,6 +3,7 @@
 In code: ci = hac_ci(out.y, k=4); ci.low, ci.high, ci.width
          ci = hac_ci(out.y, k='andrews')            (bandwidth chosen from the data, Andrews 1991)
          ci = bootstrap_ci(out.y, block_length=6)   (studentised stationary block bootstrap)
+         ci = self_normalised_ci(out.y)             (self-normalisation: no bandwidth, no blocks)
 Every method returns an Interval, so simulation studies can treat all methods the same way.
 """
 import math
@@ -209,3 +210,30 @@ def bootstrap_ci(y, block_length=None, k=None, n_boot=999, level=0.95, seed=0):
         raise ValueError('every bootstrap resample is constant')
     q_low, q_high = np.quantile(t_stats, [(1 - level) / 2, (1 + level) / 2])
     return Interval(float(estimate), float(se), float(estimate - q_high * se), float(estimate - q_low * se))
+
+
+# Quantiles of U = W(1)^2 / int_0^1 (W(r) - r W(1))^2 dr, W a standard Brownian motion (Lobato 2001,
+# Table 1; Shao 2010). Checked by simulation in tests/test_inference.py.
+SELF_NORMALISED_CRITICAL = {0.90: 28.31, 0.95: 45.40, 0.99: 99.76}
+
+
+def self_normalised_ci(y, level=0.95):
+    """Self-normalised interval for theta* (Shao 2010; statement, Section 3.1.3). No bandwidth, no blocks.
+
+    Instead of estimating Omega, divides by a statistic built from the partial sums of the demeaned series,
+        V_n = (1/n^2) sum_{t=1}^n S_t^2,    S_t = sum_{j<=t} (Y_j - Y_bar),
+    which is proportional to Omega in the limit, so Omega cancels: n (Y_bar - theta*)^2 / V_n tends to U,
+    a law free of Omega whose quantiles are tabulated (45.40 at 95%). The interval is
+        Y_bar +/- sqrt(c V_n / n),   c the `level` quantile of U.
+    The price of not estimating Omega is a heavier-tailed limit (sqrt(45.40) = 6.74 instead of 1.96),
+    hence wider intervals. The `se` field holds sqrt(V_n / n), the self-normaliser, not a standard error.
+    """
+    y = _series(y)
+    if level not in SELF_NORMALISED_CRITICAL:
+        raise ValueError(f'level must be one of {sorted(SELF_NORMALISED_CRITICAL)}, got {level}')
+    n = len(y)
+    partial_sums = np.cumsum(y - y.mean())
+    scale = np.sqrt((partial_sums ** 2).sum() / n ** 2 / n)
+    half = np.sqrt(SELF_NORMALISED_CRITICAL[level]) * scale
+    estimate = y.mean()
+    return Interval(float(estimate), float(scale), float(estimate - half), float(estimate + half))

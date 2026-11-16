@@ -2,6 +2,7 @@
 import numpy as np
 import pytest
 from inference import (
+    SELF_NORMALISED_CRITICAL,
     Interval,
     andrews_lag,
     autocovariance,
@@ -10,6 +11,7 @@ from inference import (
     long_run_variance,
     naive_ci,
     newey_west_lag,
+    self_normalised_ci,
 )
 
 Y = [1.0, 2.0, 4.0, 5.0]  # mean 3, deviations (-2, -1, 1, 2)
@@ -171,6 +173,45 @@ def test_hac_with_andrews_bandwidth():
     assert hac_ci(y, k='andrews') == hac_ci(y, k=andrews_lag(y))
     with pytest.raises(ValueError):
         hac_ci(y, k='andrew')
+
+
+def test_self_normalised_by_hand():
+    # Partial sums of the deviations (-2, -1, 1, 2): -2, -3, -2, 0, so V_n = (4 + 9 + 4 + 0) / 16 = 17/16
+    # and the half-width is sqrt(45.40 V_n / n) = sqrt(45.40 * 17 / 64) = 3.4727.
+    ci = self_normalised_ci(Y)
+    assert ci.estimate == pytest.approx(3.0)
+    assert ci.se == pytest.approx(np.sqrt(17 / 16 / 4))
+    assert ci.high - 3 == pytest.approx(np.sqrt(45.40 * 17 / 64))
+    assert 3 - ci.low == pytest.approx(ci.high - 3)
+
+
+def test_self_normalised_critical_values_match_the_brownian_limit():
+    """U = W(1)^2 / int (W(r) - r W(1))^2 dr, simulated on a grid of 1000 steps."""
+    rng = np.random.default_rng(0)
+    draws = []
+    for _ in range(4):
+        w = np.cumsum(rng.standard_normal((5000, 1000)), axis=1) / np.sqrt(1000)
+        bridge = w - np.arange(1, 1001) / 1000 * w[:, -1:]
+        draws.append(w[:, -1] ** 2 / (bridge ** 2).mean(axis=1))
+    u = np.concatenate(draws)
+    for level, rel in [(0.90, 0.05), (0.95, 0.06), (0.99, 0.12)]:
+        assert np.quantile(u, level) == pytest.approx(SELF_NORMALISED_CRITICAL[level], rel=rel)
+
+
+def test_self_normalised_is_location_scale_equivariant():
+    y = ar1(0.5, 100, 1)
+    ci, moved = self_normalised_ci(y), self_normalised_ci(3 + 2 * y)
+    assert moved.low == pytest.approx(3 + 2 * ci.low)
+    assert moved.high == pytest.approx(3 + 2 * ci.high)
+
+
+def test_self_normalised_edge_cases():
+    ci = self_normalised_ci(np.full(10, 0.5))
+    assert ci.low == ci.high == 0.5
+    assert self_normalised_ci(Y, level=0.99).width > self_normalised_ci(Y).width > self_normalised_ci(
+        Y, level=0.90).width
+    with pytest.raises(ValueError):
+        self_normalised_ci(Y, level=0.8)   # only the tabulated levels
 
 
 def test_known_variance_interval():

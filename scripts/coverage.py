@@ -26,6 +26,7 @@ from inference import (
     naive_ci,
     newey_west_lag,
     rule_block_length,
+    self_normalised_ci,
 )
 from simulate_y import YParams, simulate_y
 
@@ -61,6 +62,8 @@ def methods(params, n, lags=LAGS, block_lengths=()):
     # Data-driven bandwidth (Andrews 1991): k is chosen series by series; with_andrews_k() then
     # reports its average in the k column.
     out['hac_andrews'] = (None, partial(hac_ci, k='andrews'))
+    # Self-normalisation (Part 3, optional): no Omega estimate, hence no bandwidth at all.
+    out['self_norm'] = (None, self_normalised_ci)
     if block_lengths:
         for length in block_lengths:
             out[f'boot_L{length}'] = (rule, partial(bootstrap_ci, block_length=length, k=rule))
@@ -119,8 +122,8 @@ def plot(results, path, level=0.95):
     matplotlib.use('Agg')
     import matplotlib.pyplot as plt
 
-    order = ['naive', 'hac_k1', 'hac_k2', 'hac_k4', 'hac_k8', 'hac_andrews', 'boot_rule', 'oracle']
-    labels = ['naive', 'k=1', 'k=2', 'k=4', 'k=8', 'Andrews', 'boot', 'oracle']
+    order = ['naive', 'hac_k1', 'hac_k2', 'hac_k4', 'hac_k8', 'hac_andrews', 'boot_rule', 'self_norm', 'oracle']
+    labels = ['naive', 'k=1', 'k=2', 'k=4', 'k=8', 'Andrews', 'boot', 'SN', 'oracle']
     # Ordinal blue ramp (light -> dark = small -> large n), plus a marker per n so that
     # identity never relies on colour alone.
     colours = ['#86b6ef', '#3987e5', '#1c5cab', '#0d366b']
@@ -141,7 +144,7 @@ def plot(results, path, level=0.95):
             ax.plot(x, 100 * cell.coverage, color=colour, lw=2, marker=marker, ms=5,
                     mec='white', mew=1, label=f'n = {n}', zorder=2)
         ax.set_title(design, fontsize=10, color=ink)
-        ax.set_xticks(range(len(order)), labels, rotation=45, fontsize=7, color=muted)
+        ax.set_xticks(range(len(order)), labels, rotation=60, fontsize=6.5, color=muted)
         ax.tick_params(axis='y', labelsize=7, colors=muted)
         ax.grid(axis='y', color=grid, lw=0.8)
         ax.set_axisbelow(True)

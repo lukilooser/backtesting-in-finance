@@ -11,7 +11,7 @@ from simulate_y import YParams
 def test_methods_and_output_columns():
     table = coverage(YParams(), n=50, n_rep=20)
     assert list(table.method) == ['naive', 'hac_k1', 'hac_k2', 'hac_k4', 'hac_k8', 'hac_rule', 'hac_andrews',
-                                  'oracle']
+                                  'self_norm', 'oracle']
     assert list(table.columns) == ['method', 'k', 'coverage', 'mc_se', 'mean_width', 'buy', 'dont_buy', 'wrong_call']
     assert table.set_index('method').k['hac_rule'] == 3
     assert ((table.coverage >= 0) & (table.coverage <= 1)).all()
@@ -49,7 +49,7 @@ def test_dependence_breaks_naive_and_hac_repairs_part_of_it():
 
 def test_run_study_stacks_designs_and_sizes():
     out = run_study({'iid': DESIGNS['iid'], 'ar': DESIGNS['ar']}, sample_sizes=(20, 40), n_rep=10)
-    assert len(out) == 2 * 2 * 8
+    assert len(out) == 2 * 2 * 9
     assert set(out.design) == {'iid', 'ar'} and set(out.n) == {20, 40}
 
 
@@ -60,6 +60,16 @@ def test_andrews_reports_its_average_bandwidth_and_beats_the_rule_under_strong_d
                      lags=()).set_index('method')
     assert table.k['hac_andrews'] == pytest.approx(9, abs=0.8)
     assert table.coverage['hac_andrews'] > table.coverage['hac_rule'] + 0.01
+
+
+def test_self_normalisation_is_calibrated_under_strong_dependence_at_a_price_in_width():
+    # phi = 0.6, n = 200: HAC under-covers (about 87%); the self-normalised interval does not
+    # estimate Omega, so it stays close to 95% (about 92% at n = 50), with intervals wider than the oracle's.
+    table = coverage(YParams(phi=0.6, vol_ratio=1.0, tail_df=None), n=200, n_rep=2000, seed=6,
+                     lags=()).set_index('method')
+    assert table.coverage['self_norm'] == pytest.approx(0.95, abs=0.02)
+    assert table.coverage['self_norm'] > table.coverage['hac_rule'] + 0.05
+    assert table.mean_width['self_norm'] > table.mean_width['oracle']
 
 
 def test_score_by_hand():
