@@ -739,6 +739,63 @@ since the synthetic payoff of $Z$ does not depend on market volatility. The earl
 agree as well ($0.00353$ and $0.00300$, difference $[-0.0020, 0.0009]$). On real data this is where a
 concentration of the value of $Z$ in volatile months would show up.
 
+\subsection{Influential dates}
+\label{sec:influential}
+Statement Section 3.3.3: a few unusual dates may dominate $\bar Y$, and persistent volatility makes $\Omega$
+hard to estimate. \code{scripts/sensitivity.py} gives three diagnostics; none of them changes the target.
+\begin{itemize}[nosep]
+  \item \emph{Block deletion} (\code{block\_deletion}): drop each year (12 consecutive evaluation dates),
+    recompute $\bar Y$ and its interval (self-normalised, and HAC with the Andrews bandwidth), and flag the
+    years whose removal changes the decision (interval above 0, below 0, or containing 0). Whole blocks
+    rather than single dates, because $Y_t$ is dependent and unusual episodes last.
+  \item \emph{Delete-a-block jackknife} standard error (\code{block\_jackknife\_se}, K\"unsch~\cite{kunsch}):
+    $\widehat{\operatorname{se}}^2 = \frac{b-1}{b}\sum_j (\hat\theta_{(-j)} - \bar\theta_{(\cdot)})^2$ over the
+    $b$ deleted-year means. It needs no bandwidth and is a cross-check of the HAC and self-normalised scales.
+  \item \emph{Extreme dates and trimmed mean} (\code{extreme\_dates}, \code{trimmed\_mean}): the months with
+    the largest $|Y_t - \bar Y|$, how much each moves $\bar Y$, and the mean without the top and bottom 5\%.
+\end{itemize}
+A figure (\code{report/figures/sensitivity\_<name>.pdf}) shows $Y_t$ over time with its 12-month mean,
+and the estimate without each year with its interval. \emph{Checks} (\code{tests/test\_sensitivity.py}):
+values by hand; the jackknife matches the naive se under i.i.d.\ data and $\sqrt{\Omega/n}$ for an AR(1);
+a planted abnormal year is the most influential block; an abnormal year that hides a small true effect
+is the only one whose removal changes the decision.
+
+\paragraph{Application} (\code{pixi run python scripts/sensitivity.py --synthetic}, and on fresh
+synthetic panels with \code{--tail-df} or \code{--signal-scale}, seed 0).
+\begin{center}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrrrrrrl@{}}
+\toprule
+ & & & \multicolumn{3}{c}{se ($\times 10^{-4}$)} & largest & years \\
+Panel & $\bar Y$ ($\times 10^{-4}$) & trimmed & naive & HAC & jackknife & year & that flip \\
+\midrule
+default             & 32.7    & 33.5    & 5.5 & 5.5 & 6.1 & 0.36 & none \\
+$t_3$ shocks        & 44.2    & 43.0    & 7.1 & 7.1 & 6.6 & 0.26 & none \\
+weak $Z$ ($0.15$)   & $-3.2$  & $-3.0$  & 2.3 & 1.9 & 1.7 & 0.19 & 2019 (SN); 2006, 2019 (HAC) \\
+\bottomrule
+\end{tabular}
+\end{center}
+``Largest year'': the largest change of $\bar Y$ when one year is removed, in half-widths of the full
+self-normalised interval. With the default design the result is robust: no year moves $\bar Y$ by more
+than a third of the half-width, the trimmed mean is within $3\%$, and the three standard errors agree
+(the jackknife is $10\%$ larger). Even with Student-$t_3$ market and stock shocks, whose fourth moment is
+infinite, the most extreme month (July 2018, $Y_t = 0.050$) moves $\bar Y$ by only $0.00026$: the
+rank-weighted long--short book and the difference between two strategies traded on the same market
+cancel most of the common shocks. With a weak $Z$ (\code{signal\_scale} $= 0.15$) the full interval is
+undecided, $\bar Y < 0$ (the noise and turnover of useless features cost more than the signal adds), and
+removing 2019 alone makes it negative: a conclusion this fragile should not be reported without the
+diagnostic (Figure~\ref{fig:sensitivity}).
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=0.9\textwidth]{figures/sensitivity_synthetic_signal_scale0.15.pdf}
+\caption{Weak-$Z$ synthetic panel (\code{signal\_scale} $= 0.15$). Top: $Y_t$, its 12-month mean and $\bar Y$.
+Bottom: $\bar Y$ without each year, with its self-normalised interval; filled: the year whose removal
+changes the decision.}
+\label{fig:sensitivity}
+\end{figure}
+
 %======================================================================
 \section{How we test everything on synthetic data}
 \label{sec:testing}
@@ -1228,7 +1285,7 @@ Part & Content & Status \\
 0 & Design choices (\code{config.py}) & draft, to confirm as a group \\
 1 & Rolling ridge pipeline (\code{pipeline.py}) & done, tested on synthetic data \\
   & Synthetic panel generator (\code{synthetic.py}) & done, checked \\
-  & Test suite (\code{tests/}, \code{pixi run test}) & done, 243 tests \\
+  & Test suite (\code{tests/}, \code{pixi run test}) & done, 253 tests \\
   & Level 1 $Y_t$ simulator (\code{simulate\_y.py}) & done, checked \\
 2 & Naive CLT and HAC intervals (\code{inference.py}) & done, tested \\
   & Level 1 coverage study (\code{coverage.py}) & done (Section~\ref{sec:level1-results}) \\
@@ -1241,7 +1298,7 @@ Part & Content & Status \\
   & Coverage study at equal budget (\code{coverage\_outside.py}) & done (Sec.~\ref{sec:part4-results}) \\
   & Level 2 on the synthetic panel & to do \\
 5 & Market states $\theta(s)$, earlier vs later (\code{states.py}) & done, validated (Sec.~\ref{sec:part5}) \\
-  & Influential dates & to do \\
+  & Influential dates (\code{sensitivity.py}) & done (Sec.~\ref{sec:influential}) \\
 6 & Frontier, map, report & to do \\
 \bottomrule
 \end{tabular}
@@ -1382,6 +1439,11 @@ $\theta(s)$ is known: calibrated when the state changes often; with a persistent
 ($87\%$ at $n = 180$) and declares false effects, self-normalisation does better ($92\%$, false effects
 $5\%$) at some cost in power. On the synthetic pipeline output: no state effect, as expected.
 16 new tests (243 in total), including a no-look-ahead check of the volatility.
+Influential dates (statement 3.3.3; Section~\ref{sec:influential}): \code{scripts/sensitivity.py} with
+year-by-year block deletion (flags the years whose removal changes the decision), the delete-a-block
+jackknife se, extreme dates and a 5\% trimmed mean, plus a figure. On the synthetic pipeline output the
+result is robust, even with $t_3$ shocks; with a weak $Z$ one year decides the sign. 10 new tests
+(253 in total).
 
 \subsection*{Next tasks}
 \label{sec:next}
@@ -1433,7 +1495,8 @@ Ordered roughly by dependency; A and B continue Part~2, C to E can proceed in pa
         intervals on the influence series; validated on simulated series (Section~\ref{sec:part5}).
         To do: other states (e.g.\ market drawdown, dispersion) only if fixed as a group before real data;
         a Level~2 check needs a payoff of $Z$ that depends on volatility in \code{synthetic.py}.
-      \item Sensitivity to removing blocks of influential dates.
+      \item \emph{Done:} sensitivity to removing whole years, block jackknife se, extreme dates and trimmed
+        mean (Section~\ref{sec:influential}). To run on the real preview with the final interval.
     \end{enumerate}
   \item \textbf{Real data.}
     \begin{enumerate}[label=\arabic*., nosep]
@@ -1461,6 +1524,8 @@ Ordered roughly by dependency; A and B continue Part~2, C to E can proceed in pa
   \emph{Journal of Applied Econometrics}, 25(4):595--620, 2010.
 \bibitem{gw} R.~Giacomini and H.~White. Tests of conditional predictive ability.
   \emph{Econometrica}, 74(6):1545--1578, 2006.
+\bibitem{kunsch} H.~R. K\"unsch. The jackknife and the bootstrap for general stationary observations.
+  \emph{Annals of Statistics}, 17(3):1217--1241, 1989.
 \bibitem{lw} A.~W. Lynch and J.~A. Wachter. Using samples of unequal length in generalized method of
   moments estimation. \emph{Journal of Financial and Quantitative Analysis}, 48(1):277--307, 2013.
 \bibitem{lobato} I.~N. Lobato. Testing that a dependent process is uncorrelated. \emph{Journal of the
