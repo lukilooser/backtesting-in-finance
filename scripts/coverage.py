@@ -19,12 +19,14 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from inference import (
+    andrews_lag,
     bootstrap_ci,
     hac_ci,
     known_variance_ci,
     naive_ci,
     newey_west_lag,
     rule_block_length,
+    self_normalised_ci,
 )
 from simulate_y import YParams, simulate_y
 
@@ -57,6 +59,11 @@ def methods(params, n, lags=LAGS, block_lengths=()):
             out[f'hac_k{k}'] = (k, partial(hac_ci, k=k))
     rule = newey_west_lag(n)
     out['hac_rule'] = (rule, partial(hac_ci, k=rule))
+    # Data-driven bandwidth (Andrews 1991): k is chosen series by series; with_andrews_k() then
+    # reports its average in the k column.
+    out['hac_andrews'] = (None, partial(hac_ci, k='andrews'))
+    # Self-normalisation (Part 3, optional): no Omega estimate, hence no bandwidth at all.
+    out['self_norm'] = (None, self_normalised_ci)
     if block_lengths:
         for length in block_lengths:
             out[f'boot_L{length}'] = (rule, partial(bootstrap_ci, block_length=length, k=rule))
@@ -88,10 +95,16 @@ def score(y, theta, methods, level=0.95):
     return pd.DataFrame(rows)
 
 
+def with_andrews_k(table, y):
+    """Fill the k column of the 'hac_andrews' row with the average bandwidth chosen on the series y."""
+    table.loc[table.method == 'hac_andrews', 'k'] = np.mean([andrews_lag(series) for series in y])
+    return table
+
+
 def coverage(params, n, n_rep=2000, seed=0, level=0.95, lags=LAGS, block_lengths=()):
     """score() on n_rep series from the Level 1 simulator, with every method of methods()."""
-    return score(simulate_y(params, n, n_rep, seed), params.theta,
-                 methods(params, n, lags, block_lengths), level)
+    y = simulate_y(params, n, n_rep, seed)
+    return with_andrews_k(score(y, params.theta, methods(params, n, lags, block_lengths), level), y)
 
 
 def run_study(designs=None, sample_sizes=SAMPLE_SIZES, n_rep=2000, seed=0, block_lengths=()):
@@ -109,8 +122,8 @@ def plot(results, path, level=0.95):
     matplotlib.use('Agg')
     import matplotlib.pyplot as plt
 
-    order = ['naive', 'hac_k1', 'hac_k2', 'hac_k4', 'hac_k8', 'boot_rule', 'oracle']
-    labels = ['naive', 'k=1', 'k=2', 'k=4', 'k=8', 'boot', 'oracle']
+    order = ['naive', 'hac_k1', 'hac_k2', 'hac_k4', 'hac_k8', 'hac_andrews', 'boot_rule', 'self_norm', 'oracle']
+    labels = ['naive', 'k=1', 'k=2', 'k=4', 'k=8', 'Andrews', 'boot', 'SN', 'oracle']
     # Ordinal blue ramp (light -> dark = small -> large n), plus a marker per n so that
     # identity never relies on colour alone.
     colours = ['#86b6ef', '#3987e5', '#1c5cab', '#0d366b']
@@ -131,7 +144,7 @@ def plot(results, path, level=0.95):
             ax.plot(x, 100 * cell.coverage, color=colour, lw=2, marker=marker, ms=5,
                     mec='white', mew=1, label=f'n = {n}', zorder=2)
         ax.set_title(design, fontsize=10, color=ink)
-        ax.set_xticks(range(len(order)), labels, rotation=45, fontsize=7, color=muted)
+        ax.set_xticks(range(len(order)), labels, rotation=60, fontsize=6.5, color=muted)
         ax.tick_params(axis='y', labelsize=7, colors=muted)
         ax.grid(axis='y', color=grid, lw=0.8)
         ax.set_axisbelow(True)

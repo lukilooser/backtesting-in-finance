@@ -13,7 +13,15 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from config import Settings
-from inference import bootstrap_ci, hac_ci, naive_ci, newey_west_lag, rule_block_length
+from inference import (
+    andrews_lag,
+    bootstrap_ci,
+    hac_ci,
+    naive_ci,
+    newey_west_lag,
+    rule_block_length,
+    self_normalised_ci,
+)
 
 ROOT = Path(__file__).resolve().parents[1] / 'data'
 
@@ -182,9 +190,11 @@ def main():
     print(f'Mean net return: Q0 {out.q0.mean():.4f}, Q1 {out.q1.mean():.4f} per month')
     print(f'Mean utility difference Y = {out.y.mean():.5f}, sd {out.y.std(ddof=1):.5f}')
     intervals = [('naive (iid)', naive_ci(out.y)), (f'HAC, k = {k}', hac_ci(out.y, k)),
-                 (f'boot, L = {length}', bootstrap_ci(out.y, block_length=length, k=k))]
+                 (f'HAC, k = {andrews_lag(out.y)} (Andrews)', hac_ci(out.y, 'andrews')),
+                 (f'boot, L = {length}', bootstrap_ci(out.y, block_length=length, k=k)),
+                 ('self-normalised', self_normalised_ci(out.y))]
     for name, ci in intervals:
-        print(f'  95% CI {name:12s}: [{ci.low:.5f}, {ci.high:.5f}], se {ci.se:.5f}')
+        print(f'  95% CI {name:24s}: [{ci.low:.5f}, {ci.high:.5f}], width {ci.width:.5f}')
 
 
 if __name__ == '__main__':
