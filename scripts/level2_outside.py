@@ -32,9 +32,11 @@ from inference import (
     known_variance_ci,
     naive_ci,
     newey_west_lag,
+    self_normalised_ci,
 )
 from level2 import SINGLE_THREAD, _environment, add_months, oracle_theta
 from outside_data import (
+    SELF_NORMALISED_FOLDS,
     cross_fit,
     lynch_wachter_ci,
     polynomial_fit,
@@ -52,7 +54,7 @@ DESIGNS = {
     'regime_iid': PanelParams(signal_regime=1.0),                           # observable, not persistent
     'regime_persistent': PanelParams(signal_regime=1.0, volatile_stay=0.95),  # observable and persistent
 }
-METHODS = ['naive', 'hac', 'boot', 'lw', 'ppi++', 'ppi++_poly', 'oracle', 'ppi++_oracle']
+METHODS = ['naive', 'hac', 'boot', 'sn', 'lw', 'ppi++', 'ppi++_poly', 'ppi++_sn', 'oracle', 'ppi++_oracle']
 
 
 def summaries(panel):
@@ -92,7 +94,8 @@ def replications(params, settings, outside, seeds, workers=None):
 
 
 def methods(n, sd_ybar, sd_ppi):
-    """{name: (k, function series -> Interval)}; a series is (y, x, f_linear, f_poly) on the timeline.
+    """{name: (k, function series -> Interval)}; a series is (y, x, f_linear, f_poly, f_linear_sn) on the
+    timeline (f_linear_sn: cross-fitted with SELF_NORMALISED_FOLDS folds, for the self-normalised PPI++).
     sd_ybar and sd_ppi are the true sds of Y_bar and of the PPI++ estimate (the two oracles)."""
     k = newey_west_lag(n)
 
@@ -103,9 +106,11 @@ def methods(n, sd_ybar, sd_ppi):
         'naive': (None, lambda s, level: naive_ci(preview(s), level=level)),
         'hac': (k, lambda s, level: hac_ci(preview(s), k=k, level=level)),
         'boot': (k, lambda s, level: bootstrap_ci(preview(s), k=k, level=level)),
+        'sn': (None, lambda s, level: self_normalised_ci(preview(s), level=level)),
         'lw': (k, lambda s, level: lynch_wachter_ci(s[0], s[1], k=k, level=level)),
         'ppi++': (k, lambda s, level: ppi_plus_ci(s[0], s[2], k=k, level=level)),
         'ppi++_poly': (k, lambda s, level: ppi_plus_ci(s[0], s[3], k=k, level=level)),
+        'ppi++_sn': (k, lambda s, level: ppi_plus_ci(s[0], s[4], k=k, level=level, self_normalised=True)),
         'oracle': (None, lambda s, level: known_variance_ci(preview(s), n * sd_ybar ** 2, level=level)),
         'ppi++_oracle': (k, lambda s, level: _normal_interval(ppi_plus_ci(s[0], s[2], k=k).estimate, sd_ppi,
                                                                level)),
@@ -115,14 +120,15 @@ def methods(n, sd_ybar, sd_ppi):
 def score_design(ys, xs, theta, level=0.95):
     """Cross-fit both predictors on every replication and score all methods against theta."""
     poly = polynomial_fit(degree=3)
-    data = [(y, x, cross_fit(y, x), cross_fit(y, x, poly)) for y, x in zip(ys, xs)]
-    preview_means = np.array([y[np.isfinite(y)].mean() for y in ys])
     n = int(np.isfinite(ys[0]).sum())
+    folds = min(SELF_NORMALISED_FOLDS, n)
+    data = [(y, x, cross_fit(y, x), cross_fit(y, x, poly), cross_fit(y, x, n_folds=folds)) for y, x in zip(ys, xs)]
+    preview_means = np.array([y[np.isfinite(y)].mean() for y in ys])
     k = newey_west_lag(n)
     sd_ppi = np.std([ppi_plus_ci(s[0], s[2], k=k).estimate for s in data], ddof=1)
     table = score(data, theta, methods(n, preview_means.std(ddof=1), sd_ppi), level)
     table['mean_lambda'] = np.nan
-    for name, column in (('ppi++', 2), ('ppi++_poly', 3)):
+    for name, column in (('ppi++', 2), ('ppi++_poly', 3), ('ppi++_sn', 4)):
         table.loc[table.method == name, 'mean_lambda'] = np.mean([ppi_lambda(s[0], s[column], k) for s in data])
     return table.assign(sd_ybar=preview_means.std(ddof=1), n=n, m=ys.shape[1] - n)
 
@@ -161,8 +167,9 @@ def plot(results, path, level=0.95):
     matplotlib.use('Agg')
     import matplotlib.pyplot as plt
 
-    colours = {'naive': '#c9c8c2', 'hac': '#a8a7a0', 'boot': '#6b6a64', 'lw': '#86b6ef', 'ppi++': '#1c5cab',
-               'ppi++_poly': '#e5813a', 'oracle': '#1a1a19', 'ppi++_oracle': '#0b2d5a'}
+    colours = {'naive': '#c9c8c2', 'hac': '#a8a7a0', 'boot': '#6b6a64', 'sn': '#3d3c38', 'lw': '#86b6ef',
+               'ppi++': '#1c5cab', 'ppi++_poly': '#e5813a', 'ppi++_sn': '#8a3fb5', 'oracle': '#1a1a19',
+               'ppi++_oracle': '#0b2d5a'}
     ink, muted, grid = '#1a1a19', '#6b6a64', '#e4e3de'
     designs = list(dict.fromkeys(results.design))
     fig, axes = plt.subplots(2, len(designs), figsize=(7.5, 4.6), sharey='row', squeeze=False)
@@ -183,7 +190,7 @@ def plot(results, path, level=0.95):
         axes[0, col].set_title(design.replace('_', ' '), fontsize=9, color=ink)
     axes[0, 0].set_ylabel('coverage (%)', fontsize=8, color=ink)
     axes[1, 0].set_ylabel('width / oracle width', fontsize=8, color=ink)
-    fig.text(0.5, 0.005, 'grey: Y_t only; blue and orange: outside data; black and navy: true sd (oracles). '
+    fig.text(0.5, 0.005, 'grey: Y_t only; blue, orange, purple: outside data; black and navy: true sd (oracles). '
              'Dashed: nominal 95% (top), oracle width (bottom)', ha='center', fontsize=7, color=muted)
     fig.tight_layout(rect=(0, 0.03, 1, 1))
     path.parent.mkdir(parents=True, exist_ok=True)

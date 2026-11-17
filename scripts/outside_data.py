@@ -6,6 +6,7 @@ Inputs live on the whole timeline of N = n + m dates, in chronological order:
     x : baseline summaries X_t, array (N, p) or (N,), observed on every date
     f : predictions f_t of Y_t on every date, e.g. from cross_fit
 In code: lynch_wachter_ci(y, x);  ppi_ci(y, f, lam=1.0);  ppi_plus_ci(y, f)
+         ppi_plus_ci(y, f, self_normalised=True)   (no long-run variance estimate, see below)
          f = cross_fit(y, x, polynomial_fit(degree=3))
 Every method returns an inference.Interval, like the Part 2-3 methods.
 
@@ -14,9 +15,30 @@ influence series psi_t defined on every date (preview and outside terms together
 the Bartlett-weighted sum of cross-products of psi over the timeline: the HAC estimator of Part 2
 applied to the joint series, so dependence within the preview, within the outside dates and across
 their boundary all count. With lam = 0, ppi_ci is exactly hac_ci on the preview.
+
+Self-normalised version (self_normalised=True): Newey-West with a small bandwidth misses most of the
+long-run variance when Y_t has long memory. Following Shao (2010), the interval can instead divide by
+a functional of the partial sums of psi. Preview and outside dates are put on their own clocks: at
+fraction r, S(r) adds psi over the first r n preview dates and the first r m outside dates (each in
+chronological order). Each group's partial sums tend to a Brownian motion, so their sum does too,
+with variance the total long-run variance, and N^2 (theta_hat - theta)^2 / int_0^1 S(r)^2 dr has the
+same Omega-free limit U as inference.self_normalised_ci (on the timeline's own clock instead, the
+outside part, which barely moves, would flatten S over most of [0, 1] and break the limit). With
+lam = 0 it is exactly self_normalised_ci on the preview.
 """
 import numpy as np
-from inference import _normal_interval, newey_west_lag
+from inference import (
+    SELF_NORMALISED_CRITICAL,
+    Interval,
+    _normal_interval,
+    newey_west_lag,
+)
+
+# Cross-fitting folds for the self-normalised intervals. With a few long folds, the differences between
+# the fold models are level shifts of f over long stretches of the preview, which the self-normaliser
+# reads as persistence: the interval stays valid but gets wider (5 folds: up to 13% wider at Level 1).
+# With 20 short folds it is within 3% of the width obtained with the true predictor (notes, Part 4).
+SELF_NORMALISED_FOLDS = 20
 
 
 def _split(y):
@@ -72,16 +94,44 @@ def _ppi_parts(y, f, k):
     return estimates, a, d, _bandwidth(k, n, total)
 
 
-def ppi_ci(y, f, lam=1.0, k=None, level=0.95):
+def _aligned_bridge_integral(psi, preview):
+    """int_0^1 S(r)^2 dr, S(r) = partial sum of psi over the first floor(r n) preview dates plus the
+    first floor(r m) outside dates. psi is centred (it sums to zero), so S(0) = S(1) = 0. S is a step
+    function that changes only at r = i / n or j / m: the integral is exact on the integer grid 0..n m."""
+    inside, outside = psi[preview], psi[~preview]
+    n, m = len(inside), len(outside)
+    cum_in = np.concatenate([[0.0], np.cumsum(inside)])
+    cum_out = np.concatenate([[0.0], np.cumsum(outside)])
+    starts = np.union1d(np.arange(n) * m, np.arange(m) * n)       # pieces [start, next start) of 0..nm
+    lengths = np.diff(np.append(starts, n * m))
+    partial = cum_in[starts // m] + cum_out[starts // n]
+    return float(lengths @ partial ** 2) / (n * m)
+
+
+def _self_normalised_interval(estimate, psi, preview, level):
+    """estimate +/- sqrt(c int S^2) / N, c the `level` quantile of U; `se` holds sqrt(int S^2) / N,
+    the self-normaliser, as in inference.self_normalised_ci."""
+    if level not in SELF_NORMALISED_CRITICAL:
+        raise ValueError(f'level must be one of {sorted(SELF_NORMALISED_CRITICAL)}, got {level}')
+    scale = np.sqrt(_aligned_bridge_integral(psi, preview)) / len(psi)
+    half = np.sqrt(SELF_NORMALISED_CRITICAL[level]) * scale
+    return Interval(float(estimate), float(scale), float(estimate - half), float(estimate + half))
+
+
+def ppi_ci(y, f, lam=1.0, k=None, level=0.95, self_normalised=False):
     """Prediction-powered interval: theta_lam = Y_bar_in + lam (f_bar_out - f_bar_in) (statement 3.2.1).
 
     lam = 1 is PPI, lam = 0 gives back Y_bar and exactly hac_ci on the preview. The predictions f must
     not have been fitted on the same Y_t they predict on the preview (use cross_fit), otherwise
-    f_bar_in absorbs the noise of Y_bar.
+    f_bar_in absorbs the noise of Y_bar. self_normalised=True replaces the Newey-West variance by the
+    self-normaliser of the module docstring (k is then unused; lam = 0 gives self_normalised_ci).
     """
     (y_bar, diff), a, d, k = _ppi_parts(y, f, k)
     psi = a + lam * d
-    return _normal_interval(y_bar + lam * diff, np.sqrt(_hac_sum(psi, psi, k)) / len(psi), level)
+    estimate = y_bar + lam * diff
+    if self_normalised:
+        return _self_normalised_interval(estimate, psi, np.isfinite(np.asarray(y, dtype=float)), level)
+    return _normal_interval(estimate, np.sqrt(_hac_sum(psi, psi, k)) / len(psi), level)
 
 
 def ppi_lambda(y, f, k=None, clip=True):
@@ -99,13 +149,14 @@ def ppi_lambda(y, f, k=None, clip=True):
     return float(np.clip(lam, 0.0, 1.0)) if clip else lam
 
 
-def ppi_plus_ci(y, f, k=None, level=0.95):
+def ppi_plus_ci(y, f, k=None, level=0.95, self_normalised=False):
     """PPI++ interval: ppi_ci with the tuned lam of ppi_lambda (statement 3.2.1; PPI++ Example 6.1).
 
     The error in estimating lam is ignored, as in PPI++. lam is clipped to [0, 1] (see ppi_lambda):
-    a useless f gives lam = 0, i.e. the preview-only HAC interval.
+    a useless f gives lam = 0, i.e. the preview-only HAC interval (or, with self_normalised=True, the
+    preview-only self-normalised interval). lam is always tuned with Newey-West bandwidth k.
     """
-    return ppi_ci(y, f, lam=ppi_lambda(y, f, k), k=k, level=level)
+    return ppi_ci(y, f, lam=ppi_lambda(y, f, k), k=k, level=level, self_normalised=self_normalised)
 
 
 def lynch_wachter_ci(y, x, k=None, level=0.95):
