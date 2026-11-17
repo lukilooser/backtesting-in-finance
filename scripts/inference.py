@@ -237,3 +237,84 @@ def self_normalised_ci(y, level=0.95):
     half = np.sqrt(SELF_NORMALISED_CRITICAL[level]) * scale
     estimate = y.mean()
     return Interval(float(estimate), float(scale), float(estimate - half), float(estimate + half))
+
+
+def t_two_sided_probability(t, df):
+    """P(|T| <= t) for T Student-t with an integer number of degrees of freedom df >= 1.
+
+    Exact finite series (Abramowitz and Stegun 1964, 26.7.3-4) with theta = arctan(t / sqrt(df)):
+        df odd:  (2 / pi) [theta + sin(theta) (c + 2/3 c^3 + ... + 2*4*..*(df-3) / (3*5*..*(df-2)) c^(df-2))]
+        df even: sin(theta) [1 + 1/2 c^2 + ... + 1*3*..*(df-3) / (2*4*..*(df-2)) c^(df-2)],   c = cos(theta)
+    (for df = 1 the odd series is empty). Used instead of scipy, which the environment does not have.
+    """
+    if not isinstance(df, (int, np.integer)) or df < 1:
+        raise ValueError(f'df must be a positive integer, got {df}')
+    if t < 0:
+        raise ValueError(f't must be non-negative, got {t}')
+    theta = math.atan(t / math.sqrt(df))
+    c2 = math.cos(theta) ** 2
+    if df % 2:
+        term, total = math.cos(theta), 0.0
+        for j in range(3, df + 1, 2):          # terms c, 2/3 c^3, ...: df // 2 of them
+            total += term
+            term *= (j - 1) / j * c2
+        return 2 / math.pi * (theta + math.sin(theta) * total)
+    term, total = 1.0, 0.0
+    for j in range(2, df + 1, 2):              # terms 1, 1/2 c^2, ...: df / 2 of them
+        total += term
+        term *= (j - 1) / j * c2
+    return math.sin(theta) * total
+
+
+def t_critical_value(level, df):
+    """The (1 + level) / 2 quantile of Student-t with df degrees of freedom (2.160 for 0.95 and df = 13)."""
+    if not 0 < level < 1:
+        raise ValueError(f'level must be in (0, 1), got {level}')
+    low, high = 0.0, 2.0
+    while t_two_sided_probability(high, df) < level:
+        high *= 2
+    for _ in range(100):                       # bisection: the probability increases with t
+        mid = (low + high) / 2
+        low, high = (mid, high) if t_two_sided_probability(mid, df) < level else (low, mid)
+    return (low + high) / 2
+
+
+def ewc_df(n):
+    """Rule-of-thumb degrees of freedom round(0.4 n^(2/3)) of the EWC interval (Lazarus, Lewis, Stock
+    and Watson 2018): 13 for n = 180."""
+    if n < 2:
+        raise ValueError('need at least 2 observations')
+    return min(max(1, round(0.4 * n ** (2 / 3))), n - 1)
+
+
+def ewc_long_run_variance(y, df):
+    """Equal-weighted cosine (EWC) estimate of Omega: the average of Lambda_j^2, j = 1..df, with
+        Lambda_j = sqrt(2 / n) sum_t cos(pi j (t - 1/2) / n) (Y_t - Y_bar),   t = 1..n.
+    Each Lambda_j is the series' component at the low frequency pi j / n, where the spectral density
+    is about Omega / (2 pi): for a Gaussian i.i.d. series the Lambda_j are independent N(0, Omega)
+    and independent of Y_bar, so df Omega_hat / Omega is chi-square with df degrees of freedom.
+    df = n - 1 gives the sample variance with divisor n - 1 (the cosines are orthonormal).
+    """
+    y = _series(y)
+    n = len(y)
+    if not isinstance(df, (int, np.integer)) or not 1 <= df < n:
+        raise ValueError(f'df must be an integer with 1 <= df < n = {n}, got {df}')
+    t = np.arange(1, n + 1)
+    basis = np.sqrt(2 / n) * np.cos(np.pi * np.arange(1, df + 1)[:, None] * (t - 0.5) / n)
+    return float(np.mean((basis @ (y - y.mean())) ** 2))
+
+
+def ewc_ci(y, df=None, level=0.95):
+    """EWC interval Y_bar +/- t_df sqrt(Omega_ewc / n) (Lazarus, Lewis, Stock and Watson 2018).
+
+    Unlike hac_ci, the critical value is that of Student-t with df degrees of freedom, not N(0, 1):
+    it accounts for the noise of the variance estimate, which only df low frequencies inform. Small df
+    uses only the lowest frequencies (less bias under persistence, a noisier estimate, a larger
+    critical value). `df` None uses ewc_df(n); like k, it should be fixed in Part 0.
+    """
+    y = _series(y)
+    n = len(y)
+    df = ewc_df(n) if df is None else df
+    se = math.sqrt(ewc_long_run_variance(y, df) / n)
+    half = t_critical_value(level, df) * se
+    return Interval(float(y.mean()), se, float(y.mean() - half), float(y.mean() + half))

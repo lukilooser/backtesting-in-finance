@@ -30,7 +30,10 @@ ORACLE_SEED = 1_000_000
 # Panel designs (notes, Section "Level 2"). The panel's own start and end are ignored: each run
 # simulates exactly the months its preview needs. signal_vol makes Y_t autocorrelated.
 DESIGNS = {
-    'iid': PanelParams(),                      # Y_t nearly uncorrelated: naive should be right
+    # Statement 2.2.2 benchmark: i.i.d. market months (features, regimes and market all independent
+    # over time); only the overlapping training windows link the Y_t.
+    'iid_market': PanelParams(feature_ar=0.0),
+    'iid': PanelParams(),                      # persistent features, constant payoff of Z: Y_t nearly uncorrelated
     'signal_1': PanelParams(signal_vol=1.0),   # lag-1 autocorrelation of Y_t about 0.3, long memory
     'signal_2': PanelParams(signal_vol=2.0),   # about 0.6
 }

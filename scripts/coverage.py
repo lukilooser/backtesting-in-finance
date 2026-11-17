@@ -21,6 +21,8 @@ import pandas as pd
 from inference import (
     andrews_lag,
     bootstrap_ci,
+    ewc_ci,
+    ewc_df,
     hac_ci,
     known_variance_ci,
     naive_ci,
@@ -44,10 +46,15 @@ DESIGNS = {
 SAMPLE_SIZES = (50, 100, 180, 200)   # 180 = our real preview (240 months minus a 60-month window)
 LAGS = (1, 2, 4, 8)                  # fixed HAC bandwidths k, next to the rule of thumb
 BLOCK_LENGTHS = (2, 5, 10, 20)       # mean block lengths of the bootstrap, next to the rule of thumb
+EWC_DFS = (4, 8)                     # degrees of freedom of the EWC interval, next to the rule of thumb
 
 
-def methods(params, n, lags=LAGS, block_lengths=()):
-    """Interval methods compared, as {name: (k, function y -> Interval)}; k is the HAC bandwidth.
+def methods(params, n, lags=LAGS, block_lengths=(), ewc_dfs=EWC_DFS):
+    """Interval methods compared, as {name: (k, function y -> Interval)}; k is the HAC bandwidth
+    (for EWC: its degrees of freedom).
+
+    The EWC interval (Part 3, Lazarus et al. 2018) comes as 'ewc_rule' with ewc_df(n) and one method per
+    entry of `ewc_dfs` below n.
 
     Non-empty `block_lengths` adds the studentised stationary bootstrap (Part 3), one method per mean
     block length plus 'boot_rule' with rule_block_length(n). It studentises with the rule-of-thumb
@@ -62,6 +69,10 @@ def methods(params, n, lags=LAGS, block_lengths=()):
     # Data-driven bandwidth (Andrews 1991): k is chosen series by series; with_andrews_k() then
     # reports its average in the k column.
     out['hac_andrews'] = (None, partial(hac_ci, k='andrews'))
+    for df in ewc_dfs:
+        if df < n:
+            out[f'ewc_df{df}'] = (df, partial(ewc_ci, df=df))
+    out['ewc_rule'] = (ewc_df(n), partial(ewc_ci, df=ewc_df(n)))
     # Self-normalisation (Part 3, optional): no Omega estimate, hence no bandwidth at all.
     out['self_norm'] = (None, self_normalised_ci)
     if block_lengths:
@@ -122,8 +133,9 @@ def plot(results, path, level=0.95):
     matplotlib.use('Agg')
     import matplotlib.pyplot as plt
 
-    order = ['naive', 'hac_k1', 'hac_k2', 'hac_k4', 'hac_k8', 'hac_andrews', 'boot_rule', 'self_norm', 'oracle']
-    labels = ['naive', 'k=1', 'k=2', 'k=4', 'k=8', 'Andrews', 'boot', 'SN', 'oracle']
+    order = ['naive', 'hac_k1', 'hac_k2', 'hac_k4', 'hac_k8', 'hac_andrews', 'boot_rule', 'ewc_rule', 'self_norm',
+             'oracle']
+    labels = ['naive', 'k=1', 'k=2', 'k=4', 'k=8', 'Andrews', 'boot', 'EWC', 'SN', 'oracle']
     # Ordinal blue ramp (light -> dark = small -> large n), plus a marker per n so that
     # identity never relies on colour alone.
     colours = ['#86b6ef', '#3987e5', '#1c5cab', '#0d366b']

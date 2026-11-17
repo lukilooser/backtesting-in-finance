@@ -386,12 +386,14 @@ found in Section~\ref{sec:synthetic}. The two methods can only be told apart on 
 that is the role of the Level~1 coverage study.
 
 %======================================================================
-\section{Part 3: studentised block bootstrap}
+\section{Part 3: bootstrap, self-normalisation and EWC}
 \label{sec:part3}
 %======================================================================
 
 Implemented in \code{scripts/inference.py} as \code{bootstrap\_ci} (statement Section 3.1.2,
-Politis--Romano~\cite{pr}). Self-normalisation (3.1.3, optional) is not implemented yet.
+Politis--Romano~\cite{pr}), and the EWC interval of Lazarus, Lewis, Stock and Watson~\cite{llsw} as
+\code{ewc\_ci} (Section~\ref{sec:ewc}); self-normalisation (3.1.3, optional) as \code{self\_normalised\_ci}
+(Section~\ref{sec:self-norm}).
 
 \paragraph{Why.} The Level~1 study (Section~\ref{sec:level1-results}) shows that HAC under-covers in
 short dependent samples although the oracle, which uses the true $\Omega$, does not: $\hat\Omega$ is
@@ -480,6 +482,42 @@ series; coverage $95 \pm 2\%$ for an AR(1) with $\phi = 0.6$ at $n = 200$, where
 \paragraph{First application.} On the default synthetic panel (seed 0): $[0.00247, 0.00407]$, narrower
 than HAC ($[0.00217, 0.00436]$) on this particular series. This is not a contradiction: the width of the
 self-normalised interval varies a lot between series, and it is wider only on average.
+
+\subsection{EWC: equal-weighted cosine variance with Student-$t$ critical values}
+\label{sec:ewc}
+\paragraph{Why.} HAC fails in two ways at $n = 180$ (Sections~\ref{sec:level1-results} and
+\ref{sec:level2-results}): $\hat\Omega$ is biased down when the dependence is long, and $\pm 1.96$
+ignores that $\hat\Omega$ is itself noisy. The bootstrap repairs part of the second only. EWC
+(\emph{fixed-$b$} or \emph{fixed-smoothing} inference) addresses both with a variance estimate whose
+noise has a known distribution, so the critical value can account for it.
+
+\paragraph{Formula.} With $t = 1, \dots, n$ and $j = 1, \dots, \nu$,
+\[
+  \Lambda_j = \sqrt{2/n}\,\textstyle\sum_t \cos\!\big(\pi j (t - \tfrac12)/n\big)(Y_t - \bar Y), \qquad
+  \hat\Omega_{\text{EWC}} = \frac1\nu \sum_{j=1}^{\nu} \Lambda_j^2, \qquad
+  \bar Y \pm t_{\nu,\,0.975} \sqrt{\hat\Omega_{\text{EWC}}/n}.
+\]
+$\Lambda_j$ is the component of the series at the low frequency $\pi j/n$, where the spectral density is
+close to its value at zero, $\Omega/2\pi$. For a Gaussian i.i.d.\ series the $\Lambda_j$ are independent
+$N(0, \Omega)$ and independent of $\bar Y$, so $\nu\hat\Omega/\Omega \sim \chi^2_\nu$ and the interval
+is exactly a Student-$t$ interval; under dependence this holds asymptotically for fixed $\nu$. Small
+$\nu$ uses only the lowest frequencies: less bias under persistence, but a noisier estimate and a larger
+critical value. Default $\nu = \operatorname{round}(0.4\,n^{2/3})$, the rule of Lazarus et al.\ (13 for
+$n = 180$, $t_{13, 0.975} = 2.160$); the study also reports $\nu = 4$ and $8$. Like $k$ and $L$, $\nu$
+must be fixed in Part~0.
+
+\paragraph{Implementation.} \code{ewc\_long\_run\_variance}, \code{ewc\_ci} and \code{ewc\_df} in
+\code{inference.py}. The environment has no \code{scipy}, so the $t$ quantile (\code{t\_critical\_value})
+inverts by bisection the exact finite series for $P(|T| \le t)$ with integer $\nu$ (Abramowitz and Stegun
+26.7.3--4). One interval costs a matrix product of size $\nu \times n$, no resampling.
+
+\paragraph{Checks} (20 tests in \code{tests/test\_ewc.py}). $t$ quantiles equal the tables to $10^{-4}$
+for $\nu = 1, 2, 5, 12, 13, 30, 1000$, the closed forms for $\nu = 1, 2$, and tend to $1.96$; with all
+$\nu = n - 1$ frequencies $\hat\Omega_{\text{EWC}}$ equals the sample variance (the cosines are
+orthonormal); it recovers $\Omega = 4$ of an AR(1) with $\phi = 0.5$ within 8\%; on Gaussian i.i.d.\
+data ($n = 50$, $\nu = 5$, 4000 series) it covers $95 \pm 1.2\%$, as the exact theory says; invalid
+arguments raise errors. Three injected bugs (normal instead of $t$ critical value, cosines at $t$
+instead of $t - \frac12$, a wrong series term) each make tests fail.
 
 %======================================================================
 \section{Part 4: data outside the preview (steps 1--3)}
@@ -967,6 +1005,46 @@ interval. SN: self-normalised. \emph{ar\_tails}, $n = 100$ and $200$ are in the 
     choice; at Level~2 (Section~\ref{sec:level2-results}) this matters most.
 \end{itemize}
 
+\subsubsection*{Level 1 results: EWC (Part 3)}
+\label{sec:ewc-results}
+Same series and seeds as above (\code{coverage.py}, about 9 minutes with the bootstrap). EWC with the
+rule $\nu = \operatorname{round}(0.4\,n^{2/3})$ ($5, 9, 13, 14$ for $n = 50, 100, 180, 200$), next to
+the other robust intervals:
+\begin{center}
+\small
+\begin{tabular}{@{}llrrrrrrr@{}}
+\toprule
+ & & & & & & & \multicolumn{2}{c}{width / oracle} \\
+\cmidrule(l){8-9}
+Design & $n$ & HAC rule & Andrews & boot rule & EWC rule & SN & EWC & SN \\
+\midrule
+iid        & 50  & 92.5 & 93.6 & 92.5 & 95.1 & 95.0 & 1.25 & 1.28 \\
+           & 180 & 94.2 & 95.0 & 94.5 & 95.5 & 95.2 & 1.08 & 1.30 \\
+full       & 50  & 89.2 & 89.2 & 90.8 & 95.9 & 95.3 & 1.18 & 1.21 \\
+           & 180 & 92.4 & 92.7 & 92.6 & 95.2 & 94.6 & 1.06 & 1.24 \\
+strong\_ar & 50  & 81.6 & 83.0 & 87.4 & 94.9 & 93.6 & 1.09 & 1.13 \\
+           & 180 & 87.9 & 90.7 & 91.0 & 94.8 & 94.2 & 1.02 & 1.21 \\
+\bottomrule
+\end{tabular}
+\end{center}
+\begin{itemize}[nosep]
+  \item \emph{EWC is calibrated in every Level~1 cell}: $94.6$--$95.9\%$ over the 20 cells, against
+    $81.6$--$94.6\%$ for HAC, $83.0$--$95.4\%$ for Andrews, $87.4$--$94.5\%$ for the bootstrap and
+    $93.6$--$95.9\%$ for self-normalisation. It closes the whole gap at \emph{strong\_ar}, $n = 50$
+    ($94.9\%$, HAC $81.6\%$).
+  \item \emph{The price is width, mostly in small samples}: $1.2$--$1.25$ times the oracle width at
+    $n = 50$ without strong dependence, $1.02$--$1.08$ at $n = 180$. The $t_\nu$ critical value is the
+    honest cost of estimating $\Omega$ from few low frequencies.
+  \item \emph{EWC is narrower than self-normalisation in all 20 cells} ($1.02$--$1.25$ against
+    $1.13$--$1.30$ times the oracle width; at $n = 180$, $1.02$--$1.08$ against $1.21$--$1.30$), for the
+    same calibration. With short memory, the $\nu = 13$ lowest frequencies carry more information about
+    $\Omega$ than SN's whole-sample normaliser.
+  \item Fixed $\nu = 8$ covers $92.3$--$95.9\%$ with widths $0.93$--$1.14$; $\nu = 4$ is calibrated but
+    $1.2$--$1.3$ times the oracle width everywhere.
+\end{itemize}
+Level~1 dependence is short (AR(1)), which EWC handles fully; the long memory of Level~2 is harder
+(Section~\ref{sec:level2-results}).
+
 \subsection{Level 2: end-to-end with the synthetic panel}
 Here the whole chain (data $\to$ pipeline $\to$ $Y_t$ $\to$ interval) is tested.
 The difficulty is that $\theta^*$ is not known in closed form: it depends on the model, $\ell$,
@@ -1015,13 +1093,15 @@ design, with the default \code{Settings} except a later \code{preview\_end}, and
 those of the replications. The panels are independent, so se$(\theta^*)$ comes from the spread of the
 40 panel means, and $1000\,\widehat{\operatorname{Var}}(\text{panel mean})$ is a rough ($\pm 22\%$)
 estimate of $\Omega$. The error of $\theta^*$ is $\sqrt{180/40\,000} = 0.067$ preview standard
-errors, which lowers a 95\% coverage by about $0.03 \times 0.067^2$, i.e.\ nothing.
+errors, which lowers a 95\% coverage by about $z\varphi(z) \times 0.067^2 = 0.11 \times 0.067^2$
+(with $z = 1.96$), i.e.\ $0.05$ points.
 \begin{center}
 \small
 \begin{tabular}{@{}lccccc@{}}
 \toprule
 design & $\theta^*$ & se & sd $Y_t$ & $\hat\Omega$ & $\hat\Omega / \hat\gamma_0$ \\
 \midrule
+\code{iid\_market}       & 0.00453 & 0.00004 & 0.0083 & $8.0 \times 10^{-5}$ & 1.2 \\
 \code{iid} ($s = 0$)      & 0.00426 & 0.00004 & 0.0083 & $6.2 \times 10^{-5}$ & 0.9 \\
 \code{signal\_1} ($s = 1$) & 0.00414 & 0.00017 & 0.0107 & $1.1 \times 10^{-3}$ & 10 \\
 \code{signal\_2} ($s = 2$) & 0.00429 & 0.00030 & 0.0162 & $3.5 \times 10^{-3}$ & 13 \\
@@ -1047,20 +1127,26 @@ which proved too imprecise. Monte Carlo se of a coverage: about 1 point.
 \centering
 \footnotesize
 \setlength{\tabcolsep}{3pt}
-\begin{tabular}{@{}lrrrrrrrrrrr@{}}
+\begin{tabular}{@{}lrrrrrrrrrrrr@{}}
 \toprule
-Design & $\hat\rho_1$ & $\Omega/\gamma_0$ & $\hat\Omega_{12}/\hat\gamma_0$ & naive & HAC $k{=}4$ & HAC $k{=}8$ & Andrews & boot rule & boot $L{=}10$ & SN & oracle \\
+ & & & & & \multicolumn{2}{c}{HAC} & \multicolumn{2}{c}{boot} & \multicolumn{2}{c}{EWC} & & \\
+\cmidrule(lr){6-7}\cmidrule(lr){8-9}\cmidrule(lr){10-11}
+Design & $\hat\rho_1$ & $\Omega/\gamma_0$ & $\hat\Omega_{12}/\hat\gamma_0$ & naive & $k{=}4$ & Andr. & rule & $L{=}10$ & $\nu{=}13$ & $\nu{=}8$ & SN & oracle \\
 \midrule
-iid ($s = 0$)        & $0.00$ & 1.2  & 0.95 & 92.0 & 91.0 & 90.4 & 91.6 & 91.0 & 90.2 & 93.4 & 94.2 \\
-signal\_1 ($s = 1$)  & $0.34$ & 9.8  & 3.7  & 45.0 & 60.6 & 68.4 & 62.2 & 76.0 & 79.0 & 88.0 & 95.4 \\
-signal\_2 ($s = 2$)  & $0.61$ & 13.0 & 5.5  & 35.4 & 59.8 & 70.0 & 70.8 & 76.6 & 78.6 & 86.2 & 95.6 \\
+iid\_market          & $0.00$ & 1.1  & 0.96 & 93.6 & 92.8 & 93.6 & 92.6 & 92.0 & 94.2 & 94.2 & 94.2 & 95.2 \\
+iid ($s = 0$)        & $0.00$ & 1.2  & 0.95 & 92.0 & 91.0 & 91.6 & 91.0 & 90.2 & 93.4 & 93.8 & 93.4 & 94.2 \\
+signal\_1 ($s = 1$)  & $0.34$ & 10.0 & 3.7  & 45.0 & 60.6 & 62.2 & 76.0 & 79.0 & 82.4 & 87.6 & 88.0 & 95.4 \\
+signal\_2 ($s = 2$)  & $0.61$ & 13.6 & 5.5  & 35.4 & 59.8 & 70.8 & 76.6 & 78.6 & 85.2 & 88.6 & 86.2 & 95.6 \\
 \midrule
-\multicolumn{4}{@{}l}{\emph{width / oracle width}, signal\_1} & 0.31 & 0.46 & 0.54 & 0.48 & 0.63 & 0.68 & 1.07 & 1 \\
+\multicolumn{4}{@{}l}{\emph{width / oracle width}, iid}       & 0.90 & 0.89 & 0.89 & 0.90 & 0.89 & 0.98 & 1.04 & 1.17 & 1 \\
+\multicolumn{4}{@{}l}{\emph{width / oracle width}, signal\_1} & 0.31 & 0.46 & 0.48 & 0.63 & 0.68 & 0.72 & 0.85 & 1.07 & 1 \\
 \bottomrule
 \end{tabular}
 \caption{Level~2 coverage (\%) of nominal 95\% intervals on the pipeline's $Y_t$, 500 synthetic panels
 per design, $n = 180$. $\hat\rho_1$ and $\hat\Omega_{12}/\hat\gamma_0$: averages within a series;
-$\Omega/\gamma_0$: the true ratio, $n \operatorname{Var}(\bar Y)$ across panels over $\operatorname{Var}(Y_t)$.}
+$\Omega/\gamma_0$: the true ratio, $n \operatorname{Var}(\bar Y)$ across panels over the average
+within-series variance. Andr.: HAC with the Andrews bandwidth; EWC $\nu = 13$ is the rule of thumb;
+SN: self-normalised. EWC $\nu = 4$, all HAC bandwidths and block lengths are in the CSV.}
 \label{tab:level2}
 \end{table}
 
@@ -1076,19 +1162,42 @@ relative to the oracle (bottom), $n = 180$.}
 \begin{itemize}[nosep]
   \item \emph{The set-up is right.} Over 500 panels the mean of $\bar Y$ equals $\theta^*$ within $0.07$
     of its sd in every design, and the oracle interval covers $94$--$96\%$.
-  \item \emph{Even the default panel is slightly dependent.} Its true $\Omega/\gamma_0 \approx 1.2$ comes
-    from many tiny autocorrelations that no within-series estimate sees ($\hat\Omega_{12}/\hat\gamma_0 =
-    0.95$), so every feasible method covers $90$--$92\%$, about 3 points short.
+  \item \emph{Even the default panel is slightly dependent, because the training windows overlap.} Its
+    true $\Omega/\gamma_0 \approx 1.2$ comes from many tiny autocorrelations that no within-series estimate
+    sees ($\hat\Omega_{12}/\hat\gamma_0 = 0.95$), so naive, HAC and the bootstrap cover $90$--$92\%$, about
+    3 points short. A separate run (Brandon, 15 November; $R = 1000$ per row, $n = 180$ throughout by
+    starting the preview earlier for longer windows; ratio $= n \operatorname{Var}(\bar Y)$ over the mean
+    within-series variance, se about $0.05$) traces it to the window:
+    \begin{center}
+    \small
+    \begin{tabular}{@{}lcccc@{}}
+    \toprule
+    run & ratio & naive coverage & predicted $2\Phi(1.96/\sqrt{\text{ratio}}) - 1$ & mean $Y_t$ \\
+    \midrule
+    window 24            & 1.31 & 90.4\% & 91.3\% & 0.00396 \\
+    window 60 (default)  & 1.21 & 92.7\% & 92.5\% & 0.00429 \\
+    window 120           & 1.01 & 94.2\% & 94.9\% & 0.00443 \\
+    window 60, no costs  & 1.25 & 92.3\% & 92.0\% & 0.00456 \\
+    \bottomrule
+    \end{tabular}
+    \end{center}
+    Consecutive fits share $\ell - 1$ of $\ell$ months, hence nearly the same estimation error, so a lucky
+    or unlucky fit persists for years; with a longer window the error is smaller and matters less, and
+    costs play no role. The ratio predicts the naive coverage in every row. This dependence will also be
+    present on real data: a reason to prefer intervals robust to long-range dependence, not to choose
+    $\ell$ after the fact.
+  \item \emph{The statement's benchmark (\code{iid\_market}, i.i.d.\ months via \code{feature\_ar} $= 0$)
+    is easy:} only the window overlap remains ($\Omega/\gamma_0 \approx 1.1$) and every method except long
+    blocks is within 1--3 points of 95\%.
   \item \emph{A persistent payoff of $Z$ gives $Y_t$ long memory, and that is much harder than Level~1.}
     The true $\Omega/\gamma_0$ is about 10 to 13, but a series of 180 dates only shows 3.7 to 5.5: the
     autocorrelations decay so slowly that the HAC truncation and the downward bias of $\hat\gamma_h$ remove
     most of $\Omega$. HAC with the rule $k$ covers $60\%$ (Level~1's \emph{strong\_ar}, with
     $\Omega/\gamma_0 = 4$, gave $88\%$); the naive interval covers $45\%$, as predicted in
     Section~\ref{sec:testing}.
-  \item \emph{The bootstrap is the best feasible method by far, but not enough.} With the rule $L = 6$ it
-    covers $76\%$ (+15 points over HAC), and longer blocks reach $79\%$ ($L = 10$ or $20$; with $n = 180$
-    long blocks no longer hurt, unlike Level~1 at $n = 50$). Its intervals are still only $0.63$--$0.73$
-    of the oracle width.
+  \item \emph{The bootstrap helps, but not enough.} With the rule $L = 6$ it covers $76\%$ (+15 points
+    over HAC), and longer blocks reach $79\%$ ($L = 10$ or $20$; with $n = 180$ long blocks no longer hurt,
+    unlike Level~1 at $n = 50$). Its intervals are still only $0.63$--$0.73$ of the oracle width.
   \item \emph{The Andrews bandwidth helps only where the lag-1 autocorrelation reveals the dependence.}
     In \emph{signal\_2} ($\hat\rho_1 = 0.61$) it picks $k \approx 9.5$ on average and covers $70.8\%$,
     11 points above the rule ($59.8\%$), as well as a fixed $k = 8$. In \emph{signal\_1}
@@ -1096,26 +1205,42 @@ relative to the oracle (bottom), $n = 180$.}
     ($62.2\%$): its AR(1) view reads a modest lag-1 autocorrelation as short memory and misses the slow
     decay. Under \emph{iid} it costs nothing ($91.6\%$). It remains well below the bootstrap in both
     persistent designs.
-  \item \emph{Self-normalisation is by far the best $Y_t$-only method here} (Section~\ref{sec:self-norm};
-    rescored on the same 500 series per design). It covers $88.0\%$ (\emph{signal\_1}) and $86.2\%$
-    (\emph{signal\_2}), against $76$--$79\%$ for the bootstrap and $60$--$71\%$ for HAC, and $93.4\%$ under
-    \emph{iid}. Its intervals have about the right width ($1.07$--$1.09$ of the oracle's, against
-    $0.63$--$0.73$ for the bootstrap), so its decisions are as cautious as the oracle's: in
-    \emph{signal\_1} it claims a positive value in $35\%$ of the previews (oracle $39\%$, bootstrap $69\%$,
-    HAC $83\%$). It does not reach 95\%: the limit law $U$ assumes short memory (a functional CLT with
-    a finite $\Omega$ reached at the scale of the sample), which long memory over 180 dates only
-    approximately satisfies.
+  \item \emph{Self-normalisation and EWC, the two fixed-smoothing methods, are the best $Y_t$-only
+    methods here} (Sections~\ref{sec:self-norm} and \ref{sec:ewc}; rescored on the same 500 series per
+    design). Neither estimates $\Omega$ consistently; both use a normaliser whose noise is accounted for
+    in the critical value (SN can be seen as the extreme case that smooths over the whole sample).
+    \begin{itemize}[nosep]
+      \item SN covers $88.0\%$ (\emph{signal\_1}) and $86.2\%$ (\emph{signal\_2}) with about the right
+        width ($1.07$--$1.09$ of the oracle's), and $93.4$--$94.2\%$ without drift, where it is $17$--$31\%$
+        wider than needed. Its decisions are as cautious as the oracle's: in \emph{signal\_1} it claims a
+        positive value in $35\%$ of the previews (oracle $39\%$, bootstrap $69\%$, HAC $83\%$).
+      \item EWC with the rule $\nu = 13$ covers $82$--$85\%$ under drift with narrower intervals
+        ($0.72$--$0.77$), and $93$--$94\%$ without drift at $0.98$--$1.05$ of the oracle width.
+      \item The amount of smoothing $\nu$ sets the trade-off: EWC with $\nu = 8$ matches SN's coverage
+        under drift ($87.6$, $88.6\%$) with intervals about 20\% narrower ($0.85$--$0.91$ of the oracle width, against
+        $1.07$--$1.09$), and with $\nu = 4$
+        it covers $90$--$91\%$ at about SN's width. Fewer frequencies mean less bias under long memory and
+        a larger critical value. The grid $\nu \in \{4, 8, 13\}$ was fixed before these runs, but choosing
+        among its values from these results is a mild form of tuning on the test designs.
+    \end{itemize}
+    None reaches 95\% under drift: their limit laws assume short memory (a functional CLT with a finite
+    $\Omega$ reached at the scale of the sample), which long memory over 180 dates only approximately
+    satisfies.
   \item \emph{Over-confidence changes decisions.} In \emph{signal\_1} ($\theta^* > 0$) the oracle interval
     excludes 0 in only $39\%$ of the previews: 180 months are not enough to be sure. HAC claims a positive
     value in $83\%$ and the naive interval in $89\%$. Here $\theta^* > 0$, so this over-confidence rarely
     gives a wrong sign (at most $4\%$), but with $\theta^* \approx 0$ it would produce false discoveries.
 \end{itemize}
 \noindent The information is hard to extract from one short, strongly dependent series: no method that
-\emph{estimates} $\Omega$ from it recovers the right width. Self-normalisation, which does not estimate
-$\Omega$, comes closest ($86$--$88\%$ with the right width); this is the method we suggest reporting first.
-Further ways forward: check how persistent the real $Y_t$ is before trusting any interval, and outside
-data that remove the persistent component (Part~4), which at Level~2 requires linking $Z$'s payoff to
-an observable state.
+\emph{estimates} $\Omega$ from it recovers the right width. The fixed-smoothing methods (self-normalisation,
+EWC with few frequencies) come closest ($86$--$91\%$ with about the right width); one of them, with its
+tuning fixed in Part~0, should be the main interval, with HAC (Andrews) and the bootstrap next to it.
+Further ways forward: check how persistent the real $Y_t$ is before trusting any interval; use a
+fixed-smoothing variance inside the Part~4 estimators, whose remaining error under persistence is the
+$k = 4$ Newey--West variance; and outside data that remove the persistent component (Part~4), which at
+Level~2 requires linking $Z$'s payoff to an observable state. Even a perfect interval is inconclusive here
+(it excludes 0 in $39\%$ of previews at $s = 1$), so the preview-budget frontier (Level~3) needs width as
+well as coverage.
 
 \subsection{Level 3: varying the knobs}
 The same machinery answers the two outcomes of the statement (Section 4):
@@ -1141,7 +1266,7 @@ Part & Content & Status \\
 0 & Design choices (\code{config.py}) & draft, to confirm as a group \\
 1 & Rolling ridge pipeline (\code{pipeline.py}) & done, tested on synthetic data \\
   & Synthetic panel generator (\code{synthetic.py}) & done, checked \\
-  & Test suite (\code{tests/}, \code{pixi run test}) & done, 227 tests \\
+  & Test suite (\code{tests/}, \code{pixi run test}) & done, 247 tests \\
   & Level 1 $Y_t$ simulator (\code{simulate\_y.py}) & done, checked \\
 2 & Naive CLT and HAC intervals (\code{inference.py}) & done, tested \\
   & Level 1 coverage study (\code{coverage.py}) & done (Section~\ref{sec:level1-results}) \\
@@ -1149,6 +1274,7 @@ Part & Content & Status \\
 3 & Block bootstrap (\code{inference.py}) & done, tested (Sec.~\ref{sec:part3}) \\
   & Bootstrap in the Level 1 study, effect of $L$ & done (Sec.~\ref{sec:bootstrap-results}) \\
   & Self-normalisation (\code{inference.py}) & done, Levels 1--2 (Sec.~\ref{sec:self-norm}) \\
+  & EWC interval (\code{inference.py}) & done, Levels 1--2 (Sec.~\ref{sec:ewc}) \\
 4 & Simulator of $(Y_t, X_t)$ (\code{simulate\_xy.py}) & done, tested (Sec.~\ref{sec:part4}) \\
   & LW, PPI, PPI++ (\code{outside\_data.py}) & done, tested \\
   & Coverage study at equal budget (\code{coverage\_outside.py}) & done (Sec.~\ref{sec:part4-results}) \\
@@ -1283,6 +1409,19 @@ the price of intervals $1.1$--$1.3$ times the oracle width; at Level~2 it covers
 memory, against $76$--$79\%$ for the bootstrap and $60$--$71\%$ for HAC, with about the right width.
 5 new tests (227 in total).
 
+\paragraph{17 November 2026 (Brandon).}
+EWC (Section~\ref{sec:ewc}): \code{ewc\_ci} with Student-$t$ critical values computed without
+\code{scipy}, added to \code{coverage.py} ($\nu \in \{4, 8\}$ and the rule $\operatorname{round}(0.4\,n^{2/3})$),
+20 new tests in \code{tests/test\_ewc.py}, each of three injected bugs caught. Level~2 gains the
+statement's benchmark design \code{iid\_market} (\code{feature\_ar} $= 0$); its series come from
+Brandon's 15 November run with the same seeds and code (checked equal to fresh pipeline runs), so the
+Level~2 study was rescored with \code{--reuse} instead of rerun. Results, with every method rescored together on the
+same series: at Level~1 EWC with the rule $\nu$ covers $94.6$--$95.9\%$ in every cell; at Level~2 it covers $82$--$85\%$ under
+drift ($\nu = 13$), $87.6$--$88.6\%$ with $\nu = 8$ (self-normalisation $86$--$88\%$, with intervals
+20--26\% wider) and $93$--$94\%$ without drift. The window-overlap
+explanation of the \code{iid} excess variance (15 November) is added to Section~\ref{sec:level2-results},
+and the oracle's coverage-loss constant corrected to $0.11\,\delta^2$. Work done on Victor's branch, then moved onto \code{main} after the Andrews and self-normalisation commits; 20 new tests (247 in total).
+
 \subsection*{Next tasks}
 \label{sec:next}
 Ordered roughly by dependency; A and B continue Part~2, C to E can proceed in parallel.
@@ -1295,11 +1434,15 @@ Ordered roughly by dependency; A and B continue Part~2, C to E can proceed in pa
         (Section~\ref{sec:bootstrap-results}).
       \item \emph{Done:} self-normalised interval (Shao, corrected version; Lobato's statistic for the
         mean), \code{self\_normalised\_ci} (Section~\ref{sec:self-norm}).
-      \item \emph{Done:} bootstrap and self-normalisation added to \code{coverage.py} and to the
+      \item \emph{Done:} EWC interval (Lazarus et al.\ 2018), \code{ewc\_ci}, at Levels 1 and 2
+        (Section~\ref{sec:ewc}).
+      \item \emph{Done:} bootstrap, self-normalisation and EWC added to \code{coverage.py} and to the
         Level~2 study, compared with naive, HAC and oracle (Sections~\ref{sec:self-norm-results},
-        \ref{sec:level2-results}).
-      \item To do as a group: choose the interval(s) to report on real data. The Level~1--2 results
-        suggest self-normalisation as the main interval, with HAC (Andrews) and the bootstrap next to it.
+        \ref{sec:ewc-results}, \ref{sec:level2-results}).
+      \item To do as a group: choose the interval(s) to report on real data, and their tuning. The
+        Level~1--2 results suggest a fixed-smoothing interval (self-normalisation, or EWC with $\nu$ fixed
+        in Part~0) as the main interval, with HAC (Andrews) and the bootstrap next to it.
+      \item Fixed-smoothing (EWC or SN) variance inside the Part~4 estimators in place of $k = 4$.
       \item \emph{Done:} automatic bandwidth (Andrews 1991), \code{hac\_ci(y, k='andrews')}, at Levels 1
         and 2 (Section~\ref{sec:andrews-results}). To do: studentise the bootstrap with it, and decide
         the Part~0 bandwidth rule as a group.
@@ -1310,8 +1453,10 @@ Ordered roughly by dependency; A and B continue Part~2, C to E can proceed in pa
         regimes and \code{market\_ar} leave $Y_t$ uncorrelated; the time-varying payoff
         \code{signal\_vol} does not (Section~\ref{sec:testing}).
       \item \emph{Done:} oracle $\theta^*$ from 40 panels of 1000 dates per design (Section~\ref{sec:testing}).
-      \item \emph{Done:} end-to-end coverage of naive, HAC and bootstrap, 500 panels per design
+      \item \emph{Done:} end-to-end coverage of naive, HAC, bootstrap and EWC, 500 panels per design
         (Section~\ref{sec:level2-results}).
+      \item Null design ($\theta^* \le 0$, \code{signal\_scale} $= 0$) to measure false buys.
+      \item A width target and decision rule fixed in Part~0, to score methods on coverage and width.
     \end{enumerate}
   \item \textbf{Data outside the preview} (statement 3.2).
     \begin{enumerate}[label=\arabic*., nosep]
@@ -1369,6 +1514,8 @@ Ordered roughly by dependency; A and B continue Part~2, C to E can proceed in pa
   \emph{Review of Economic Studies}, 61(4):631--653, 1994.
 \bibitem{pr} D.~N. Politis and J.~P. Romano. The stationary bootstrap. \emph{Journal of the American
   Statistical Association}, 89(428):1303--1313, 1994.
+\bibitem{llsw} E.~Lazarus, D.~J. Lewis, J.~H. Stock and M.~W. Watson. HAR inference: recommendations
+  for practice. \emph{Journal of Business \& Economic Statistics}, 36(4):541--559, 2018.
 \bibitem{shao} X.~Shao. A self-normalized approach to confidence interval construction in time series.
   \emph{Journal of the Royal Statistical Society: Series B}, 72(3):343--366, 2010.
 \bibitem{cppi} T.~Zrnic and E.~J. Candès. Cross-prediction-powered inference. \emph{PNAS},
