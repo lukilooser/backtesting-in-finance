@@ -21,6 +21,7 @@ import pandas as pd
 from inference import (
     andrews_lag,
     bootstrap_ci,
+    ewc_auto_df,
     ewc_ci,
     ewc_df,
     hac_ci,
@@ -73,6 +74,8 @@ def methods(params, n, lags=LAGS, block_lengths=(), ewc_dfs=EWC_DFS):
         if df < n:
             out[f'ewc_df{df}'] = (df, partial(ewc_ci, df=df))
     out['ewc_rule'] = (ewc_df(n), partial(ewc_ci, df=ewc_df(n)))
+    # Data-driven number of cosine terms (ewc_auto_df), chosen series by series like the Andrews k.
+    out['ewc_auto'] = (None, partial(ewc_ci, df='auto'))
     # Self-normalisation (Part 3, optional): no Omega estimate, hence no bandwidth at all.
     out['self_norm'] = (None, self_normalised_ci)
     if block_lengths:
@@ -107,8 +110,11 @@ def score(y, theta, methods, level=0.95):
 
 
 def with_andrews_k(table, y):
-    """Fill the k column of the 'hac_andrews' row with the average bandwidth chosen on the series y."""
+    """Fill the k column of the data-driven methods with their average choice on the series y: the
+    Andrews bandwidth of 'hac_andrews' and the number of cosine terms of 'ewc_auto'."""
     table.loc[table.method == 'hac_andrews', 'k'] = np.mean([andrews_lag(series) for series in y])
+    if (table.method == 'ewc_auto').any():
+        table.loc[table.method == 'ewc_auto', 'k'] = np.mean([ewc_auto_df(series) for series in y])
     return table
 
 

@@ -11,7 +11,7 @@ from simulate_y import YParams
 def test_methods_and_output_columns():
     table = coverage(YParams(), n=50, n_rep=20)
     assert list(table.method) == ['naive', 'hac_k1', 'hac_k2', 'hac_k4', 'hac_k8', 'hac_rule', 'hac_andrews',
-                                  'ewc_df4', 'ewc_df8', 'ewc_rule', 'self_norm', 'oracle']
+                                  'ewc_df4', 'ewc_df8', 'ewc_rule', 'ewc_auto', 'self_norm', 'oracle']
     assert list(table.columns) == ['method', 'k', 'coverage', 'mc_se', 'mean_width', 'buy', 'dont_buy', 'wrong_call']
     assert table.set_index('method').k['hac_rule'] == 3
     assert ((table.coverage >= 0) & (table.coverage <= 1)).all()
@@ -49,7 +49,7 @@ def test_dependence_breaks_naive_and_hac_repairs_part_of_it():
 
 def test_run_study_stacks_designs_and_sizes():
     out = run_study({'iid': DESIGNS['iid'], 'ar': DESIGNS['ar']}, sample_sizes=(20, 40), n_rep=10)
-    assert len(out) == 2 * 2 * 12   # naive, 4 HAC k, HAC rule, Andrews, 3 EWC, self-norm, oracle
+    assert len(out) == 2 * 2 * 13   # naive, 4 HAC k, HAC rule, Andrews, 4 EWC, self-norm, oracle
     assert set(out.design) == {'iid', 'ar'} and set(out.n) == {20, 40}
 
 

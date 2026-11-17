@@ -4,9 +4,11 @@ In code: ci = hac_ci(out.y, k=4); ci.low, ci.high, ci.width
          ci = hac_ci(out.y, k='andrews')            (bandwidth chosen from the data, Andrews 1991)
          ci = bootstrap_ci(out.y, block_length=6)   (studentised stationary block bootstrap)
          ci = self_normalised_ci(out.y)             (self-normalisation: no bandwidth, no blocks)
+         ci = ewc_ci(out.y, df=8)                   (EWC; df='auto' chooses the number of cosine terms)
 Every method returns an Interval, so simulation studies can treat all methods the same way.
 """
 import math
+from functools import cache
 from statistics import NormalDist
 from typing import NamedTuple
 
@@ -310,11 +312,71 @@ def ewc_ci(y, df=None, level=0.95):
     Unlike hac_ci, the critical value is that of Student-t with df degrees of freedom, not N(0, 1):
     it accounts for the noise of the variance estimate, which only df low frequencies inform. Small df
     uses only the lowest frequencies (less bias under persistence, a noisier estimate, a larger
-    critical value). `df` None uses ewc_df(n); like k, it should be fixed in Part 0.
+    critical value). `df` None uses ewc_df(n); 'auto' chooses it from the data with ewc_auto_df; like k,
+    the rule should be fixed in Part 0.
     """
     y = _series(y)
     n = len(y)
+    if isinstance(df, str):
+        if df != 'auto':
+            raise ValueError(f"df must be an integer, None or 'auto', got {df!r}")
+        df = ewc_auto_df(y, level=level)
     df = ewc_df(n) if df is None else df
     se = math.sqrt(ewc_long_run_variance(y, df) / n)
     half = t_critical_value(level, df) * se
     return Interval(float(y.mean()), se, float(y.mean() - half), float(y.mean() + half))
+
+
+@cache
+def _t_critical_cached(level, df):
+    return t_critical_value(level, df)
+
+
+# Grid of AR(1) coefficients for the Whittle fit of ewc_auto_df.
+_WHITTLE_RHOS = np.linspace(-0.9, 0.995, 400)
+
+
+def ewc_auto_df(y, level=0.95, budget=0.01, pilot_power=0.8, df_min=4, df_max=None):
+    """Data-driven number of cosine terms for EWC: the largest df whose predicted coverage loss is at
+    most `budget` (1 point by default).
+
+    1. Pilot: the m = round(n^pilot_power) lowest cosine coefficients Lambda_j (63 of them for n = 180)
+       estimate the spectrum near frequency 0, E[Lambda_j^2] ~ S(pi j / n), S(0) = Omega. An
+       AR(1) spectrum S(w) = s^2 / (1 - 2 rho cos w + rho^2) is fitted to them by Whittle likelihood.
+       Fitting on low frequencies only, rather than on the lag-1 autocorrelation, lets slowly decaying
+       dependence show up as a steep spectrum near 0.
+    2. Bias: averaging the df lowest terms gives Omega_hat / Omega ~ (1/df) sum_j S(pi j / n) / S(0) = B(df) < 1
+       under positive dependence; more terms, more bias, but a smaller t critical value.
+    3. Choice: the coverage of the EWC interval is then P(|T_df| <= t_df sqrt(B(df))), T_df Student-t;
+       df grows from df_min while it stays at least level - budget. df_max defaults to n // 2.
+    No dependence gives df_max (a near-naive interval), strong dependence few terms. A tuning rule like
+    k or L: fix it in Part 0. Level 1-2 results: notes, Section "EWC with a data-driven df".
+    """
+    y = _series(y)
+    n = len(y)
+    df_max = n // 2 if df_max is None else min(df_max, n - 1)
+    if not 1 <= df_min <= df_max:
+        raise ValueError(f'need 1 <= df_min <= df_max, got {df_min} and {df_max} for n = {n}')
+    if not 0 < budget < level:
+        raise ValueError(f'budget must lie in (0, level), got {budget}')
+    m = min(n - 1, max(df_min + 1, round(n ** pilot_power)))
+    t = np.arange(1, n + 1)
+    basis = np.sqrt(2 / n) * np.cos(np.pi * np.arange(1, m + 1)[:, None] * (t - 0.5) / n)
+    power = (basis @ (y - y.mean())) ** 2
+    if not power.any():
+        return df_max                                  # constant series: nothing to correct
+    frequencies = np.pi * np.arange(1, m + 1) / n
+    rhos = _WHITTLE_RHOS[:, None]
+    shape = 1 - 2 * rhos * np.cos(frequencies)[None, :] + rhos ** 2
+    whittle = np.log((power[None, :] * shape).mean(axis=1)) - np.log(shape).mean(axis=1)
+    rho = float(_WHITTLE_RHOS[np.argmin(whittle)])
+
+    ratio = (1 - rho) ** 2 / (1 - 2 * rho * np.cos(np.pi * np.arange(1, df_max + 1) / n) + rho ** 2)
+    bias = np.cumsum(ratio) / np.arange(1, df_max + 1)
+    chosen = df_min
+    for df in range(df_min, df_max + 1):
+        crit = _t_critical_cached(level, df) * math.sqrt(bias[df - 1])
+        if t_two_sided_probability(crit, df) < level - budget:
+            break
+        chosen = df
+    return chosen

@@ -1045,6 +1045,77 @@ strong\_ar & 50  & 81.6 & 83.0 & 87.4 & 94.9 & 93.6 & 1.09 & 1.13 \\
 Level~1 dependence is short (AR(1)), which EWC handles fully; the long memory of Level~2 is harder
 (Section~\ref{sec:level2-results}).
 
+\subsubsection*{EWC with a data-driven number of terms}
+\label{sec:ewc-auto}
+\paragraph{Why.} $\nu$ trades bias against noise: few terms use only the lowest frequencies (little bias
+under persistence, a large $t_\nu$ multiplier), many terms the reverse. The rule
+$\operatorname{round}(0.4\,n^{2/3})$ ignores the data, while the best $\nu$ depends on the dependence
+($\nu = 8$ beats $\nu = 13$ under the long memory of Level~2). An Andrews-type rule based on the lag-1
+autocorrelation would go the wrong way there: \emph{signal\_1} has $\hat\rho_1 = 0.34$ only, so it would
+\emph{add} terms. The rule below reads the dependence from the low frequencies instead.
+
+\paragraph{Rule} (\code{ewc\_auto\_df}, \code{ewc\_ci(y, df='auto')}; fixed before the study, as for $k$ and $L$).
+\begin{enumerate}[nosep]
+  \item \emph{Pilot}: fit an AR(1) spectrum $S(\omega) = s^2/(1 - 2\rho\cos\omega + \rho^2)$ by Whittle
+    likelihood to the $m = \operatorname{round}(n^{0.8})$ lowest squared cosine coefficients $\Lambda_j^2$
+    ($m = 63$ for $n = 180$). Slowly decaying dependence shows up as a steep spectrum near 0, hence a
+    large fitted $\rho$, even when the lag-1 autocorrelation is moderate.
+  \item \emph{Bias}: averaging the $\nu$ lowest terms gives $\hat\Omega/\Omega \approx B(\nu) =
+    \frac1\nu\sum_{j \le \nu} S(\pi j/n)/S(0)$.
+  \item \emph{Choice}: the largest $\nu \in [4, n/2]$ whose predicted coverage
+    $P(|T_\nu| \le t_{\nu,0.975}\sqrt{B(\nu)})$ stays above $94\%$ (a budget of 1 point).
+\end{enumerate}
+A prototype compared pilots $m = n^{0.6}$, $n^{0.8}$ and $n$ (fits on all frequencies behave like a lag-1
+rule and fail at Level~2: $66\%$ on \emph{signal\_1}); $n^{0.8}$ was the best compromise and is the one
+implemented. \emph{Checks} (\code{tests/test\_ewc\_auto.py}, 10 tests): near $n/2$ terms for i.i.d.\ data,
+fewer terms as $\phi$ grows, and, for a persistent component plus noise with the same lag-1
+autocorrelation as an AR(1) with $\phi = 0.32$, fewer than $60\%$ of that AR(1)'s terms; bounds, budget
+monotonicity and input checks.
+
+\paragraph{Decision rule fixed before running the study.} Keep \code{df='auto'} as the Part~0 choice only
+if it does at least as well as the best fixed $\nu$ ($8$ or the rule) at both Level~1 and Level~2;
+otherwise fix $\nu = 8$.
+
+\begin{center}
+\small
+\begin{tabular}{@{}llrrrrr|rrrr@{}}
+\toprule
+ & & \multicolumn{5}{c|}{coverage (\%)} & \multicolumn{4}{c}{width / oracle} \\
+Design & $n$ & $\nu{=}4$ & $\nu{=}8$ & rule & auto & SN & $\nu{=}4$ & $\nu{=}8$ & rule & auto \\
+\midrule
+L1 iid        & 180 & 95.4 & 95.1 & 95.5 & 95.8 & 95.2 & 1.34 & 1.14 & 1.08 & 1.05 \\
+L1 full       & 50  & 96.2 & 95.2 & 95.9 & 94.6 & 95.3 & 1.27 & 1.06 & 1.18 & 1.10 \\
+              & 180 & 95.1 & 94.9 & 95.2 & 94.4 & 94.6 & 1.28 & 1.11 & 1.06 & 0.99 \\
+L1 strong\_ar & 50  & 95.1 & 92.3 & 94.9 & 93.8 & 93.6 & 1.19 & 0.93 & 1.09 & 1.13 \\
+              & 180 & 94.8 & 94.8 & 94.8 & 94.2 & 94.2 & 1.26 & 1.09 & 1.02 & 1.01 \\
+\midrule
+L2 iid\_market & 180 & 93.6 & 94.2 & 94.2 & 95.0 & 94.2 & 1.31 & 1.13 & 1.05 & 1.01 \\
+L2 signal\_1   & 180 & 90.8 & 87.6 & 82.4 & 82.4 & 88.0 & 1.09 & 0.85 & 0.72 & 0.81 \\
+L2 signal\_2   & 180 & 90.0 & 88.6 & 85.2 & 88.4 & 86.2 & 1.14 & 0.91 & 0.77 & 1.03 \\
+\bottomrule
+\end{tabular}
+\end{center}
+Average $\nu$ chosen by the rule: $70$--$79$ (i.i.d., $n \ge 180$), $48$--$55$ (\emph{ar}, \emph{full}),
+$18$--$20$ (\emph{strong\_ar}), and $12.5$ and $6.7$ on \emph{signal\_1} and \emph{signal\_2}. Full grid
+in \code{coverage\_level1.csv} and \code{coverage\_level2.csv}.
+\begin{itemize}[nosep]
+  \item \emph{With short memory it is the best EWC}: $93.8$--$96.8\%$ over the 20 Level~1 cells with the
+    narrowest calibrated intervals ($0.98$--$1.05$ of the oracle width at $n \ge 180$), at most $1.2$
+    points below 95\%. It adapts as intended: many terms without dependence, few with strong dependence.
+  \item \emph{With long memory it does not beat a fixed $\nu$.} On \emph{signal\_1} it picks $12.5$ terms on
+    average and covers $82.4\%$, like the rule; $\nu = 8$ covers $87.6\%$. On \emph{signal\_2} it matches
+    $\nu = 8$ ($88.4$ against $88.6\%$) with wider intervals. The low frequencies of 180 dates are too
+    few and too noisy to detect slowly decaying dependence reliably: the same limit of information as
+    for every other method.
+  \item \emph{Decision}: the rule fixed above is not met at Level~2, so \code{df='auto'} is not the Part~0
+    choice; $\nu = 8$ is. It remains available as a secondary interval.
+  \item \emph{A conservative alternative}: $\nu = 4$ covers $94.8$--$96.2\%$ in every Level~1 cell and
+    $90$--$91\%$ under long memory (the best of all feasible methods there, with $1.09$--$1.14$ of the
+    oracle width, about self-normalisation's), at the price of intervals $19$--$34\%$ too wide at Level~1.
+    Between $\nu = 4$ and $\nu = 8$ the trade-off is coverage under long memory against width under short
+    memory; the group should state which it prefers in Part~0.
+\end{itemize}
+
 \subsection{Level 2: end-to-end with the synthetic panel}
 Here the whole chain (data $\to$ pipeline $\to$ $Y_t$ $\to$ interval) is tested.
 The difficulty is that $\theta^*$ is not known in closed form: it depends on the model, $\ell$,
@@ -1266,7 +1337,7 @@ Part & Content & Status \\
 0 & Design choices (\code{config.py}) & draft, to confirm as a group \\
 1 & Rolling ridge pipeline (\code{pipeline.py}) & done, tested on synthetic data \\
   & Synthetic panel generator (\code{synthetic.py}) & done, checked \\
-  & Test suite (\code{tests/}, \code{pixi run test}) & done, 247 tests \\
+  & Test suite (\code{tests/}, \code{pixi run test}) & done, 257 tests \\
   & Level 1 $Y_t$ simulator (\code{simulate\_y.py}) & done, checked \\
 2 & Naive CLT and HAC intervals (\code{inference.py}) & done, tested \\
   & Level 1 coverage study (\code{coverage.py}) & done (Section~\ref{sec:level1-results}) \\
@@ -1422,6 +1493,18 @@ drift ($\nu = 13$), $87.6$--$88.6\%$ with $\nu = 8$ (self-normalisation $86$--$8
 explanation of the \code{iid} excess variance (15 November) is added to Section~\ref{sec:level2-results},
 and the oracle's coverage-loss constant corrected to $0.11\,\delta^2$. Work done on Victor's branch, then moved onto \code{main} after the Andrews and self-normalisation commits; 20 new tests (247 in total).
 
+\paragraph{17 November 2026 (Clement).}
+Branch \code{clement/ewc-adaptive}, from \code{brandon/ewc}. Data-driven number of EWC terms
+(Section~\ref{sec:ewc-auto}): \code{ewc\_auto\_df} and \code{ewc\_ci(y, df='auto')} in \code{inference.py}
+(Whittle AR(1) fit on the $n^{0.8}$ lowest cosine coefficients, then the largest $\nu$ with a predicted
+coverage loss of at most one point), added as \code{ewc\_auto} to the Level~1 and Level~2 studies (the
+Level~2 oracle was rerun for the four designs and reproduces Brandon's $\theta^*$; all earlier results
+reproduce). Decision rule fixed before the study: keep it only if it matches the best fixed $\nu$ at both
+levels. Result: the best EWC with short memory, but not better than $\nu = 8$ under long memory
+($82.4$ against $87.6\%$ on \emph{signal\_1}), so the Part~0 recommendation is a fixed $\nu = 8$, or
+$\nu = 4$ if the group puts coverage under long memory first. Brandon's code and tests unchanged;
+10 new tests in \code{tests/test\_ewc\_auto.py} (257 in total).
+
 \subsection*{Next tasks}
 \label{sec:next}
 Ordered roughly by dependency; A and B continue Part~2, C to E can proceed in parallel.
@@ -1439,9 +1522,12 @@ Ordered roughly by dependency; A and B continue Part~2, C to E can proceed in pa
       \item \emph{Done:} bootstrap, self-normalisation and EWC added to \code{coverage.py} and to the
         Level~2 study, compared with naive, HAC and oracle (Sections~\ref{sec:self-norm-results},
         \ref{sec:ewc-results}, \ref{sec:level2-results}).
+      \item \emph{Done:} data-driven $\nu$ for EWC (Section~\ref{sec:ewc-auto}); not retained as the main
+        choice, since it does not beat a fixed $\nu = 8$ under long memory.
       \item To do as a group: choose the interval(s) to report on real data, and their tuning. The
-        Level~1--2 results suggest a fixed-smoothing interval (self-normalisation, or EWC with $\nu$ fixed
-        in Part~0) as the main interval, with HAC (Andrews) and the bootstrap next to it.
+        Level~1--2 results suggest EWC with a fixed $\nu$ ($8$, or $4$ to favour coverage under long
+        memory) as the main interval, with self-normalisation, HAC (Andrews) and the bootstrap next to it,
+        and a grid fixed in advance to read their disagreements.
       \item Fixed-smoothing (EWC or SN) variance inside the Part~4 estimators in place of $k = 4$.
       \item \emph{Done:} automatic bandwidth (Andrews 1991), \code{hac\_ci(y, k='andrews')}, at Levels 1
         and 2 (Section~\ref{sec:andrews-results}). To do: studentise the bootstrap with it, and decide
