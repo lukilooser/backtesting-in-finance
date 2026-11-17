@@ -1324,6 +1324,131 @@ The same machinery answers the two outcomes of the statement (Section 4):
   \item \emph{Null design} ($\lambda_z = 0$) and \emph{strength} of $Z$, to check sign and power.
 \end{itemize}
 
+\clearpage
+%======================================================================
+\section{Synthesis: which confidence interval?}
+\label{sec:synthesis}
+%======================================================================
+
+This section closes Parts 2--3 (statement Sections 2.2 and 3.1): every interval built from $Y_1, \dots, Y_n$
+alone, compared on the same simulated series. Figures and the scorecard come from
+\code{scripts/compare\_methods.py}, which only reads the Level~1 and Level~2 results (about 10 seconds).
+
+\paragraph{Methods explored.} They cover the three families of the literature.
+\begin{center}
+\small
+\begin{tabular}{@{}llll@{}}
+\toprule
+Family & Method (section) & Tuning & Statement \\
+\midrule
+Normal quantile & naive (\ref{sec:part2}) & none & 2.2.1 \\
+ & HAC Newey--West (\ref{sec:part2}) & $k$: rule or Andrews & 2.2.2, baseline \\
+Resampling & block bootstrap (\ref{sec:part3}) & block length $L$ & 3.1.2 \\
+Fixed smoothing & self-normalisation (\ref{sec:self-norm}) & none & 3.1.3 \\
+ & EWC (\ref{sec:ewc}, \ref{sec:ewc-auto}) & $\nu$: fixed, rule or auto & extension \\
+Benchmark & oracle, true $\Omega$ & --- & --- \\
+\bottomrule
+\end{tabular}
+\end{center}
+The effect of each tuning parameter was studied ($k \in \{1, 2, 4, 8\}$, $L \in \{2, 5, 10, 20\}$,
+$\nu \in \{4, 8, \text{rule}, \text{auto}\}$); below, each method appears with its recommended tuning.
+
+\begin{table}[ht]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+ & \multicolumn{2}{c}{Level 1 (20 cells)} & \multicolumn{2}{c}{L2 short memory} & \multicolumn{2}{c}{L2 long memory} & false \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+Method & coverage & width & cov. & width & cov. & width & claims \\
+\midrule
+Naive              & 65.8--96.0 & 0.46--1.00 & 92.8 & 0.93 & 35--45 & 0.29 & 27.2 \\
+HAC, rule $k$      & 81.6--94.6 & 0.67--0.98 & 91.9 & 0.92 & 60--61 & 0.47 & 18.4 \\
+HAC, Andrews $k$   & 83.0--95.4 & 0.72--0.99 & 92.6 & 0.92 & 62--71 & 0.54 & 17.4 \\
+Block bootstrap    & 87.4--94.5 & 0.89--1.01 & 91.8 & 0.93 & 76--77 & 0.65 & 10.2 \\
+Self-normalised    & 93.6--95.9 & 1.13--1.30 & 93.8 & 1.24 & 86--88 & 1.08 & 3.8 \\
+EWC, $\nu = 8$     & 92.3--95.9 & 0.93--1.14 & 94.0 & 1.08 & 88--89 & 0.88 & 3.2 \\
+EWC, $\nu = 4$     & 94.8--96.2 & 1.19--1.34 & 94.3 & 1.26 & 90--91 & 1.11 & 2.4 \\
+Oracle             & 95.0--96.6 & 1          & 94.7 & 1    & 95--96 & 1    & 3.2 \\
+\bottomrule
+\end{tabular}
+\caption{Scorecard of nominal 95\% intervals (\code{methods\_scorecard.csv}). Coverage in \%; width relative
+to the oracle interval (1 = the width a calibrated interval needs). Level~1: 5 designs $\times$
+$n \in \{50, 100, 180, 200\}$, $R = 2000$; Level~2: pipeline output, $n = 180$, 500 panels; short memory =
+\emph{iid\_market}, \emph{iid}; long memory = \emph{signal\_1}, \emph{signal\_2}. False claims: share (\%) of
+previews whose interval lies above 0 when $Z$ is worthless (\emph{signal\_1} series shifted to
+$\theta^* = 0$); a calibrated interval gives about 2.5\%.}
+\label{tab:scorecard}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{figures/methods_ladder.pdf}
+\caption{Where each method breaks. Coverage (top) and width relative to the oracle (bottom) at $n = 180$,
+scenarios ordered by the true dependence $\Omega/\gamma_0$ (shaded: Level~2). Grey band: $95 \pm 1.5\%$.}
+\label{fig:ladder}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{figures/methods_tradeoff.pdf}
+\caption{The trade-off at $n = 180$. The target is the oracle ring (width 1, coverage 95\%); low-left is
+over-confident, right is wider than needed. Vertical scales differ between panels.}
+\label{fig:tradeoff}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{figures/methods_decisions.pdf}
+\caption{What it means for the fund, under long memory (\emph{signal\_1}). Left: previews that wrongly
+declare that $Z$ has value when it is worthless. Right: previews that declare value when $Z$ truly has
+some; the oracle's 39\% is what 180 dates can honestly support.}
+\label{fig:decisions}
+\end{figure}
+
+\paragraph{What we learn.}
+\begin{itemize}[nosep]
+  \item \emph{Dependence is the enemy, and $Y_t$ is dependent even in the default design}: overlapping
+    training windows alone give $\Omega/\gamma_0 \approx 1.2$ (Section~\ref{sec:level2-results}). Methods
+    that use $\pm 1.96$ with an estimated $\Omega$ under-cover more and more as $\Omega/\gamma_0$ grows
+    (Figure~\ref{fig:ladder}): the naive interval falls to 35--45\%, HAC to 60--71\%, the bootstrap to
+    76\% under long memory.
+  \item \emph{Fixed-smoothing intervals hold up best} because their critical values account for the noise
+    of the variance estimate. They stay at $94$--$96\%$ at Level~1 and lose the least under long memory.
+    Among them, EWC with $\nu = 8$ is closest to the oracle point overall (Figure~\ref{fig:tradeoff}):
+    near the right width at Level~1, and narrower than self-normalisation under long memory for the same
+    coverage.
+  \item \emph{Over-confidence is a decision error, not a detail} (Figure~\ref{fig:decisions}). If $Z$ were
+    worthless, HAC would declare that it has value in 18\% of the previews and the naive interval in
+    27\%, against $2$--$4\%$ for the fixed-smoothing intervals, as for the oracle. Their errors also lean
+    towards ``$Z$ costs'' ($7$--$9\%$) rather than ``$Z$ has value'', the cheaper mistake for a fund.
+  \item \emph{The remaining gap is information, not method.} Under long memory the best feasible interval
+    covers about 90\%, while the oracle covers 95\%: 180 dates cannot reveal slowly decaying dependence
+    (the data-driven $\nu$ fails for the same reason, Section~\ref{sec:ewc-auto}). Closing it needs more
+    dates (the preview-budget frontier) or outside information that explains the persistent part (Part~4).
+\end{itemize}
+
+\paragraph{Choice (to be confirmed in Part~0).} Main interval: \textbf{EWC with a fixed $\nu = 8$}
+(or $\nu = 4$ if the group puts coverage under long memory before width). Reported next to it, as
+robustness checks: self-normalisation (no tuning at all), HAC with the Andrews bandwidth (the statement's
+baseline), the block bootstrap, and the naive interval as a reference. The conclusion on real data rests
+on the main interval only; the others are read with a grid fixed in advance:
+\begin{itemize}[nosep]
+  \item all intervals above 0: $Z$ has value, robustly;
+  \item EWC above 0 but self-normalisation containing 0: probable value, moderate evidence;
+  \item naive, HAC or bootstrap above 0 but EWC and self-normalisation containing 0: value not
+    established; the disagreement itself signals dependence;
+  \item all containing 0: no evidence of value; report the upper bound as the largest plausible value;
+  \item intervals below 0: $Z$ costs more (noise and turnover) than it brings.
+\end{itemize}
+
+\paragraph{Limits.} All results are synthetic; the dependence of the real $Y_t$ is unknown and should be
+measured (lag autocorrelations, $\hat\Omega/\hat\gamma_0$) when the final run is made. Level~2 long memory
+rests on one mechanism (a persistent payoff of $Z$). The comparison of preview lengths (frontier) and the
+intervals that use outside data (Part~4) build on these results.
+
+\clearpage
 %======================================================================
 \section{Status and log}
 \label{sec:log}
@@ -1337,7 +1462,7 @@ Part & Content & Status \\
 0 & Design choices (\code{config.py}) & draft, to confirm as a group \\
 1 & Rolling ridge pipeline (\code{pipeline.py}) & done, tested on synthetic data \\
   & Synthetic panel generator (\code{synthetic.py}) & done, checked \\
-  & Test suite (\code{tests/}, \code{pixi run test}) & done, 257 tests \\
+  & Test suite (\code{tests/}, \code{pixi run test}) & done, 263 tests \\
   & Level 1 $Y_t$ simulator (\code{simulate\_y.py}) & done, checked \\
 2 & Naive CLT and HAC intervals (\code{inference.py}) & done, tested \\
   & Level 1 coverage study (\code{coverage.py}) & done (Section~\ref{sec:level1-results}) \\
@@ -1345,6 +1470,7 @@ Part & Content & Status \\
 3 & Block bootstrap (\code{inference.py}) & done, tested (Sec.~\ref{sec:part3}) \\
   & Bootstrap in the Level 1 study, effect of $L$ & done (Sec.~\ref{sec:bootstrap-results}) \\
   & Self-normalisation (\code{inference.py}) & done, Levels 1--2 (Sec.~\ref{sec:self-norm}) \\
+  & Synthesis of all intervals (\code{compare\_methods.py}) & done (Sec.~\ref{sec:synthesis}) \\
   & EWC interval (\code{inference.py}) & done, Levels 1--2 (Sec.~\ref{sec:ewc}) \\
 4 & Simulator of $(Y_t, X_t)$ (\code{simulate\_xy.py}) & done, tested (Sec.~\ref{sec:part4}) \\
   & LW, PPI, PPI++ (\code{outside\_data.py}) & done, tested \\
@@ -1504,6 +1630,12 @@ levels. Result: the best EWC with short memory, but not better than $\nu = 8$ un
 ($82.4$ against $87.6\%$ on \emph{signal\_1}), so the Part~0 recommendation is a fixed $\nu = 8$, or
 $\nu = 4$ if the group puts coverage under long memory first. Brandon's code and tests unchanged;
 10 new tests in \code{tests/test\_ewc\_auto.py} (257 in total).
+Synthesis of Parts 2--3 (Section~\ref{sec:synthesis}, branch \code{clement/methods-synthesis}):
+\code{scripts/compare\_methods.py} reads the Level~1 and Level~2 results and draws three figures (coverage
+and width against the true dependence; the coverage--width trade-off; decisions under long memory, with
+false claims computed on the \emph{signal\_1} series shifted to $\theta^* = 0$) and the scorecard.
+Recommendation for Part~0: EWC with $\nu = 8$ as the main interval, the others as robustness checks
+read with a grid fixed in advance. 6 new tests in \code{tests/test\_compare\_methods.py} (263 in total).
 
 \subsection*{Next tasks}
 \label{sec:next}
