@@ -169,6 +169,7 @@ Field & Default & Effect \\
 \code{tail\_df} & normal & Student-$t$ market and idiosyncratic shocks, scaled to unit variance \\
 \code{signal\_vol} & 0 & $s$: time-varying payoff of $Z$, $\lambda_{z,t} = \lambda_z (1 + s\,u_t)$ (below) \\
 \code{signal\_ar} & 0.9 & persistence $\rho_s$ of $u_t$ \\
+\code{signal\_regime} & 0 & $g$: payoff of $Z$ tied to the observable volatility regime (below) \\
 \bottomrule
 \end{tabular}
 \end{center}
@@ -182,6 +183,20 @@ is a stationary $N(0,1)$ AR(1) common to all stocks: $Z$ pays more in some perio
 others, and these periods persist. The baseline loadings stay constant. $s = 0$ reproduces the
 earlier panels exactly (the new stream is drawn after the old ones), and $s > 1$ lets the sign of
 $Z$'s payoff flip. This is the knob that makes $Y_t$ dependent (Section~\ref{sec:testing}).
+
+\paragraph{Regime-dependent payoff of $Z$.} $u_t$ is hidden: nothing in the baseline data reveals it,
+so outside data cannot predict $Y_t$ and Part~4 methods have nothing to use at Level~2. With
+\code{signal\_regime} $= g$, the additional loadings become $\lambda_z(1 + s\,u_t + g\,v_t)$ with
+$v_t = (\mathbf 1\{\text{volatile month}\} - p)/\sqrt{p(1-p)}$ the standardised regime of the market
+(mean $0$, variance $1$; $p$ = \code{p\_volatile}). With $g = 1$ and $p = 0.2$, $Z$ pays three times its
+average in volatile months ($v_t = 2$) and half of it in calm ones ($v_t = -0.5$); the average payoff is
+unchanged. The regime shows in baseline data, through the size of market moves, which is what makes
+outside data useful; with \code{volatile\_stay} $= 0.95$ it is also persistent, so $Y_t$ is dependent
+\emph{and} predictable. No new random draw is used: with $g = 0$ every panel is unchanged bit for bit
+(checked against the panel generated before the change). Tests in \code{tests/test\_synthetic\_regime.py}:
+on a noiseless panel, a month-by-month cross-sectional regression recovers the payoff
+$\lambda_{z_1}(1 + v_t)$ exactly, $v_t \in \{2, -0.5\}$ with the volatile share $p$, and market moves are
+much larger in the months where $Z$ pays more.
 
 \paragraph{Checks.} On long panels, the features have sd $1.000$ and lag-1 autocorrelation $0.900$,
 $\operatorname{corr}(z_1, b_1)$ equals \code{corr\_zb} to within $0.005$, 15.0\% of $Z$ is missing, an OLS
@@ -951,7 +966,94 @@ relative to the oracle (bottom), $n = 180$.}
 $Y_t$ alone can recover the right width. Three ways forward: check how persistent the real $Y_t$ is
 before trusting any interval; inference designed for strong dependence (self-normalisation, Part~3
 optional, or a much larger bandwidth); and outside data that remove the persistent component (Part~4),
-which at Level~2 requires linking $Z$'s payoff to an observable state.
+which at Level~2 requires linking $Z$'s payoff to an observable state (next subsection).
+
+\subsubsection*{Level 2 with outside data: Part~4 on the pipeline's $Y_t$}
+\label{sec:level2-outside}
+\code{scripts/level2\_outside.py} (about 80 minutes on 10 cores, the oracle $\theta^*$ included;
+\code{--reuse} rescores the saved timelines in 7 seconds). Each replication simulates one panel that
+starts $400$ months before the preview (roughly the 1963--1999 history of the real data) and runs the
+pipeline on the preview only, with the Part~0 settings. The outside data are baseline summaries $X_t$
+computed on every formation month from the returns alone, never from $Z$: the size of the month's
+market move, $|m_t - \bar m|$, and its 12-month root mean square, where $m_t$ is the cross-sectional
+mean of next-month returns. The timeline of a replication is the 400 outside months, then the
+$\ell = 60$ training months of the preview (with $X_t$ but no $Y_t$), then the $n = 180$ evaluation
+dates, so $m = 460$. Methods: naive, HAC and bootstrap on $Y_t$ alone; Lynch--Wachter on $X_t$; PPI++
+with a cross-fitted linear and polynomial $f$; all with the rule $k = 4$. Two infeasible benchmarks
+use spreads across the 500 replications: the \emph{oracle} ($\bar Y \pm z \operatorname{sd}(\bar Y)$, as in
+Table~\ref{tab:level2}) and the \emph{PPI++ oracle} (the PPI++ estimate $\pm z$ times its own sd), which
+shows what the outside data would give if the long-run variance were known. Three designs, 500 panels
+each:
+\begin{itemize}[nosep]
+  \item \emph{hidden\_state}: $Z$'s payoff varies with a persistent hidden state ($s = 1$, i.e.\
+    \emph{signal\_1} of Table~\ref{tab:level2}); nothing observable predicts $Y_t$. Control.
+  \item \emph{regime\_iid}: payoff tied to the volatility regime ($g = 1$), regimes i.i.d.
+  \item \emph{regime\_persistent}: $g = 1$ with persistent regimes (\code{volatile\_stay} $= 0.95$, mean
+    volatile spell 20 months, regime autocorrelation $0.94$).
+\end{itemize}
+
+\begin{table}[ht]
+\centering
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lrrrrrrrrr@{}}
+\toprule
+Design & $\hat\lambda$ & naive & HAC & boot & LW & PPI++ & PPI++ poly & oracle & PPI++ oracle \\
+\midrule
+hidden\_state      & 0.05 & 43.8 & 60.0 & 74.0 & 60.0 & 60.0 & 59.8 & 94.6 & 94.8 \\
+                   &      & 0.30 & 0.45 & 0.61 & 0.44 & 0.45 & 0.45 & 1    & 1.00 \\
+regime\_iid        & 0.28 & 93.2 & 91.6 & 91.2 & 91.2 & 91.2 & 91.0 & 95.8 & 95.0 \\
+                   &      & 0.91 & 0.90 & 0.91 & 0.87 & 0.88 & 0.88 & 1    & 0.99 \\
+regime\_persistent & 0.39 & 34.8 & 51.4 & 67.6 & 55.6 & 55.4 & 54.8 & 95.6 & 97.2 \\
+                   &      & 0.25 & 0.38 & 0.58 & 0.32 & 0.35 & 0.35 & 1    & 0.81 \\
+\bottomrule
+\end{tabular}
+\caption{Level~2 with outside data ($n = 180$, $m = 460$, 500 panels per design). First line of each
+design: coverage (\%) of nominal 95\% intervals; second line: mean width relative to the oracle.
+$\hat\lambda$: mean PPI++ weight (linear $f$). Monte Carlo se of a coverage: about 2 points.}
+\label{tab:level2-outside}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{figures/level2_outside.pdf}
+\caption{Level~2 with outside data: coverage (top) and width relative to the oracle (bottom) per method,
+one column per design.}
+\label{fig:level2-outside}
+\end{figure}
+
+\paragraph{What we learn.} To separate the two things an interval needs, a good point estimate and a
+good standard error, we also measured across the replications the true sd of each estimator and the
+mean of its reported se.
+\begin{itemize}[nosep]
+  \item \emph{No signal, no harm.} In \emph{hidden\_state} the summaries say nothing about $Y_t$
+    (correlation $0.00$), $\hat\lambda \approx 0.05$, and every outside-data method reproduces HAC: same
+    point estimate spread, same coverage. The clipping of $\hat\lambda$ keeps PPI++ safe, as at Level~1.
+  \item \emph{An observable but short-lived state helps little.} In \emph{regime\_iid} the month's market
+    move predicts $Y_t$ only weakly (correlation $0.25$ within a preview, so $R^2 \approx 0.06$): the
+    regime changes every month and the pipeline's other noise dominates. The interval is $3\%$ narrower
+    than HAC at the same coverage, as Level~1 predicts for such a small $R^2$. $Y_t$ is nearly
+    uncorrelated here, so all feasible methods cover $91$--$93\%$.
+  \item \emph{A persistent observable state is where outside data pay, but only in the estimate.} In
+    \emph{regime\_persistent} the 400 outside months tell how often the market is volatile in the long
+    run, and the preview's share of volatile months is the main reason $\bar Y$ is off: across
+    replications, $\bar Y$ and the gap $\bar f_I - \bar f_O$ have correlation $0.63$. Using it cuts the true
+    sd of the estimate by $21\%$ (Lynch--Wachter) and $19\%$ (PPI++), close to the bound
+    $\sqrt{1 - 0.63^2} = 0.78$; the PPI++ oracle interval is $19\%$ narrower than the oracle, and it
+    excludes 0 in $31\%$ of the previews against $27\%$.
+  \item \emph{The standard error, not the estimate, is the bottleneck.} The regime gives $Y_t$ the same
+    long memory as the hidden state, and the Newey--West sum with $k = 4$ sees only $38\%$ of the true sd
+    of $\bar Y$ and $41$--$43\%$ of that of the outside-data estimates. So coverage only moves from $51\%$
+    (HAC) to $55\%$ (Lynch--Wachter, PPI++), while the $Y_t$-only bootstrap, which widens rather than
+    improves the estimate, reaches $68\%$. The polynomial learner brings nothing: the link is close to
+    linear in the 12-month RMS.
+\end{itemize}
+\noindent \emph{Reading.} The outside data do what Part~4 promises (a less noisy estimate of $\theta^*$
+when the preview may be an unusual episode of an observable, persistent state), but on a strongly
+dependent $Y_t$ the gain is invisible in the feasible interval, whose width is set by an
+under-estimated long-run variance. The natural next steps combine the two ideas: studentise the
+outside-data estimate with a method built for strong dependence (a block bootstrap of the whole PPI++
+procedure, a larger bandwidth or self-normalisation) instead of Newey--West with $k = 4$.
 
 \subsection{Level 3: varying the knobs}
 The same machinery answers the two outcomes of the statement (Section 4):
@@ -977,7 +1079,7 @@ Part & Content & Status \\
 0 & Design choices (\code{config.py}) & draft, to confirm as a group \\
 1 & Rolling ridge pipeline (\code{pipeline.py}) & done, tested on synthetic data \\
   & Synthetic panel generator (\code{synthetic.py}) & done, checked \\
-  & Test suite (\code{tests/}, \code{pixi run test}) & done, 215 tests \\
+  & Test suite (\code{tests/}, \code{pixi run test}) & done, 225 tests \\
   & Level 1 $Y_t$ simulator (\code{simulate\_y.py}) & done, checked \\
 2 & Naive CLT and HAC intervals (\code{inference.py}) & done, tested \\
   & Level 1 coverage study (\code{coverage.py}) & done (Section~\ref{sec:level1-results}) \\
@@ -987,7 +1089,7 @@ Part & Content & Status \\
 4 & Simulator of $(Y_t, X_t)$ (\code{simulate\_xy.py}) & done, tested (Sec.~\ref{sec:part4}) \\
   & LW, PPI, PPI++ (\code{outside\_data.py}) & done, tested \\
   & Coverage study at equal budget (\code{coverage\_outside.py}) & done (Sec.~\ref{sec:part4-results}) \\
-  & Level 2 on the synthetic panel & to do \\
+  & Level 2 on the synthetic panel (\code{level2\_outside.py}) & done (Sec.~\ref{sec:level2-outside}) \\
 5 & Market states, influential dates & to do \\
 6 & Frontier, map, report & to do \\
 \bottomrule
@@ -1093,8 +1195,14 @@ oracle $\theta^*$ recomputed (identical to the 14 November values), then 500 pip
 With a persistent payoff of $Z$, $Y_t$ has long memory ($\Omega/\gamma_0 \approx 10$): HAC covers $60\%$,
 the bootstrap $76$--$79\%$, the oracle $95\%$. The oracle interval now uses the sd of $\bar Y$ across
 replications, since the oracle run's $\hat\Omega$ was too imprecise. 4 new tests (215 in total).
-Not yet done: the Level~2 version, which needs the regime-dependent payoff knob in \code{synthetic.py}
-(see Section~\ref{sec:synthetic}).
+Regime-dependent payoff of $Z$ added to \code{synthetic.py} (\code{signal\_regime}, Section~\ref{sec:synthetic}):
+$Z$ pays more when the market is volatile, which baseline data can reveal; it draws no new random
+number, so default panels are unchanged bit for bit. 5 new tests in \code{tests/test\_synthetic\_regime.py}.
+Part~4 at Level~2 (\code{scripts/level2\_outside.py}, Section~\ref{sec:level2-outside}): 400 outside
+months before each preview, baseline summaries from returns only, three designs of 500 panels. With a
+persistent observable regime the outside data cut the true sd of the estimate by about $20\%$, but
+HAC with $k = 4$ sees only $40\%$ of it, so coverage moves only from $51\%$ to $55\%$; the standard
+error is the bottleneck. 5 new tests in \code{tests/test\_level2\_outside.py} (225 in total).
 
 \subsection*{Next tasks}
 \label{sec:next}
@@ -1129,9 +1237,10 @@ Ordered roughly by dependency; A and B continue Part~2, C to E can proceed in pa
       \item \emph{Done:} Lynch--Wachter with a few baseline summaries.
       \item \emph{Done:} dependent-data version: Newey--West sum over the joint influence series.
       \item \emph{Done:} comparison at equal total preview budget (step 3, Section~\ref{sec:part4-results}).
-      \item Level~2 with a regime-dependent payoff of $Z$ in \code{synthetic.py} (step 4).
-      \item Account for the estimation error of $\hat\beta$ or $f$ (block bootstrap of the whole procedure)
-        and a larger bandwidth for persistent summaries.
+      \item \emph{Done:} Level~2 with a regime-dependent payoff of $Z$ (step 4,
+        Section~\ref{sec:level2-outside}): the estimate improves, the Newey--West se does not.
+      \item Account for the estimation error of $\hat\beta$ or $f$ and for strong dependence: block
+        bootstrap of the whole procedure, larger bandwidth or self-normalisation of the PPI++ estimate.
     \end{enumerate}
   \item \textbf{Financial diagnostics} (statement 3.3).
     \begin{enumerate}[label=\arabic*., nosep]

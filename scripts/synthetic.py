@@ -7,9 +7,12 @@ Model (row yyyymm = t holds features known at the end of t and the return of t+1
     x_{i,t,k}   = rho x_{i,t-1,k} + sqrt(1 - rho^2) e_{i,t,k}        features, stationary N(0, 1)
     m_{t+1}     = mu + phi (m_t - mu) + sigma_{t+1} eta_{t+1}         market return, two volatility regimes
     r_{i,t+1}   = beta_i m_{t+1} + sum_k lambda_{k,t} x_{i,t,k} + s_idio xi_{i,t+1}
-    lambda_{k,t} = lambda_k for baseline features and lambda_k (1 + s u_t) for additional ones, where
+    lambda_{k,t} = lambda_k for baseline features and lambda_k (1 + s u_t + g v_t) for additional ones, where
     u_t = rho_s u_{t-1} + sqrt(1 - rho_s^2) nu_t is stationary N(0, 1): the payoff of Z varies over time
-    with persistence rho_s = signal_ar and relative sd s = signal_vol (0: constant loadings).
+    with persistence rho_s = signal_ar and relative sd s = signal_vol (0: constant loadings), and
+    v_t = (1{volatile in t+1} - p_volatile) / sqrt(p_volatile (1 - p_volatile)) is the standardised
+    regime of the market: with g = signal_regime > 0, Z pays more in volatile months. Unlike u_t, the
+    regime can be seen in baseline data (the size of market moves), so outside data can predict Y_t.
 Additional feature k is correlated with baseline feature (k mod n_baseline) with correlation corr_zb.
 The defaults reproduce the design in report/notes.tex (Section "Synthetic panel").
 """
@@ -49,6 +52,9 @@ class PanelParams:
     # market and its regimes are hedged by the long-short books. signal_vol > 1 lets the sign flip.
     signal_vol: float = 0.0
     signal_ar: float = 0.9
+    # Regime-dependent payoff of Z (g above): observable through market volatility, which is what
+    # Part 4's outside-data methods can use. 0 leaves every panel unchanged bit for bit.
+    signal_regime: float = 0.0
 
     # Market return: mean, AR(1) coefficient, and a two-state volatility regime chain.
     # The volatile state has stationary probability p_volatile and stays with probability
@@ -93,6 +99,8 @@ class PanelParams:
             raise ValueError('volatile_stay too low for this p_volatile (calm -> volatile probability > 1)')
         if min(self.calm_vol, self.volatile_vol, self.idio_vol, self.signal_vol) < 0:
             raise ValueError('volatilities (incl. signal_vol) must be non-negative')
+        if not np.isfinite(self.signal_regime):
+            raise ValueError('signal_regime must be finite')
         if self.beta_low > self.beta_high:
             raise ValueError('beta_low must not exceed beta_high')
         if self.tail_df is not None and self.tail_df <= 2:
@@ -177,10 +185,13 @@ def simulate_panel(params=None, seed=0):
         u_signal[t] = p.signal_ar * u_signal[t - 1] + np.sqrt(1 - p.signal_ar ** 2) * nu[t]
     lam = p.loadings()
     lam_z = np.where(np.arange(n_b + n_z) >= n_b, lam, 0.0)
+    # Standardised volatile-regime indicator v_t (mean 0, variance 1 under the stationary law).
+    regime = (volatile - p.p_volatile) / np.sqrt(p.p_volatile * (1 - p.p_volatile))
 
     beta = beta_rng.uniform(p.beta_low, p.beta_high, n_s)
     ret = (beta[None, :] * market[:, None] + x @ lam
            + p.signal_vol * u_signal[:, None] * (x @ lam_z)
+           + p.signal_regime * regime[:, None] * (x @ lam_z)
            + p.idio_vol * unit_shocks(idio_rng, (n_t, n_s), p.tail_df))
     ret = np.maximum(ret, RETURN_FLOOR)
 
