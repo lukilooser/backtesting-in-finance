@@ -24,9 +24,11 @@ def test_methods_and_output_columns():
     assert list(table.method) == METHODS == list(methods(50))
     assert list(table.columns) == ['method', 'k', 'coverage', 'mc_se', 'mean_width', 'buy', 'dont_buy',
                                    'wrong_call', 'mean_lambda']
-    assert (table.k == 3).all()                                       # HAC rule of thumb for n = 50
+    bandwidths = table.set_index('method').k
+    assert (bandwidths.drop('sn') == 3).all() and np.isnan(bandwidths['sn'])  # HAC rule for n = 50; SN has none
     lambdas = table.set_index('method').mean_lambda
-    assert lambdas[['ppi++', 'ppi++_poly']].notna().all() and lambdas.drop(['ppi++', 'ppi++_poly']).isna().all()
+    tuned = ['ppi++', 'ppi++_poly', 'ppi++_sn']
+    assert lambdas[tuned].notna().all() and lambdas.drop(tuned).isna().all()
 
 
 def test_reproducible():
@@ -37,9 +39,9 @@ def test_reproducible():
 def test_predictions_use_the_preview_only():
     """Equal preview budget: the predictors are fitted on preview dates only, so changing Y_t outside
     the preview (where it is not observed) cannot matter, and both predictions cover every date."""
-    y, _, f_linear, f_poly = simulate_series(XYParams(), n=40, m=30, n_rep=1, seed=2)[0]
+    y, _, f_linear, f_poly, f_sn = simulate_series(XYParams(), n=40, m=30, n_rep=1, seed=2)[0]
     assert np.isnan(y[:30]).all() and np.isfinite(y[30:]).all()
-    assert np.isfinite(f_linear).all() and np.isfinite(f_poly).all() and len(f_linear) == len(y)
+    assert all(np.isfinite(f).all() and len(f) == len(y) for f in (f_linear, f_poly, f_sn))
 
 
 def test_run_study_stacks_the_grid():

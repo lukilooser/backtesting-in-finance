@@ -19,8 +19,9 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from coverage import score
-from inference import bootstrap_ci, hac_ci, newey_west_lag
+from inference import bootstrap_ci, hac_ci, newey_west_lag, self_normalised_ci
 from outside_data import (
+    SELF_NORMALISED_FOLDS,
     cross_fit,
     lynch_wachter_ci,
     polynomial_fit,
@@ -45,18 +46,22 @@ DESIGNS = {
 PERSISTENCE = (0.0, 0.9)        # AR coefficient of X_t: i.i.d. summaries, or a persistent market state
 OUTSIDE = (100, 400, 1000)      # outside dates m
 SAMPLE_SIZES = (50, 100, 180)   # preview dates n; 180 = our current preview
-METHODS = ['hac', 'boot', 'lw', 'ppi', 'ppi++', 'ppi++_poly']
+METHODS = ['hac', 'boot', 'sn', 'lw', 'ppi', 'ppi++', 'ppi++_poly', 'ppi++_sn']
 
 
 def simulate_series(params, n, m, n_rep, seed):
-    """n_rep tuples (y, x, f_linear, f_poly): the data and both cross-fitted predictions of Y_t."""
+    """n_rep tuples (y, x, f_linear, f_poly, f_linear_sn): the data and the cross-fitted predictions of
+    Y_t (5 folds; f_linear_sn with SELF_NORMALISED_FOLDS folds, for the self-normalised PPI++)."""
     ys, xs = simulate_xy(params, n=n, m=m, n_series=n_rep, seed=seed)
     poly = polynomial_fit(degree=3)
-    return [(y, x, cross_fit(y, x), cross_fit(y, x, poly)) for y, x in zip(ys, xs)]
+    folds = min(SELF_NORMALISED_FOLDS, n)
+    return [(y, x, cross_fit(y, x), cross_fit(y, x, poly), cross_fit(y, x, n_folds=folds))
+            for y, x in zip(ys, xs)]
 
 
 def methods(n):
-    """{name: (k, function series -> Interval)} for score(); every method uses the HAC rule k for n."""
+    """{name: (k, function series -> Interval)} for score(); every method uses the HAC rule k for n
+    (the self-normalised ones only to tune lambda: 'sn' is Clement's Y_t-only interval)."""
     k = newey_west_lag(n)
 
     def preview(s):
@@ -65,10 +70,12 @@ def methods(n):
     return {
         'hac': (k, lambda s, level: hac_ci(preview(s), k=k, level=level)),
         'boot': (k, lambda s, level: bootstrap_ci(preview(s), k=k, level=level)),
+        'sn': (None, lambda s, level: self_normalised_ci(preview(s), level=level)),
         'lw': (k, lambda s, level: lynch_wachter_ci(s[0], s[1], k=k, level=level)),
         'ppi': (k, lambda s, level: ppi_ci(s[0], s[2], lam=1.0, k=k, level=level)),
         'ppi++': (k, lambda s, level: ppi_plus_ci(s[0], s[2], k=k, level=level)),
         'ppi++_poly': (k, lambda s, level: ppi_plus_ci(s[0], s[3], k=k, level=level)),
+        'ppi++_sn': (k, lambda s, level: ppi_plus_ci(s[0], s[4], k=k, level=level, self_normalised=True)),
     }
 
 
@@ -78,7 +85,7 @@ def coverage_outside(params, n, m, n_rep=1000, seed=0, level=0.95):
     table = score(data, params.theta, methods(n), level)
     k = newey_west_lag(n)
     table['mean_lambda'] = np.nan
-    for name, column in (('ppi++', 2), ('ppi++_poly', 3)):
+    for name, column in (('ppi++', 2), ('ppi++_poly', 3), ('ppi++_sn', 4)):
         table.loc[table.method == name, 'mean_lambda'] = np.mean([ppi_lambda(s[0], s[column], k) for s in data])
     return table
 
@@ -107,8 +114,9 @@ def plot(results, path, n=180, level=0.95):
     import matplotlib.pyplot as plt
 
     style = {   # Y_t-only baselines in grey, outside-data methods in colour; a marker per method
-        'hac': ('#6b6a64', 'o', '--'), 'boot': ('#a8a7a0', 's', '--'), 'lw': ('#86b6ef', '^', '-'),
-        'ppi': ('#3987e5', 'v', '-'), 'ppi++': ('#0d366b', 'D', '-'), 'ppi++_poly': ('#e5813a', 'P', '-'),
+        'hac': ('#6b6a64', 'o', '--'), 'boot': ('#a8a7a0', 's', '--'), 'sn': ('#1a1a19', 'x', ':'),
+        'lw': ('#86b6ef', '^', '-'), 'ppi': ('#3987e5', 'v', '-'), 'ppi++': ('#0d366b', 'D', '-'),
+        'ppi++_poly': ('#e5813a', 'P', '-'), 'ppi++_sn': ('#8a3fb5', 'X', '-'),
     }
     ink, muted, grid = '#1a1a19', '#6b6a64', '#e4e3de'
     results = results[results.n == n]
