@@ -1,0 +1,54 @@
+"""Part 0 inference rules: the interval report and the reading grid."""
+import numpy as np
+import pandas as pd
+import pytest
+from config import Settings
+from decision import MAIN, ROBUSTNESS, interval_report, read_grid
+
+
+def table(**signs):
+    """An interval_report-like table where each method has the given sign (default: contains 0)."""
+    bounds = {'positive': (0.1, 0.3), 'negative': (-0.3, -0.1), 'contains 0': (-0.1, 0.2)}
+    rows = []
+    for method in (MAIN,) + ROBUSTNESS:
+        sign = signs.get(method.replace('-', '_').replace(' ', '_').replace('(', '').replace(')', ''), 'contains 0')
+        low, high = bounds[sign]
+        rows.append({'method': method, 'low': low, 'high': high, 'sign': sign})
+    return pd.DataFrame(rows)
+
+
+def test_interval_report_has_the_main_interval_first_and_every_robustness_check():
+    y = 0.003 + 0.01 * np.random.default_rng(0).normal(size=180)
+    report = interval_report(y, Settings())
+    assert list(report.method) == [MAIN, *ROBUSTNESS]
+    assert list(report.role) == ['main'] + ['robustness'] * 4
+    assert np.allclose(report.estimate, y.mean())
+    assert (report.low < report.high).all()
+    assert set(report.sign) <= {'positive', 'negative', 'contains 0'}
+
+
+def test_the_level_is_applied():
+    y = 0.01 * np.random.default_rng(1).normal(size=180)
+    wide = interval_report(y, Settings(confidence=0.99)).set_index('method').width
+    narrow = interval_report(y, Settings()).set_index('method').width
+    assert (wide > narrow).all()
+
+
+@pytest.mark.parametrize(('signs', 'conclusion'), [
+    ({'EWC': 'negative'}, 'Z costs more than it brings'),
+    ({m: 'positive' for m in ('EWC', 'self_normalised', 'HAC_Andrews', 'block_bootstrap', 'naive')},
+     'Z has value, robustly'),
+    ({'EWC': 'positive', 'self_normalised': 'positive'}, 'Z has value; both fixed-smoothing intervals agree'),
+    ({'EWC': 'positive'}, 'probable value, moderate evidence'),
+    ({'EWC': 'positive', 'self_normalised': 'negative'}, 'inconclusive: the fixed-smoothing intervals disagree in sign'),
+    ({'naive': 'positive', 'HAC_Andrews': 'positive'}, 'value not established; the disagreement signals dependence'),
+    ({}, 'no evidence of value; largest plausible value 0.20000'),
+])
+def test_reading_grid(signs, conclusion):
+    assert read_grid(table(**signs)) == conclusion
+
+
+def test_the_conclusion_rests_on_the_main_interval():
+    # Over-confident intervals all above 0 do not make a value: the main interval decides.
+    signs = {'naive': 'positive', 'HAC_Andrews': 'positive', 'block_bootstrap': 'positive'}
+    assert not read_grid(table(**signs)).startswith('Z has value')

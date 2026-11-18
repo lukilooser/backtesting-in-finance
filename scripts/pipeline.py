@@ -13,15 +13,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from config import Settings
-from inference import (
-    andrews_lag,
-    bootstrap_ci,
-    hac_ci,
-    naive_ci,
-    newey_west_lag,
-    rule_block_length,
-    self_normalised_ci,
-)
+from decision import interval_report, read_grid
 
 ROOT = Path(__file__).resolve().parents[1] / 'data'
 
@@ -52,6 +44,29 @@ def rank_normalise(panel, features):
     # Map ranks 1/N..1 onto a centred uniform, then scale by sqrt(12) for unit variance.
     centred = (ranks - 0.5 * (1 + 1 / counts)) * np.sqrt(12)
     return centred.fillna(0.0)
+
+
+def feature_coverage(panel, features, settings):
+    """Share of non-missing values of each feature over the preview months (formation months a..b).
+
+    Uses the feature columns only: no return and no Y_t enters the Part 0 data rule.
+    """
+    preview = panel[(panel.yyyymm >= settings.preview_start) & (panel.yyyymm <= settings.preview_end)]
+    if preview.empty:
+        raise ValueError('the panel has no row inside the preview window')
+    return preview[features].notna().mean()
+
+
+def select_features(panel, baseline, additional, settings):
+    """Part 0 data rule: drop, in both groups, the features whose preview coverage is below
+    settings.min_feature_coverage. Returns (baseline kept, additional kept, {dropped feature: coverage})."""
+    coverage = feature_coverage(panel, baseline + additional, settings)
+    dropped = {f: float(c) for f, c in coverage.items() if c < settings.min_feature_coverage}
+    kept_baseline = [f for f in baseline if f not in dropped]
+    kept_additional = [f for f in additional if f not in dropped]
+    if not kept_baseline or not kept_additional:
+        raise ValueError('the coverage rule leaves a feature group empty')
+    return kept_baseline, kept_additional, dropped
 
 
 def by_month(panel, baseline, additional):
@@ -175,26 +190,33 @@ def main():
     settings = Settings()
 
     panel, baseline, additional = load_data(ROOT / source)
+    # Part 0 data rule: drop the features too empty over the preview (features only, no returns).
+    baseline, additional, dropped = select_features(panel, baseline, additional, settings)
     print(f'{len(panel):,} stock-months; {len(baseline)} baseline and {len(additional)} additional features',
           flush=True)
+    if dropped:
+        print(f'Dropped (coverage below {settings.min_feature_coverage:.0%} over the preview): '
+              + ', '.join(f'{f} {c:.0%}' for f, c in dropped.items()))
     out = run(by_month(panel, baseline, additional), settings)
 
     (ROOT / 'results').mkdir(exist_ok=True)
     path = ROOT / 'results' / f'y_series_{source}.csv'
     out.to_csv(path, index=False)
-    meta = {'source': source, 'settings': settings.to_dict(), 'baseline': baseline, 'additional': additional}
+    meta = {'source': source, 'settings': settings.to_dict(), 'baseline': baseline, 'additional': additional,
+            'dropped_features': dropped}
     path.with_suffix('.json').write_text(json.dumps(meta, indent=2))
 
-    n, k, length = len(out), newey_west_lag(len(out)), rule_block_length(len(out))
-    print(f'Saved {path.relative_to(ROOT.parent)}: n = {n} evaluation months', flush=True)
+    # Part 0 inference: main interval, robustness intervals and the reading grid, all fixed in advance.
+    report = interval_report(out.y.to_numpy(), settings)
+    report.to_csv(path.with_name(f'intervals_{source}.csv'), index=False)
+    print(f'Saved {path.relative_to(ROOT.parent)} and intervals_{source}.csv: n = {len(out)} evaluation months',
+          flush=True)
     print(f'Mean net return: Q0 {out.q0.mean():.4f}, Q1 {out.q1.mean():.4f} per month')
     print(f'Mean utility difference Y = {out.y.mean():.5f}, sd {out.y.std(ddof=1):.5f}')
-    intervals = [('naive (iid)', naive_ci(out.y)), (f'HAC, k = {k}', hac_ci(out.y, k)),
-                 (f'HAC, k = {andrews_lag(out.y)} (Andrews)', hac_ci(out.y, 'andrews')),
-                 (f'boot, L = {length}', bootstrap_ci(out.y, block_length=length, k=k)),
-                 ('self-normalised', self_normalised_ci(out.y))]
-    for name, ci in intervals:
-        print(f'  95% CI {name:24s}: [{ci.low:.5f}, {ci.high:.5f}], width {ci.width:.5f}')
+    for row in report.itertuples():
+        print(f'  {settings.confidence:.0%} CI {row.method:16s} ({row.role:10s}): [{row.low:.5f}, {row.high:.5f}], '
+              f'width {row.width:.5f}, {row.sign}')
+    print(f'Conclusion (Part 0 grid): {read_grid(report)}')
 
 
 if __name__ == '__main__':

@@ -125,3 +125,33 @@ def test_pipeline_detects_a_strong_signal(small_params, small_settings):
     out = pipeline.run(pipeline.by_month(*simulate_panel(strong, seed=0)), small_settings)
     se = out.y.std() / np.sqrt(len(out))
     assert out.y.mean() > 3 * se
+
+
+def test_feature_coverage_rule_uses_the_preview_features_only(small_params, small_settings):
+    """Part 0 data rule: a feature nearly empty over the preview is dropped, whatever it looks like
+    outside the preview and whatever the returns are."""
+    panel, baseline, additional = simulate_panel(small_params, seed=0)
+    in_preview = (panel.yyyymm >= small_settings.preview_start) & (panel.yyyymm <= small_settings.preview_end)
+    sparse = panel.copy()
+    sparse.loc[in_preview, 'z1'] = np.nan                         # empty in the preview...
+    sparse.loc[in_preview & (sparse.permno % 20 == 1), 'z1'] = 1.0  # ...except 5% of the stocks
+    coverage = pipeline.feature_coverage(sparse, baseline + additional, small_settings)
+    assert coverage['z1'] == pytest.approx(0.05, abs=0.01)
+    assert coverage['b1'] == 1.0 and coverage['z2'] == pytest.approx(0.85, abs=0.03)
+
+    kept_b, kept_z, dropped = pipeline.select_features(sparse, baseline, additional, small_settings)
+    assert kept_b == baseline and kept_z == [z for z in additional if z != 'z1']
+    assert list(dropped) == ['z1']
+    # Returns play no role: scrambling them leaves the selection unchanged.
+    scrambled = sparse.assign(target_ret_1m=np.random.default_rng(0).normal(size=len(sparse)))
+    assert pipeline.select_features(scrambled, baseline, additional, small_settings) == (kept_b, kept_z, dropped)
+    # A threshold of 0 keeps everything.
+    loose = dataclasses.replace(small_settings, min_feature_coverage=0.0)
+    assert pipeline.select_features(sparse, baseline, additional, loose)[2] == {}
+
+
+def test_feature_coverage_rule_refuses_to_empty_a_group(small_params, small_settings):
+    panel, baseline, additional = simulate_panel(small_params, seed=0)
+    empty = panel.assign(**{z: np.nan for z in additional})
+    with pytest.raises(ValueError):
+        pipeline.select_features(empty, baseline, additional, small_settings)

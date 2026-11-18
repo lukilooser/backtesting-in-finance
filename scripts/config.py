@@ -10,6 +10,7 @@ from dataclasses import asdict, dataclass
 import numpy as np
 
 UTILITIES = ('log', 'exp')
+CONFIDENCE_LEVELS = (0.90, 0.95, 0.99)   # the levels tabulated for the self-normalised interval
 
 
 def _months_between(start, end):
@@ -39,6 +40,18 @@ class Settings:
     utility: str = 'log'
     eta: float | None = None
 
+    # Data rule (Part 0, confirmed 18 November 2026): a feature is dropped, in either group, if fewer than
+    # min_feature_coverage of its values over the preview months are present. It looks at the features
+    # only, never at returns or Y_t.
+    min_feature_coverage: float = 0.10
+
+    # Inference (Part 0, confirmed 18 November 2026): the main interval is EWC with ewc_terms cosine terms
+    # at the two-sided level `confidence`; "Z has value" only if its lower bound is above 0. The other
+    # intervals (self-normalised, HAC Andrews, block bootstrap, naive) are robustness checks, read with the
+    # grid of decision.read_grid. `confidence` must be one of the self-normalised levels.
+    ewc_terms: int = 8
+    confidence: float = 0.95
+
     def __post_init__(self):
         for name in ('preview_start', 'preview_end'):
             month = getattr(self, name) % 100
@@ -62,6 +75,12 @@ class Settings:
             raise ValueError("utility 'exp' needs a positive eta")
         if self.utility != 'exp' and self.eta is not None:
             raise ValueError("eta is only used with utility 'exp'")
+        if not 0 <= self.min_feature_coverage < 1:
+            raise ValueError(f'min_feature_coverage must lie in [0, 1), got {self.min_feature_coverage}')
+        if not isinstance(self.ewc_terms, (int, np.integer)) or self.ewc_terms < 1:
+            raise ValueError(f'ewc_terms must be a positive integer, got {self.ewc_terms}')
+        if self.confidence not in CONFIDENCE_LEVELS:
+            raise ValueError(f'confidence must be one of {CONFIDENCE_LEVELS}, got {self.confidence}')
         # Store alphas as plain floats so the settings serialise cleanly to JSON.
         object.__setattr__(self, 'alphas', tuple(float(a) for a in self.alphas))
 

@@ -61,29 +61,46 @@ The statement insists that $u$, its parameters and the portfolio rules be fixed
 All choices live in the \code{Settings} class of \code{scripts/config.py}, which validates them
 when it is created. Its defaults are the agreed choices; simulations change them per run with
 \code{dataclasses.replace(Settings(), window=20)} instead of editing the file, and every run saves its
-settings next to its results. Table~\ref{tab:config} lists the current draft,
-which the group still has to confirm before the first run on real data.
+settings next to its results. Table~\ref{tab:config} lists the choices \textbf{confirmed by the group on
+18 November 2026}, before the final run on real data. They were justified by the synthetic results and
+the statement only. One real-data smoke test had been run before (Section~\ref{sec:data}); its output
+was not used for any of these choices.
 
 \begin{table}[ht]
 \centering
 \small
-\begin{tabular}{@{}lll@{}}
+\setlength{\tabcolsep}{3.5pt}
+\begin{tabular}{@{}rlp{6.6cm}l@{}}
 \toprule
-Choice & Value & Field of \code{Settings} \\
+ & Choice & Value & Where \\
 \midrule
-Preview window $[a,b]$ & Jan 2000 -- Dec 2019 (240 months) & \code{preview\_start}, \code{preview\_end} \\
-Training length $\ell$ & 60 months & \code{window} \\
-Evaluation dates $n$ & $240 - 60 = 180$ & \code{n\_eval} (derived) \\
-Model & Ridge regression & \code{alphas}, \code{validation\_months} \\
-Penalty grid & $\alpha \in \{10^{-3}, \dots, 10^{2}\}$, 11 values & \code{alphas} \\
-Tuning block & last 12 months of each window & \code{validation\_months} \\
-Portfolio & rank-weighted long--short on all stocks & (fixed in \code{pipeline.portfolio}) \\
-Trading cost & 10 bp per unit of traded weight & \code{cost\_bps} \\
-Utility & $u(q) = \log(1+q)$ & \code{utility} (\code{eta} if exponential) \\
-Feature groups & baseline: Price; additional: Analyst + Event & \code{download\_monthly.py} \\
+\multicolumn{4}{@{}l}{\emph{Strategy}} \\
+1 & Preview window $[a,b]$ & Jan 2000 -- Dec 2019 (240 months) & \code{preview\_start/end} \\
+2 & Training length $\ell$ & 60 months, so $n = 180$ evaluation dates & \code{window} \\
+3 & Model & Ridge, 11 penalties $10^{-3}$--$10^{2}$, tuned on the last 12 months & \code{alphas} \\
+4 & Portfolio & rank-weighted long--short on all stocks & \code{pipeline.portfolio} \\
+5 & Trading cost & 10 bp per unit of traded weight & \code{cost\_bps} \\
+6 & Utility & $u(q) = \log(1+q)$ & \code{utility} \\
+7 & Feature groups & baseline: Price (45); additional: Analyst + Event (26) & \code{download\_monthly.py} \\
+\multicolumn{4}{@{}l}{\emph{Data}} \\
+8 & Sparse features & drop if under 10\% present over the preview, both groups & \code{min\_feature\_coverage} \\
+\multicolumn{4}{@{}l}{\emph{Intervals}} \\
+9 & Main interval & EWC with $\nu = 8$ cosine terms & \code{ewc\_terms} \\
+10 & Level & 95\%, two-sided & \code{confidence} \\
+11 & Decision & ``$Z$ has value'' only if the EWC lower bound is above 0 & \code{decision.py} \\
+12 & Robustness checks & self-normalised, HAC (Andrews), bootstrap ($L = 6$), naive & \code{decision.py} \\
+13 & Reading grid & Section~\ref{sec:synthesis}, coded in \code{read\_grid} & \code{decision.py} \\
+\multicolumn{4}{@{}l}{\emph{Diagnostics}} \\
+14 & Market states & 12-month market volatility, median before the preview; self-normalised & \code{states.py} \\
+15 & Influential dates & 12-month blocks, with the main interval & \code{sensitivity.py} \\
+\multicolumn{4}{@{}l}{\emph{Outside data (Part~4)}} \\
+16 & Summaries, model & secondary analysis; to be fixed by Victor before the final run & \code{outside\_data.py} \\
+\multicolumn{4}{@{}l}{\emph{Procedure}} \\
+17 & Pre-registration & these choices committed to \code{main} before any new real-data run & git history \\
+18 & Final run & once; anything else is labelled robustness & --- \\
 \bottomrule
 \end{tabular}
-\caption{Current Part~0 choices (draft).}
+\caption{Part~0 choices, confirmed on 18 November 2026.}
 \label{tab:config}
 \end{table}
 
@@ -1824,7 +1841,7 @@ intervals that use outside data (Part~4) build on these results.
 \toprule
 Part & Content & Status \\
 \midrule
-0 & Design choices (\code{config.py}) & draft, to confirm as a group \\
+0 & Design choices (\code{config.py}) & confirmed 18 Nov.\ (Table~\ref{tab:config}) \\
 1 & Rolling ridge pipeline (\code{pipeline.py}) & done, tested on synthetic data \\
   & Synthetic panel generator (\code{synthetic.py}) & done, checked \\
   & Test suite (\code{tests/}, \code{pixi run test}) & done, 307 tests \\
@@ -2046,10 +2063,16 @@ Real data: the raw files were placed in \code{data/monthly/raw/}, the panel rebu
 pipeline run once as a smoke test with the draft Part~0 settings (Section~\ref{sec:data}).
 
 \paragraph{18 November 2026.}
-All parallel branches merged into \code{main}: \code{brandon/ewc}, \code{clement/ewc-adaptive} and
-\code{clement/methods-synthesis} (fast-forward), then \code{clement/influential-dates} (Part~5) and
-\code{victor/bootstrap} (self-normalised PPI++, Part~4 at Level~2, real-data smoke test). Conflicts only
-in these notes (both sides kept) and at the end of \code{inference.py} (both blocks kept); 307 tests pass.
+All parallel branches merged into \code{main}: the EWC branches of Brandon and Clement and the synthesis
+(fast-forward), then Part~5 (market states, influential dates) and Victor's branch (self-normalised
+PPI++, Part~4 at Level~2, real-data smoke test). Conflicts only in these notes (both sides kept) and at
+the end of \code{inference.py} (both blocks kept); 307 tests pass.
+\emph{Part~0 confirmed by the group} (Table~\ref{tab:config}) and written into the code before any new
+real-data run: \code{Settings} gains \code{min\_feature\_coverage} $= 0.10$, \code{ewc\_terms} $= 8$ and
+\code{confidence} $= 0.95$; \code{pipeline.select\_features} applies the coverage rule (features only, no
+returns); the new \code{scripts/decision.py} computes the main and robustness intervals and the
+conclusion of the reading grid, which \code{pipeline.py} prints and saves (\code{intervals\_<source>.csv});
+\code{sensitivity.py} uses the main interval. Point 16 (Part~4 on real data) is left to Victor.
 
 \subsection*{Next tasks}
 \label{sec:next}
@@ -2120,7 +2143,8 @@ Ordered roughly by dependency; A and B continue Part~2, C to E can proceed in pa
     \end{enumerate}
   \item \textbf{Real data.}
     \begin{enumerate}[label=\arabic*., nosep]
-      \item Confirm the Part~0 choices as a group, including the HAC bandwidth rule.
+      \item \emph{Done:} Part~0 choices confirmed and written into the code (18 November,
+        Table~\ref{tab:config}); point 16 (Part~4 summaries and model) to be fixed by Victor.
       \item \emph{Done:} raw files in \code{data/monthly/raw/}, panel rebuilt locally (17 November).
       \item Run the pipeline and all intervals on the real preview (\emph{smoke test done} with the draft
         settings; final run after the Part~0 choices are confirmed).

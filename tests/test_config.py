@@ -56,3 +56,16 @@ def test_settings_round_trip_through_json():
 def test_invalid_settings_are_rejected(kwargs):
     with pytest.raises(ValueError):
         Settings(**kwargs)
+
+
+def test_part0_inference_and_data_defaults():
+    s = Settings()
+    assert s.min_feature_coverage == 0.10
+    assert s.ewc_terms == 8 and s.confidence == 0.95
+
+
+@pytest.mark.parametrize('change', [{'min_feature_coverage': -0.1}, {'min_feature_coverage': 1.0},
+                                    {'ewc_terms': 0}, {'ewc_terms': 8.5}, {'confidence': 0.8}])
+def test_part0_inference_and_data_settings_are_validated(change):
+    with pytest.raises(ValueError):
+        Settings(**change)

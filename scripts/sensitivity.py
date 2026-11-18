@@ -21,10 +21,14 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from inference import hac_ci, naive_ci, self_normalised_ci
+from config import Settings
+from inference import ewc_ci, hac_ci, naive_ci, self_normalised_ci
 
 ROOT = Path(__file__).resolve().parents[1]
-METHODS = {'self_norm': self_normalised_ci, 'hac_andrews': lambda y, level=0.95: hac_ci(y, 'andrews', level)}
+# The Part 0 main interval (EWC with the agreed number of terms) first, then two robustness intervals.
+METHODS = {'ewc': lambda y, level=0.95: ewc_ci(y, df=Settings().ewc_terms, level=level),
+           'self_norm': self_normalised_ci,
+           'hac_andrews': lambda y, level=0.95: hac_ci(y, 'andrews', level)}
 
 
 def decision(ci):
@@ -110,7 +114,8 @@ def summary(y, block=12, level=0.95):
 
 def plot(y, dates, table, path, block=12):
     """Top: Y_t with its rolling `block`-date mean and the full-sample mean. Bottom: the estimate without
-    each block, with its self-normalised interval; blocks whose removal changes the decision are filled."""
+    each block, with its interval (the Part 0 main interval in main()); blocks whose removal changes the
+    decision are filled."""
     import matplotlib
     matplotlib.use('Agg')
     import matplotlib.pyplot as plt
@@ -196,7 +201,7 @@ def main():
     out = ROOT / 'data' / 'results' / f'sensitivity_{name}.csv'
     out.parent.mkdir(parents=True, exist_ok=True)
     table.to_csv(out, index=False)
-    plot(y, dates, table[table.method == 'self_norm'], ROOT / 'report' / 'figures' / f'sensitivity_{name}.pdf',
+    plot(y, dates, table[table.method == 'ewc'], ROOT / 'report' / 'figures' / f'sensitivity_{name}.pdf',
          args.block)
 
     for key, value in summary(y, args.block).items():
