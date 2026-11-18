@@ -7,6 +7,7 @@ from inference import (
     andrews_lag,
     autocovariance,
     hac_ci,
+    influence_ci,
     known_variance_ci,
     long_run_variance,
     naive_ci,
@@ -212,6 +213,19 @@ def test_self_normalised_edge_cases():
         Y, level=0.90).width
     with pytest.raises(ValueError):
         self_normalised_ci(Y, level=0.8)   # only the tabulated levels
+
+
+def test_influence_ci_reproduces_the_mean_intervals():
+    y = ar1(0.4, 120, 3)
+    psi = y - y.mean()
+    assert influence_ci(y.mean(), psi, 'hac', k=4) == hac_ci(y, k=4)
+    assert influence_ci(y.mean(), psi, 'hac', k='andrews') == hac_ci(y, k='andrews')
+    assert influence_ci(y.mean(), psi, 'hac') == hac_ci(y)
+    assert np.allclose(influence_ci(y.mean(), psi, 'self_norm'), self_normalised_ci(y))
+    with pytest.raises(ValueError):
+        influence_ci(y.mean(), psi, 'bootstrap')
+    with pytest.raises(ValueError):
+        influence_ci(y.mean(), psi, 'hac', k='andrew')
 
 
 def test_known_variance_interval():
