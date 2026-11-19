@@ -1695,6 +1695,137 @@ under-estimated long-run variance. Self-normalising the PPI++ influence series r
 estimate, and the gain appears as an interval about $30\%$ narrower at about the coverage of the best
 $Y_t$-only method. Self-normalised PPI++ is therefore the outside-data interval we suggest reporting.
 
+\paragraph{Why not 95\%?} Self-normalisation only removes the need to estimate $\Omega$; it still
+relies on the partial sums behaving like a Brownian motion, which needs a sample much longer than the
+dependence lasts. Two checks (17 November, short scripts, not in the repository):
+\begin{itemize}[nosep]
+  \item \emph{Coverage rises with $n$ at fixed persistence.} Gaussian AR(1), 2000 series: with
+    $\phi = 0.6$ (correlation time $(1+\phi)/(1-\phi) = 4$ dates) the $Y_t$-only self-normalised interval
+    covers $94.0\%$ already at $n = 180$; with $\phi = 0.94$ (32 dates, like the persistent regime) it
+    covers $87.9\%$, $93.5\%$, $95.0\%$ at $n = 180$, $720$, $2880$ (HAC: $51$, $58$, $66\%$). Same for the
+    self-normalised PPI++ at Level~1 ($R^2 = 0.6$, $m = 2.5n$, 1000 series): $90.1 \to 94.9\%$ from $n = 180$
+    to $720$ with $\rho_x = 0.9$, $79.3 \to 92.0\%$ with $\rho_x = 0.97$.
+  \item \emph{At Level~2 the misses are previews where little happens.} In \emph{regime\_persistent},
+    the self-normaliser is on average 3.4 times smaller in the previews it misses than in those it
+    covers, while the error is only about twice as large ($1.37$ against $0.66$ sd). By quartile of the
+    preview's volatility relative to the outside dates, coverage is $52$, $67$, $88$ and $92\%$ from the
+    calmest previews to the most volatile. A calm preview contains few regime switches, so $Y_t$ barely
+    moves inside it and the partial sums are flat: the interval is narrowest exactly when the preview
+    is an unusual episode and the estimate is off. The 95\% quantile of $|\hat\theta - \theta^*|$ over
+    the self-normaliser is $24$ instead of $6.74$ in the limit.
+\end{itemize}
+\noindent No method can see, inside 180 months, variation that unfolds over most of those months. What
+helps is a longer preview (the preview-budget frontier), or summaries $X_t$ that capture more of the
+persistent component, so that what is left in the residual is short-lived. On the real data, the
+first look suggests a nearly uncorrelated $Y_t$ (Section~\ref{sec:data}), but long memory can be
+invisible within one series (Section~\ref{sec:level2-results}).
+
+\subsubsection*{A stock-level predictor: imputing $Z$ from $B$ with a neural network}
+\label{sec:impute}
+\paragraph{Why.} The teaching assistants suggested a neural network for the Part~4 predictor, since the
+real data have many features (45 baseline, 26 additional). Fed into the summary predictor above, they
+would not help: that $f$ learns $Y_t$, one number per month, from the $n \approx 180$ labelled months,
+and dozens of inputs for 180 labels overfit, all the more with persistent series. The labels are the
+bottleneck, not the inputs. A network needs a task with many labelled examples, and the preview has
+one: on every stock-month of the preview both $B_{i,t}$ and $Z_{i,t}$ are observed, about
+$240 \times 500 = 120\,000$ examples on the real data ($240 \times 300 = 72\,000$ on the synthetic panel).
+The 60 training months count here, since imputing $Z$ needs neither $Y_t$ nor a training window.
+
+\paragraph{Method} (\code{scripts/impute\_z.py}).
+\begin{enumerate}[nosep]
+  \item On the preview stock-months, fit a model $g: B_{i,t} \mapsto Z_{i,t}$ on the rank-normalised
+    features of the pipeline; missing values of $Z$ are left out of the loss.
+  \item On every month, outside dates included, replace $Z$ by $\hat Z_{i,t} = g(B_{i,t})$, which needs
+    baseline data only.
+  \item Run the pipeline on the whole history with $(B, \hat Z)$ as version~1:
+    $f_t = u(\hat Q^{(1)}_t) - u(Q^{(0)}_t)$, where $\hat Q^{(1)}_t$ is the net return of the book traded on
+    the imputed features. $f_t$ exists from the first month after one training window.
+  \item Use $f$ in PPI++ as any other predictor. $Y_t$ is never used to fit $g$, so no cross-fitting is
+    needed; $\hat\lambda$ is tuned as before.
+\end{enumerate}
+$Q^{(0)}_t$ is the same in $Y_t$ and $f_t$, so $Y_t - f_t = u(Q^{(1)}_t) - u(\hat Q^{(1)}_t)$: $f$ tracks $Y_t$
+when the book traded on $\hat Z$ earns what the book traded on $Z$ earns. If $g$ were perfect, $f_t = Y_t$
+on the evaluation dates (tested). Two models for $g$: least squares per $Z$ column (\code{LinearImputer})
+and a fully connected network (\code{MLP}: two hidden layers of 32 ReLU units, Adam, masked squared error,
+L2 penalty $10^{-4}$, early stopping on the latest 20\% of the preview rows), written in NumPy so the
+project needs no new dependency.
+
+\paragraph{A linear $g$ cannot help a linear pipeline.} If $\hat Z = a + B\Gamma$, the ridge of version~1 on
+$(B, \hat Z)$ has the same span as the baseline ridge on $B$: the two books differ only through the
+penalty, and $f_t$ is noise. Only a non-linear $g$ produces a book that the baseline cannot trade. This
+is what a network adds, and also its limit: if $Z$ is mostly unpredictable from $B$, which is when $Z$
+is worth buying, no $g$ can recover what makes it valuable.
+
+\paragraph{Synthetic link between $Z$ and $B$.} \code{synthetic.py} gains \code{corr\_zb\_nonlinear} $= c$:
+each additional feature becomes $c\,h(b) + \sqrt{1-c^2}\,z$, with $b$ its linked baseline feature and
+$h(b) = (b^2-1)/\sqrt2$, so it keeps mean 0 and variance 1 and stays uncorrelated with $b$ (0 leaves the
+panels unchanged; tested). Designs, all with the hidden persistent payoff of \emph{hidden\_state}
+(\code{signal\_vol} $= 1$), where the market summaries cannot help: \emph{no\_link} ($Z$ independent of
+$B$), \emph{linear\_link} (\code{corr\_zb} $= 0.7$) and \emph{nonlinear\_link} (\code{corr\_zb\_nonlinear}
+$= 0.7$). Script: \code{scripts/level2\_impute.py}, 400 outside months as before.
+
+\paragraph{Results} (200 panels per design, $n = 180$, $m = 400$; $\theta^* = 0.00414$, $0.00109$, $0.00361$
+from 40 long panels each; Monte Carlo se of a coverage about 2 points). Coverage (\%) and mean width
+relative to the oracle interval:
+\begin{center}
+\small
+\begin{tabular}{@{}lrrrrrr@{}}
+\toprule
+ & \multicolumn{2}{c}{\emph{no\_link}} & \multicolumn{2}{c}{\emph{linear\_link}} & \multicolumn{2}{c}{\emph{nonlinear\_link}} \\
+Method & cov. & width & cov. & width & cov. & width \\
+\midrule
+naive                         & 47.5 & 0.32 & 61.5 & 0.45 & 44.0 & 0.33 \\
+HAC ($k = 4$)                 & 67.0 & 0.48 & 69.5 & 0.55 & 66.5 & 0.49 \\
+EWC ($\nu = 8$, Part~0 main)  & 89.5 & 0.87 & 89.0 & 0.87 & 90.0 & 0.87 \\
+self-normalised               & 90.5 & 1.11 & 91.5 & 1.09 & 91.5 & 1.11 \\
+PPI++, summaries              & 66.5 & 0.48 & 69.5 & 0.55 & 66.5 & 0.48 \\
+PPI++, linear imputation      & 66.5 & 0.48 & 69.0 & 0.55 & 67.5 & 0.48 \\
+PPI++, network imputation     & 67.0 & 0.47 & 69.0 & 0.55 & 72.0 & 0.36 \\
+PPI++ SN, network imputation  & 90.5 & 1.10 & 91.5 & 1.08 & 89.0 & \textbf{0.73} \\
+PPI++, network, true sd       & 94.5 & 1.00 & 94.5 & 1.00 & 94.5 & \textbf{0.68} \\
+\bottomrule
+\end{tabular}
+\end{center}
+Correlation of $f$ with $Y_t$ over the preview (mean over panels) and mean $\hat\lambda$: summaries
+$-0.17$ to $-0.13$, $\hat\lambda \approx 0.05$; linear imputation $0.02$ to $0.05$; network imputation
+$0.08$ (\emph{no\_link}), $0.02$ (\emph{linear\_link}) and $\mathbf{0.65}$ (\emph{nonlinear\_link},
+$\hat\lambda = 0.78$). The mean PPI++ estimate is within $10^{-4}$ of $\theta^*$ in every design (fitting $g$
+on the preview's $Z$ does not bias it). Figure~\ref{fig:level2-impute}.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{figures/level2_impute.pdf}
+\caption{Part~4 with a stock-level predictor: coverage (top) and width relative to the oracle (bottom) per
+method, one column per link between $Z$ and $B$.}
+\label{fig:level2-impute}
+\end{figure}
+
+\paragraph{Reading.}
+\begin{itemize}[nosep]
+  \item \emph{The network helps exactly where the argument above says it can.} With a non-linear link,
+    the imputed book tracks the hidden payoff of $Z$ (correlation 0.65), which the market summaries
+    cannot see at all, and the outside data could cut the width by 32\% if the long-run variance were
+    known. The feasible self-normalised PPI++ interval is 34\% narrower than self-normalisation alone
+    and 16\% narrower than EWC, at about the same coverage (89.0 against 91.5 and 90.0\%).
+  \item \emph{Linear imputation never helps}, even when $Z$ is well predicted linearly (\emph{linear\_link},
+    out-of-preview $R^2 \approx 0.47$ in a single-panel check): the imputed book is a baseline book. The
+    network does no better there, as it should.
+  \item \emph{No harm when $f$ is useless}: with \emph{no\_link} and \emph{linear\_link} the PPI++ intervals
+    keep the width and coverage of their $Y_t$-only counterparts. $\hat\lambda$ averages about 0.3 there
+    because, clipped to $[0, 1]$, it keeps the positive half of its noise; this costs nothing in width.
+  \item \emph{The variance is still the bottleneck}: with $k = 4$, every PPI++ interval inherits the
+    under-coverage of HAC (66--72\%). Only the self-normalised version is usable under this persistent
+    payoff, as in Section~\ref{sec:part4-sn-results}.
+  \item \emph{Limit}: the gain requires $Z$ to be partly a non-linear function of $B$. If $Z$ is unpredictable
+    from $B$, which is when it is most worth buying, the network has nothing to learn and $\hat\lambda \to 0$.
+\end{itemize}
+
+\paragraph{Why NumPy.} The network is small (two hidden layers, a few seconds of training on 72\,000 rows),
+needs a loss that skips missing values of $Z$, which \code{scikit-learn}'s \code{MLPRegressor} does not allow,
+and PyTorch is not in the shared \code{pixi} environment. Adding it would change every member's set-up for
+little gain; the hand-written gradients are checked against finite differences in
+\code{tests/test\_impute\_z.py}. Swapping in PyTorch only means rewriting \code{MLP.fit} and \code{predict}.
+
 \subsection{Level 3: varying the knobs}
 The same machinery answers the two outcomes of the statement (Section 4):
 \begin{itemize}[nosep]
@@ -1844,7 +1975,7 @@ Part & Content & Status \\
 0 & Design choices (\code{config.py}) & confirmed 18 Nov.\ (Table~\ref{tab:config}) \\
 1 & Rolling ridge pipeline (\code{pipeline.py}) & done, tested on synthetic data \\
   & Synthetic panel generator (\code{synthetic.py}) & done, checked \\
-  & Test suite (\code{tests/}, \code{pixi run test}) & done, 307 tests \\
+  & Test suite (\code{tests/}, \code{pixi run test}) & done, 335 tests \\
   & Level 1 $Y_t$ simulator (\code{simulate\_y.py}) & done, checked \\
 2 & Naive CLT and HAC intervals (\code{inference.py}) & done, tested \\
   & Level 1 coverage study (\code{coverage.py}) & done (Section~\ref{sec:level1-results}) \\
@@ -1859,6 +1990,7 @@ Part & Content & Status \\
   & Coverage study at equal budget (\code{coverage\_outside.py}) & done (Sec.~\ref{sec:part4-results}) \\
   & Level 2 on the synthetic panel (\code{level2\_outside.py}) & done (Sec.~\ref{sec:level2-outside}) \\
   & Self-normalised PPI++ (\code{outside\_data.py}) & done, Levels 1--2 (Sec.~\ref{sec:part4-sn-results}) \\
+  & Stock-level predictor: $Z$ imputed by a network (\code{impute\_z.py}) & done, Level~2 (Sec.~\ref{sec:impute}) \\
   & Part~4 on the real data & to do \\
 5 & Market states $\theta(s)$, earlier vs later (\code{states.py}) & done, validated (Sec.~\ref{sec:part5}) \\
   & Influential dates (\code{sensitivity.py}) & done (Sec.~\ref{sec:influential}) \\
@@ -2061,6 +2193,9 @@ danger. 8 new tests in \code{tests/test\_ppi\_self\_normalised.py}; \code{tests/
 (ours) updated for the two new methods (245 tests in total).
 Real data: the raw files were placed in \code{data/monthly/raw/}, the panel rebuilt locally, and the
 pipeline run once as a smoke test with the draft Part~0 settings (Section~\ref{sec:data}).
+Why the self-normalised intervals stay below 95\% at Level~2 (Section~\ref{sec:level2-outside}):
+the sample is short relative to the persistence, and the misses are calm previews with a small
+self-normaliser; coverage reaches 95\% when $n$ grows at fixed persistence.
 
 \paragraph{18 November 2026.}
 All parallel branches merged into \code{main}: the EWC branches of Brandon and Clement and the synthesis
@@ -2073,6 +2208,17 @@ real-data run: \code{Settings} gains \code{min\_feature\_coverage} $= 0.10$, \co
 returns); the new \code{scripts/decision.py} computes the main and robustness intervals and the
 conclusion of the reading grid, which \code{pipeline.py} prints and saves (\code{intervals\_<source>.csv});
 \code{sensitivity.py} uses the main interval. Point 16 (Part~4 on real data) is left to Victor.
+
+\paragraph{19 November 2026 (Victor).}
+\code{main} pulled (fast-forward of \code{victor/bootstrap}); 325 tests pass. The teaching assistants
+suggested a neural network for the Part~4 predictor. Since the summary predictor has only $n$ labels, the
+network is used at the stock level instead (Section~\ref{sec:impute}): \code{scripts/impute\_z.py} imputes
+$Z$ from $B$ (least squares or a NumPy network) on the preview stock-months and turns the imputed book into
+$f_t$; \code{synthetic.py} gains \code{corr\_zb\_nonlinear} (default 0, panels unchanged); study
+\code{scripts/level2\_impute.py} with three links between $Z$ and $B$. Result: only a non-linear link lets
+the network help (correlation 0.65 with $Y_t$, self-normalised PPI++ 34\% narrower than self-normalisation
+at 89\% coverage); linear imputation never helps a linear pipeline. 10 new tests in
+\code{tests/test\_impute\_z.py} (335 tests in total). No real data used.
 
 \subsection*{Next tasks}
 \label{sec:next}
