@@ -1820,6 +1820,67 @@ method, one column per link between $Z$ and $B$.}
     from $B$, which is when it is most worth buying, the network has nothing to learn and $\hat\lambda \to 0$.
 \end{itemize}
 
+\paragraph{With the dimensions of the real data} (\code{scripts/level2\_impute\_realistic.py}). The designs
+above are small (300 stocks, 5 baseline and 8 additional features). This study uses panels shaped like the
+real data: 500 stocks, 45 baseline and 26 additional features, 30\% of the additional values missing, and
+return-relevant loadings spread over 10 baseline and 6 additional features, all smaller than above (a weaker
+$Z$). The rest is pure noise, as many real features are. Two designs: \emph{realistic\_no\_link}
+($Z$ independent of $B$) and \emph{realistic\_link} ($Z$ linked to $B$ both linearly, \code{corr\_zb}
+$= 0.3$, and non-linearly, \code{corr\_zb\_nonlinear} $= 0.5$). The network is wider (two layers of 64
+units). The study uses 50 panels per design, $n = 180$ and $m = 400$, with $\theta^* = 0.00104$ and
+$0.00075$ from 20 long panels each. A panel takes about 30 minutes on one core, and the study took about
+6 hours of computing on 8 cores. The Monte Carlo se of a coverage is 3 to 4 points.
+\begin{center}
+\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+ & \multicolumn{2}{c}{\emph{realistic\_no\_link}} & \multicolumn{2}{c}{\emph{realistic\_link}} \\
+Method & cov. & width & cov. & width \\
+\midrule
+naive                         & 38.0 & 0.36 & 62.0 & 0.41 \\
+HAC ($k = 4$)                 & 62.0 & 0.46 & 64.0 & 0.50 \\
+EWC ($\nu = 8$, Part~0 main)  & 86.0 & 0.78 & 90.0 & \textbf{0.78} \\
+self-normalised               & 92.0 & 1.02 & 90.0 & 0.96 \\
+PPI++, summaries              & 60.0 & 0.46 & 64.0 & 0.50 \\
+PPI++, linear imputation      & 62.0 & 0.45 & 62.0 & 0.49 \\
+PPI++, network imputation     & 64.0 & 0.45 & 66.0 & 0.46 \\
+PPI++ SN, network imputation  & 92.0 & 1.01 & 90.0 & 0.83 \\
+PPI++, network, true sd       & 96.0 & 1.00 & 94.0 & 0.90 \\
+\bottomrule
+\end{tabular}
+\end{center}
+The correlation of $f$ with $Y_t$ over the preview is 0.30 for network imputation on
+\emph{realistic\_link} ($\hat\lambda = 0.40$), against 0.03 for linear imputation and $-0.11$ for the
+summaries. It is 0.08 on \emph{realistic\_no\_link}, where $\hat\lambda = 0.13$. The mean PPI++ estimate is
+within $2 \times 10^{-4}$ of $\theta^*$. Figure~\ref{fig:level2-impute-realistic}.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{figures/level2_impute_realistic.pdf}
+\caption{As Figure~\ref{fig:level2-impute}, on panels with the dimensions of the real data (500 stocks,
+45 baseline and 26 additional features).}
+\label{fig:level2-impute-realistic}
+\end{figure}
+
+\paragraph{Reading.}
+\begin{itemize}[nosep]
+  \item \emph{The network still finds the link among many noisy features.} On \emph{realistic\_link} its
+    imputed book correlates 0.30 with $Y_t$, ten times more than linear imputation. This is half the
+    correlation of the small design: the link is weaker and $Z$ pays less.
+  \item \emph{The gain is smaller.} Self-normalised PPI++ is 14\% narrower than self-normalisation alone, at
+    the same coverage (90\%), against 34\% in the small design. Even with the true variance, the outside
+    data would cut the width by only 10\%.
+  \item \emph{EWC remains the narrowest interval at about nominal coverage}: 0.78 against 0.83 for
+    self-normalised PPI++ on \emph{realistic\_link}. The gain from the outside data is smaller than the
+    difference between the EWC and self-normalised variances, so self-normalised PPI++ does not beat the main
+    interval here. An EWC variance for PPI++ might combine both gains, but it was not studied.
+  \item \emph{No harm without a link}: on \emph{realistic\_no\_link} self-normalised PPI++ matches
+    self-normalisation alone (92\%, 1.01 against 1.02).
+  \item \emph{Consequence for Part~0, point~16}: with real-data dimensions, PPI++ with a network is a
+    secondary analysis, useful to show whether the outside months agree with the preview. It is not a
+    narrower replacement for the main EWC interval.
+\end{itemize}
+
 \paragraph{Why NumPy.} The network is small (two hidden layers, a few seconds of training on 72\,000 rows),
 needs a loss that skips missing values of $Z$, which \code{scikit-learn}'s \code{MLPRegressor} does not allow,
 and PyTorch is not in the shared \code{pixi} environment. Adding it would change every member's set-up for
@@ -1990,7 +2051,7 @@ Part & Content & Status \\
   & Coverage study at equal budget (\code{coverage\_outside.py}) & done (Sec.~\ref{sec:part4-results}) \\
   & Level 2 on the synthetic panel (\code{level2\_outside.py}) & done (Sec.~\ref{sec:level2-outside}) \\
   & Self-normalised PPI++ (\code{outside\_data.py}) & done, Levels 1--2 (Sec.~\ref{sec:part4-sn-results}) \\
-  & Stock-level predictor: $Z$ imputed by a network (\code{impute\_z.py}) & done, Level~2 (Sec.~\ref{sec:impute}) \\
+  & $Z$ imputed from $B$ by a network (\code{impute\_z.py}) & done, Level~2 (Sec.~\ref{sec:impute}) \\
   & Part~4 on the real data & to do \\
 5 & Market states $\theta(s)$, earlier vs later (\code{states.py}) & done, validated (Sec.~\ref{sec:part5}) \\
   & Influential dates (\code{sensitivity.py}) & done (Sec.~\ref{sec:influential}) \\
@@ -2219,6 +2280,14 @@ $f_t$; \code{synthetic.py} gains \code{corr\_zb\_nonlinear} (default 0, panels u
 the network help (correlation 0.65 with $Y_t$, self-normalised PPI++ 34\% narrower than self-normalisation
 at 89\% coverage); linear imputation never helps a linear pipeline. 10 new tests in
 \code{tests/test\_impute\_z.py} (335 tests in total). No real data used.
+
+\paragraph{20 November 2026 (Victor).}
+Study \code{scripts/level2\_impute\_realistic.py} finished. It has 50 panels per design, with the
+dimensions of the real data: 500 stocks, 45 baseline and 26 additional features. The network still finds a
+non-linear link among the noisy features: its imputed book correlates 0.30 with $Y_t$, against 0.03 for
+linear imputation. Self-normalised PPI++ is 14\% narrower than self-normalisation at 90\% coverage, but
+EWC stays narrower (0.78 against 0.83). PPI++ with a network is therefore a secondary analysis for point~16
+(Section~\ref{sec:impute}). No real data used.
 
 \subsection*{Next tasks}
 \label{sec:next}
