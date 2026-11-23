@@ -2236,6 +2236,44 @@ non-linear link (200 panels). Right: the same with the dimensions of the real da
 
 \clearpage
 %======================================================================
+\section{The final run on real data}
+\label{sec:final-run}
+\code{scripts/final\_run.py} is the single run of Part~0 point 18. It reads every choice from
+\code{Settings()} (Table~\ref{tab:config}) and tunes nothing. With \code{--real} it uses
+\code{data/monthly} and writes to \code{data/results/final/}; with \code{--dry-run} it goes through the
+same steps on a synthetic panel and writes to \code{data/results/final\_dry\_run/}. One mode must be
+given, so the real run never starts by accident.
+
+\paragraph{Steps.}
+\begin{enumerate}[nosep]
+  \item Keep the months up to the end of the preview only: later months never enter the analysis. Apply
+    the Part~0 data rule (feature coverage over the preview, features only).
+  \item Compute $Y_t$ on the $n = 180$ evaluation dates (\code{pipeline.run}).
+  \item Compute the main EWC interval, the robustness intervals and the conclusion of the reading grid
+    (\code{decision.py}).
+  \item Market states (volatility threshold from the months before the preview) and earlier versus later
+    halves, with self-normalised and HAC (Andrews) intervals (\code{states.py}).
+  \item Influential dates (\code{sensitivity.py}): deletion of 12-month blocks, the block jackknife
+    and the most extreme dates.
+  \item Part~4, point 16: $f_t$ from $Z$ imputed from $B$ by the network, and by linear imputation as a
+    check (\code{impute\_z.py}); self-normalised PPI++ with $\hat\lambda \in [0, 1]$, plus the HAC version
+    for reference. The outside period starts at the earliest month from which every month before the
+    preview has data in both feature groups and returns. $f_t$ needs one training window, so the outside
+    dates run from that month plus $\ell$ to the month before the first evaluation date (they include the
+    first $\ell$ preview months, as in the Level~2 studies).
+\end{enumerate}
+
+\paragraph{Guards.} With \code{--real} the script stops if \code{data/results/final/} already exists
+(the run is done once) or if tracked files under \code{scripts/} have uncommitted changes. It records
+the git commit in \code{run.json}, with the settings, the kept and dropped features, the outside start
+and the conclusion.
+
+\paragraph{Dry run} (synthetic, 23 November). Panel with the real-data shape (200 stocks, 45 and 26
+features, 30\% of $Z$ missing, $Z$ linked to $B$), 120 outside dates: every step runs end to end in
+under two minutes. The tests (\code{tests/test\_final\_run.py}) check the outputs, the dates of $Y_t$ and
+of the outside period, the point 16 methods and the two guards on small panels; they never read the real
+data. The real run has not been launched.
+
 \section{Status and log}
 \label{sec:log}
 %======================================================================
@@ -2248,7 +2286,7 @@ Part & Content & Status \\
 0 & Design choices (\code{config.py}) & confirmed 18 Nov.\ (Table~\ref{tab:config}) \\
 1 & Rolling ridge pipeline (\code{pipeline.py}) & done, tested on synthetic data \\
   & Synthetic panel generator (\code{synthetic.py}) & done, checked \\
-  & Test suite (\code{tests/}, \code{pixi run test}) & done, 364 tests \\
+  & Test suite (\code{tests/}, \code{pixi run test}) & done, 372 tests \\
   & Level 1 $Y_t$ simulator (\code{simulate\_y.py}) & done, checked \\
 2 & Naive CLT and HAC intervals (\code{inference.py}) & done, tested \\
   & Level 1 coverage study (\code{coverage.py}) & done (Section~\ref{sec:level1-results}) \\
@@ -2513,6 +2551,8 @@ are unchanged. 4 new tests in \code{tests/test\_report\_figures.py} (364 tests i
 
 \emph{Point 16 of Part~0 fixed} (Table~\ref{tab:config}), from the Level~2 imputation studies (Section~\ref{sec:impute}) and before any real-data run: the Part~4 secondary analysis is self-normalised PPI++ with $f_t$ from $Z$ imputed from $B$ by the network; it never replaces the EWC interval. \code{Settings} gains \code{outside\_model} $=$ \code{'mlp'}, \code{outside\_hidden} $= (64, 64)$, \code{outside\_seed} $= 0$ and \code{outside\_robustness} $=$ \code{'linear'}; new tests in \code{tests/test\_config\_outside.py}.
 
+\code{victor/bootstrap} merged into \code{main} (364 tests), so every Part~0 choice is on \code{main} before the real run. New \code{scripts/final\_run.py} (Section~\ref{sec:final-run}): the single final run, tested with a synthetic dry run and 8 new tests in \code{tests/test\_final\_run.py} (372 tests). Not run on real data.
+
 \subsection*{Next tasks}
 \label{sec:next}
 Ordered roughly by dependency; A and B continue Part~2, C to E can proceed in parallel.
@@ -2585,8 +2625,9 @@ Ordered roughly by dependency; A and B continue Part~2, C to E can proceed in pa
       \item \emph{Done:} Part~0 choices confirmed and written into the code (18 November,
         Table~\ref{tab:config}); point 16 (Part~4) fixed on 23 November.
       \item \emph{Done:} raw files in \code{data/monthly/raw/}, panel rebuilt locally (17 November).
-      \item Run the pipeline and all intervals on the real preview (\emph{smoke test done} with the draft
-        settings; final run after the Part~0 choices are confirmed).
+      \item \emph{Done:} final-run script \code{scripts/final\_run.py}, tested on synthetic panels
+        (Section~\ref{sec:final-run}).
+      \item Launch \code{final\_run.py --real} once, from a clean checkout of \code{main}.
     \end{enumerate}
   \item \textbf{Deliverables} (statement 4).
     \begin{enumerate}[label=\arabic*., nosep]
