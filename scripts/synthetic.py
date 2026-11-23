@@ -14,6 +14,9 @@ Model (row yyyymm = t holds features known at the end of t and the return of t+1
     regime of the market: with g = signal_regime > 0, Z pays more in volatile months. Unlike u_t, the
     regime can be seen in baseline data (the size of market moves), so outside data can predict Y_t.
 Additional feature k is correlated with baseline feature (k mod n_baseline) with correlation corr_zb.
+With corr_zb_nonlinear = c, it is then replaced by c h(b) + sqrt(1 - c^2) z, where b is that baseline
+feature and h(b) = (b^2 - 1) / sqrt(2): z keeps mean 0 and variance 1 and stays uncorrelated with b,
+so B predicts Z only through a non-linear model (Part 4: imputing Z from B with a neural network).
 The defaults reproduce the design in report/notes.tex (Section "Synthetic panel").
 """
 import argparse
@@ -41,6 +44,8 @@ class PanelParams:
     # Features: AR(1) persistence; corr(z_k, b_{k mod n_baseline}); share of missing additional values.
     feature_ar: float = 0.9
     corr_zb: float = 0.0
+    # Non-linear link (see the model above): 0 leaves every panel unchanged bit for bit.
+    corr_zb_nonlinear: float = 0.0
     missing_additional: float = 0.15
 
     # Return loadings of the first features (the remaining ones are zero, i.e. pure noise).
@@ -91,6 +96,8 @@ class PanelParams:
             raise ValueError('AR coefficients must lie in (-1, 1)')
         if not -1 <= self.corr_zb <= 1:
             raise ValueError('corr_zb must lie in [-1, 1]')
+        if not -1 <= self.corr_zb_nonlinear <= 1:
+            raise ValueError('corr_zb_nonlinear must lie in [-1, 1]')
         if not 0 <= self.missing_additional < 1:
             raise ValueError('missing_additional must lie in [0, 1)')
         if not 0 < self.p_volatile < 1 or not 0 <= self.volatile_stay <= 1:
@@ -163,6 +170,11 @@ def simulate_panel(params=None, seed=0):
     x[0] = shocks[0]  # start from the stationary law
     for t in range(1, n_t):
         x[t] = p.feature_ar * x[t - 1] + np.sqrt(1 - p.feature_ar ** 2) * shocks[t]
+    if p.corr_zb_nonlinear != 0:
+        # Each x is stationary N(0, 1), so h(b) = (b^2 - 1) / sqrt(2) has mean 0, variance 1, corr(h(b), b) = 0.
+        linked = (x[:, :, np.arange(n_z) % n_b] ** 2 - 1) / np.sqrt(2)
+        c = p.corr_zb_nonlinear
+        x[:, :, n_b:] = c * linked + np.sqrt(1 - c ** 2) * x[:, :, n_b:]
 
     # Market return of each target month t+1, under a stationary two-state volatility chain.
     u = regime_rng.random(n_t)

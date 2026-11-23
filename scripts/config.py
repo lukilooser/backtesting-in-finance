@@ -11,6 +11,7 @@ import numpy as np
 
 UTILITIES = ('log', 'exp')
 CONFIDENCE_LEVELS = (0.90, 0.95, 0.99)   # the levels tabulated for the self-normalised interval
+IMPUTERS = ('mlp', 'linear')             # impute_z.MLP and impute_z.LinearImputer
 
 
 def _months_between(start, end):
@@ -52,6 +53,17 @@ class Settings:
     ewc_terms: int = 8
     confidence: float = 0.95
 
+    # Outside data (Part 0 point 16, fixed by Victor on 23 November 2026): a secondary analysis that never
+    # replaces the main interval. The predictor is f_t of impute_z.imputed_predictor: Z imputed from B by
+    # impute_z.MLP(hidden=outside_hidden, seed=outside_seed), fitted on the preview stock-months only, then
+    # traded on every month. The interval is self-normalised PPI++ (outside_data.ppi_plus_ci with
+    # self_normalised=True; lambda clipped to [0, 1]). The outside dates are all months before the preview
+    # where both feature groups have data. outside_robustness is the imputation reported as a check.
+    outside_model: str = 'mlp'
+    outside_hidden: tuple = (64, 64)
+    outside_seed: int = 0
+    outside_robustness: str = 'linear'
+
     def __post_init__(self):
         for name in ('preview_start', 'preview_end'):
             month = getattr(self, name) % 100
@@ -81,8 +93,15 @@ class Settings:
             raise ValueError(f'ewc_terms must be a positive integer, got {self.ewc_terms}')
         if self.confidence not in CONFIDENCE_LEVELS:
             raise ValueError(f'confidence must be one of {CONFIDENCE_LEVELS}, got {self.confidence}')
-        # Store alphas as plain floats so the settings serialise cleanly to JSON.
+        for name in ('outside_model', 'outside_robustness'):
+            if getattr(self, name) not in IMPUTERS:
+                raise ValueError(f'{name} must be one of {IMPUTERS}, got {getattr(self, name)!r}')
+        if not self.outside_hidden or any(int(h) != h or h < 1 for h in self.outside_hidden):
+            raise ValueError(f'outside_hidden must be positive layer sizes, got {self.outside_hidden}')
+        # Store alphas as plain floats (and layer sizes as a tuple of ints) so the settings serialise
+        # cleanly to JSON and round-trip.
         object.__setattr__(self, 'alphas', tuple(float(a) for a in self.alphas))
+        object.__setattr__(self, 'outside_hidden', tuple(int(h) for h in self.outside_hidden))
 
     @property
     def preview_months(self):
