@@ -2154,6 +2154,88 @@ intervals that use outside data (Part~4) build on these results.
 
 \clearpage
 %======================================================================
+\section{Figures for the report}
+\label{sec:report-figures}
+%======================================================================
+These five figures summarise the synthetic studies for the final report. They are drawn by
+\code{scripts/report\_figures.py} (\code{pixi run python scripts/report\_figures.py}, about 10 seconds) into
+\code{report/figures/final/}, from the saved results only: \code{coverage.py}, \code{coverage\_var.py},
+\code{coverage\_level2.py}, \code{coverage\_outside.py}, \code{level2\_outside.py}, \code{level2\_impute.py}
+and \code{level2\_impute\_realistic.py} must be run first. No real data are used. All five share one style:
+they are vector PDFs at the text width, each method keeps the same colour and marker everywhere, and the
+colours are a palette checked for colour-blind readers. Vertical bars are 95\% Monte Carlo intervals of a
+coverage. Widths are relative to the interval that knows the true long-run variance (``true variance''),
+so 1 is the width a calibrated interval needs.
+
+Two inputs were refreshed on 23 November for these figures. Level~1 and Level~2 were rescored with every
+method (the saved results predated EWC, self-normalisation and the Andrews bandwidth), and the Level~2
+design \emph{iid\_market} was added (its $\theta^*$ from \code{level2.py oracle}). Level~1.5 was run as well.
+The Part~4 study with market summaries (\code{level2\_outside.py}) predates EWC: its EWC point is computed by
+the figure script from the saved preview series (\code{ewc\_from\_timelines}; 74\% coverage at 0.73 of the
+true-variance width in \emph{regime\_persistent}).
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{figures/final/level1_by_n.pdf}
+\caption{Level~1: coverage (top) and width (bottom) of the $Y_t$-only intervals against the number of
+evaluation months $n$, for three dependence designs (2000 series per cell). The grey band is $95\% \pm 2$
+Monte Carlo standard errors.}
+\label{fig:final-level1}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{figures/final/dependence_ladder.pdf}
+\caption{Levels 1, 1.5 and 2 at $n = 180$: every scenario, ordered by the dependence of its $Y_t$
+($\Omega/\gamma_0$, bottom row). Within a scenario the methods are always in the same order, left to
+right.}
+\label{fig:final-ladder}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{figures/final/tradeoff.pdf}
+\caption{Coverage against width in the most persistent scenario of each level. A calibrated interval sits
+at the crossing of the two hairlines (95\%, width 1).}
+\label{fig:final-tradeoff}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{figures/final/part4_level1.pdf}
+\caption{Part~4 at Level~1 ($n = 180$ preview months, $m = 400$ outside months, 1000 series per cell):
+intervals from $Y_t$ only (HAC, self-normalised) and with outside data (PPI++ and its self-normalised
+version), per link between $Y_t$ and the summaries $X_t$. Widths are relative to HAC.}
+\label{fig:final-part4-level1}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{figures/final/part4_level2.pdf}
+\caption{Part~4 at Level~2 (pipeline's $Y_t$, $n = 180$, $m = 400$ or 460). Left: predictor from market
+summaries, persistent volatility regimes (500 panels). Middle: $Z$ imputed from $B$ by the network, with a
+non-linear link (200 panels). Right: the same with the dimensions of the real data (50 panels).}
+\label{fig:final-part4-level2}
+\end{figure}
+
+\paragraph{What the figures say.}
+\begin{itemize}[nosep]
+  \item \emph{Dependence is what breaks the intervals, not the sample size}
+    (Figures~\ref{fig:final-level1} and~\ref{fig:final-ladder}). When $\Omega/\gamma_0 \le 1.2$ every method
+    covers 91--96\%. When it reaches 3.7--11.3, the naive interval falls to 35--70\% and HAC to 55--88\%;
+    a larger $n$ helps HAC only slowly.
+  \item \emph{EWC with $\nu = 8$ is the best compromise} (Figure~\ref{fig:final-tradeoff}). It keeps
+    83--95\% coverage in every scenario, with a width of 0.75--1.14 of the true-variance width.
+    Self-normalisation covers about as well but is 10--35\% wider than EWC.
+  \item \emph{Outside data help only when the predictor tracks $Y_t$}
+    (Figures~\ref{fig:final-part4-level1} and~\ref{fig:final-part4-level2}). PPI++ narrows the interval when
+    the link is strong, and its self-normalised version keeps coverage when $X_t$ is persistent. With the
+    network imputation at the dimensions of the real data, self-normalised PPI++ is 14\% narrower than
+    self-normalisation but still wider than EWC.
+\end{itemize}
+
+\clearpage
+%======================================================================
 \section{Status and log}
 \label{sec:log}
 %======================================================================
@@ -2166,7 +2248,7 @@ Part & Content & Status \\
 0 & Design choices (\code{config.py}) & confirmed 18 Nov.\ (Table~\ref{tab:config}) \\
 1 & Rolling ridge pipeline (\code{pipeline.py}) & done, tested on synthetic data \\
   & Synthetic panel generator (\code{synthetic.py}) & done, checked \\
-  & Test suite (\code{tests/}, \code{pixi run test}) & done, 353 tests \\
+  & Test suite (\code{tests/}, \code{pixi run test}) & done, 357 tests \\
   & Level 1 $Y_t$ simulator (\code{simulate\_y.py}) & done, checked \\
 2 & Naive CLT and HAC intervals (\code{inference.py}) & done, tested \\
   & Level 1 coverage study (\code{coverage.py}) & done (Section~\ref{sec:level1-results}) \\
@@ -2422,6 +2504,12 @@ EWC stays narrower (0.78 against 0.83). PPI++ with a network is therefore a seco
 \paragraph{21 November 2026 (Victor).}
 Brandon's branch \code{brandon/level1-5} (Level~1.5, VAR features and long-short books with exact $\theta$
 and $\Omega$) merged into \code{victor/bootstrap}; lint and 353 tests pass.
+
+\paragraph{23 November 2026 (Victor).}
+Five final figures for the report (Section~\ref{sec:report-figures}), drawn by the new
+\code{scripts/report\_figures.py} into \code{report/figures/final/}. For them, Level~1 and Level~2 were
+rescored with every method, and \emph{iid\_market} and Level~1.5 were run. The earlier figures of these notes
+are unchanged. 4 new tests in \code{tests/test\_report\_figures.py} (357 tests in total). No real data used.
 
 \subsection*{Next tasks}
 \label{sec:next}
