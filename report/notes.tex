@@ -2166,7 +2166,7 @@ Part & Content & Status \\
 0 & Design choices (\code{config.py}) & confirmed 18 Nov.\ (Table~\ref{tab:config}) \\
 1 & Rolling ridge pipeline (\code{pipeline.py}) & done, tested on synthetic data \\
   & Synthetic panel generator (\code{synthetic.py}) & done, checked \\
-  & Test suite (\code{tests/}, \code{pixi run test}) & done, 335 tests \\
+  & Test suite (\code{tests/}, \code{pixi run test}) & done, 353 tests \\
   & Level 1 $Y_t$ simulator (\code{simulate\_y.py}) & done, checked \\
 2 & Naive CLT and HAC intervals (\code{inference.py}) & done, tested \\
   & Level 1 coverage study (\code{coverage.py}) & done (Section~\ref{sec:level1-results}) \\
@@ -2418,6 +2418,10 @@ non-linear link among the noisy features: its imputed book correlates 0.30 with 
 linear imputation. Self-normalised PPI++ is 14\% narrower than self-normalisation at 90\% coverage, but
 EWC stays narrower (0.78 against 0.83). PPI++ with a network is therefore a secondary analysis for point~16
 (Section~\ref{sec:impute}). No real data used.
+
+\paragraph{21 November 2026 (Victor).}
+Brandon's branch \code{brandon/level1-5} (Level~1.5, VAR features and long-short books with exact $\theta$
+and $\Omega$) merged into \code{victor/bootstrap}; lint and 353 tests pass.
 
 \subsection*{Next tasks}
 \label{sec:next}
