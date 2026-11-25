@@ -43,6 +43,8 @@ STYLE = {
     'ppi':        ('PPI++', '#008300', 'P'),
     'ppi_sn':     ('Self-normalised PPI++', '#6250d6', 'X'),
     'ppi_oracle': ('PPI++, true variance', '#e34948', 'h'),
+    # A ninth method takes no new hue: the EWC hue two steps darker (its family), with its own marker.
+    'ppi_ewc':    ('EWC PPI++', '#184f95', 'p'),
     'naive':      ('Naive', '#a8a7a0', 'o'),
     'oracle':     ('True variance (benchmark)', INK, '*'),
 }
@@ -286,19 +288,22 @@ def tradeoff():
 
 P4_DESIGNS = [('no_signal', 'no signal'), ('linear_0.3', 'linear\n$R^2 = 0.3$'), ('linear_0.6', 'linear\n$R^2 = 0.6$'),
               ('quadratic_0.3', 'quadratic\n$R^2 = 0.3$'), ('quadratic_0.6', 'quadratic\n$R^2 = 0.6$')]
-NAMES_P4 = {'hac': 'hac', 'sn': 'sn', 'ppi++': 'ppi', 'ppi++_sn': 'ppi_sn'}
+NAMES_P4 = {'hac': 'hac', 'ewc': 'ewc', 'sn': 'sn', 'ppi++': 'ppi', 'ppi++_sn': 'ppi_sn', 'ppi++_ewc': 'ppi_ewc'}
 
 
 def part4_level1(m=400):
     plt = _pyplot()
     table = pd.read_csv(RESULTS / 'coverage_outside.csv')
+    # EWC and EWC PPI++ come from coverage_outside_ewc.py, on the same simulated series.
+    extra = pd.read_csv(RESULTS / 'coverage_outside_ewc.csv')
+    table = pd.concat([table, extra[extra.method.isin(['ewc', 'ppi++_ewc'])]], ignore_index=True)
     table = table[(table.n == N) & (table.m == m) & table.method.isin(NAMES_P4)]
     table = table.assign(key=table.method.map(NAMES_P4))
     hac = table[table.key == 'hac'].set_index(['x_ar', 'design']).mean_width
     table['width_rel'] = table.mean_width.to_numpy() / hac.reindex(
         pd.MultiIndex.from_frame(table[['x_ar', 'design']])).to_numpy()
-    keys = ['hac', 'sn', 'ppi', 'ppi_sn']
-    offsets = dict(zip(keys, np.linspace(-0.24, 0.24, len(keys))))
+    keys = ['hac', 'sn', 'ewc', 'ppi', 'ppi_sn', 'ppi_ewc']
+    offsets = dict(zip(keys, np.linspace(-0.3, 0.3, len(keys))))
     fig, axes = plt.subplots(2, 2, figsize=(WIDTH, 4.0), sharex=True, sharey='row',
                              gridspec_kw={'height_ratios': [1.15, 1]})
     for col, (x_ar, title) in enumerate([(0.0, 'Summaries $X_t$ not persistent'),
@@ -322,7 +327,7 @@ def part4_level1(m=400):
     axes[0, 0].set_ylabel('coverage (%)')
     axes[1, 0].set_ylabel('width / HAC width')
     axes[1, 0].set_ylim(0, None)
-    _legend(fig, keys, ncol=4, y=1.0, lines=False)
+    _legend(fig, ['hac', 'ppi', 'sn', 'ppi_sn', 'ewc', 'ppi_ewc'], ncol=3, y=1.0, lines=False)
     fig.tight_layout(h_pad=0.8, w_pad=1.0)
     _save(fig, 'part4_level1')
 
@@ -331,7 +336,8 @@ def part4_level1(m=400):
 
 NAMES_P4L2 = {'hac': 'hac', 'ewc': 'ewc', 'sn': 'sn', 'ppi++': 'ppi', 'ppi++_sn': 'ppi_sn',
               'ppi++_oracle': 'ppi_oracle', 'ppi++_mlp': 'ppi', 'ppi++_mlp_sn': 'ppi_sn',
-              'ppi++_mlp_oracle': 'ppi_oracle', 'oracle': 'oracle'}
+              'ppi++_mlp_oracle': 'ppi_oracle', 'oracle': 'oracle', 'ppi++_ewc': 'ppi_ewc',
+              'ppi++_mlp_ewc': 'ppi_ewc'}
 
 
 def ewc_from_timelines(design, settings=None):
@@ -361,7 +367,7 @@ def part4_level2():
     panels = [(outside, 'regime_persistent', 'Market summaries $X_t$,\npersistent volatility regimes'),
               (impute, 'nonlinear_link', 'Network imputation of $Z$,\nnon-linear link (small panel)'),
               (realistic, 'realistic_link', 'Network imputation of $Z$,\nreal-data dimensions')]
-    keys = ['hac', 'sn', 'ewc', 'ppi', 'ppi_sn', 'ppi_oracle', 'oracle']
+    keys = ['hac', 'sn', 'ewc', 'ppi', 'ppi_sn', 'ppi_ewc', 'ppi_oracle', 'oracle']
     fig, axes = plt.subplots(1, 3, figsize=(WIDTH, 2.75), sharey=True)
     for ax, (table, design, title) in zip(axes, panels):
         cells = table[(table.design == design) & table.method.isin(NAMES_P4L2)].copy()
@@ -375,7 +381,8 @@ def part4_level2():
     axes[-1].annotate('95%', (1, 95), xycoords=('axes fraction', 'data'), xytext=(2, 0),
                       textcoords='offset points', va='center', fontsize=6.5, color=MUTED)
     # Two legend rows: intervals from Y_t only, then those that also use the outside months.
-    _legend(fig, ['hac', 'ppi', 'sn', 'ppi_sn', 'ewc', 'ppi_oracle', 'oracle'], ncol=4, y=1.0, lines=False)
+    _legend(fig, ['hac', 'ppi', 'sn', 'ppi_sn', 'ewc', 'ppi_ewc', 'oracle', 'ppi_oracle'], ncol=4, y=1.0,
+            lines=False)
     fig.tight_layout(w_pad=1.0)
     _save(fig, 'part4_level2')
 

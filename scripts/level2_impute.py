@@ -48,7 +48,7 @@ DESIGNS = {
 }
 PREDICTORS = ('summary', 'linear', 'mlp')
 METHODS = ['naive', 'hac', 'ewc', 'sn', 'ppi++_summary', 'ppi++_linear', 'ppi++_mlp', 'ppi++_mlp_sn',
-           'oracle', 'ppi++_mlp_oracle']
+           'ppi++_mlp_ewc', 'oracle', 'ppi++_mlp_oracle']
 
 
 def replication(params, settings, outside, seed):
@@ -97,6 +97,7 @@ def methods(n, sd_ybar, sd_ppi, ewc_terms):
         'ppi++_linear': (k, lambda s, level: ppi_plus_ci(s[0], s[2], k=k, level=level)),
         'ppi++_mlp': (k, lambda s, level: ppi_plus_ci(s[0], s[3], k=k, level=level)),
         'ppi++_mlp_sn': (k, lambda s, level: ppi_plus_ci(s[0], s[3], k=k, level=level, self_normalised=True)),
+        'ppi++_mlp_ewc': (ewc_terms, lambda s, level: ppi_plus_ci(s[0], s[3], k=k, level=level, ewc_terms=ewc_terms)),
         'oracle': (None, lambda s, level: known_variance_ci(preview(s), n * sd_ybar ** 2, level=level)),
         'ppi++_mlp_oracle': (k, lambda s, level: _normal_interval(ppi_plus_ci(s[0], s[3], k=k).estimate, sd_ppi,
                                                                    level)),
@@ -157,7 +158,7 @@ def plot(results, path, level=0.95):
 
     colours = {'naive': '#c9c8c2', 'hac': '#a8a7a0', 'ewc': '#6b6a64', 'sn': '#3d3c38',
                'ppi++_summary': '#86b6ef', 'ppi++_linear': '#e5813a', 'ppi++_mlp': '#1c5cab',
-               'ppi++_mlp_sn': '#8a3fb5', 'oracle': '#1a1a19', 'ppi++_mlp_oracle': '#0b2d5a'}
+               'ppi++_mlp_sn': '#8a3fb5', 'ppi++_mlp_ewc': '#008300', 'oracle': '#1a1a19', 'ppi++_mlp_oracle': '#0b2d5a'}
     ink, muted, grid = '#1a1a19', '#6b6a64', '#e4e3de'
     designs = list(dict.fromkeys(results.design))
     fig, axes = plt.subplots(2, len(designs), figsize=(7.5, 4.6), sharey='row', squeeze=False)
@@ -178,8 +179,8 @@ def plot(results, path, level=0.95):
         axes[0, col].set_title(design.replace('_', ' '), fontsize=9, color=ink)
     axes[0, 0].set_ylabel('coverage (%)', fontsize=8, color=ink)
     axes[1, 0].set_ylabel('width / oracle width', fontsize=8, color=ink)
-    fig.text(0.5, 0.005, 'grey: Y_t only; light blue: summaries; orange: linear imputation; blue, purple: '
-             'network imputation;\nblack, navy: true sd. Dashed: 95% (top), oracle width (bottom)',
+    fig.text(0.5, 0.005, 'grey: Y_t only; light blue: summaries; orange: linear imputation; blue, purple, green: '
+             'network imputation (HAC, self-normalised, EWC variance);\nblack, navy: true sd. Dashed: 95% (top), oracle width (bottom)',
              ha='center', fontsize=6.5, color=muted)
     fig.tight_layout(rect=(0, 0.05, 1, 1))
     path.parent.mkdir(parents=True, exist_ok=True)

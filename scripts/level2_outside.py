@@ -28,6 +28,7 @@ from coverage import score
 from inference import (
     _normal_interval,
     bootstrap_ci,
+    ewc_ci,
     hac_ci,
     known_variance_ci,
     naive_ci,
@@ -54,7 +55,9 @@ DESIGNS = {
     'regime_iid': PanelParams(signal_regime=1.0),                           # observable, not persistent
     'regime_persistent': PanelParams(signal_regime=1.0, volatile_stay=0.95),  # observable and persistent
 }
-METHODS = ['naive', 'hac', 'boot', 'sn', 'lw', 'ppi++', 'ppi++_poly', 'ppi++_sn', 'oracle', 'ppi++_oracle']
+METHODS = ['naive', 'hac', 'boot', 'ewc', 'sn', 'lw', 'ppi++', 'ppi++_poly', 'ppi++_sn', 'ppi++_ewc', 'oracle',
+           'ppi++_oracle']
+EWC_TERMS = Settings().ewc_terms   # the Part 0 main interval, and the EWC variance of PPI++
 
 
 def summaries(panel):
@@ -106,11 +109,13 @@ def methods(n, sd_ybar, sd_ppi):
         'naive': (None, lambda s, level: naive_ci(preview(s), level=level)),
         'hac': (k, lambda s, level: hac_ci(preview(s), k=k, level=level)),
         'boot': (k, lambda s, level: bootstrap_ci(preview(s), k=k, level=level)),
+        'ewc': (EWC_TERMS, lambda s, level: ewc_ci(preview(s), df=EWC_TERMS, level=level)),
         'sn': (None, lambda s, level: self_normalised_ci(preview(s), level=level)),
         'lw': (k, lambda s, level: lynch_wachter_ci(s[0], s[1], k=k, level=level)),
         'ppi++': (k, lambda s, level: ppi_plus_ci(s[0], s[2], k=k, level=level)),
         'ppi++_poly': (k, lambda s, level: ppi_plus_ci(s[0], s[3], k=k, level=level)),
         'ppi++_sn': (k, lambda s, level: ppi_plus_ci(s[0], s[4], k=k, level=level, self_normalised=True)),
+        'ppi++_ewc': (EWC_TERMS, lambda s, level: ppi_plus_ci(s[0], s[4], k=k, level=level, ewc_terms=EWC_TERMS)),
         'oracle': (None, lambda s, level: known_variance_ci(preview(s), n * sd_ybar ** 2, level=level)),
         'ppi++_oracle': (k, lambda s, level: _normal_interval(ppi_plus_ci(s[0], s[2], k=k).estimate, sd_ppi,
                                                                level)),
@@ -128,7 +133,7 @@ def score_design(ys, xs, theta, level=0.95):
     sd_ppi = np.std([ppi_plus_ci(s[0], s[2], k=k).estimate for s in data], ddof=1)
     table = score(data, theta, methods(n, preview_means.std(ddof=1), sd_ppi), level)
     table['mean_lambda'] = np.nan
-    for name, column in (('ppi++', 2), ('ppi++_poly', 3), ('ppi++_sn', 4)):
+    for name, column in (('ppi++', 2), ('ppi++_poly', 3), ('ppi++_sn', 4), ('ppi++_ewc', 4)):
         table.loc[table.method == name, 'mean_lambda'] = np.mean([ppi_lambda(s[0], s[column], k) for s in data])
     return table.assign(sd_ybar=preview_means.std(ddof=1), n=n, m=ys.shape[1] - n)
 
@@ -168,7 +173,8 @@ def plot(results, path, level=0.95):
     import matplotlib.pyplot as plt
 
     colours = {'naive': '#c9c8c2', 'hac': '#a8a7a0', 'boot': '#6b6a64', 'sn': '#3d3c38', 'lw': '#86b6ef',
-               'ppi++': '#1c5cab', 'ppi++_poly': '#e5813a', 'ppi++_sn': '#8a3fb5', 'oracle': '#1a1a19',
+               'ppi++': '#1c5cab', 'ppi++_poly': '#e5813a', 'ppi++_sn': '#8a3fb5', 'ewc': '#898781', 'ppi++_ewc': '#008300',
+               'oracle': '#1a1a19',
                'ppi++_oracle': '#0b2d5a'}
     ink, muted, grid = '#1a1a19', '#6b6a64', '#e4e3de'
     designs = list(dict.fromkeys(results.design))
@@ -190,7 +196,7 @@ def plot(results, path, level=0.95):
         axes[0, col].set_title(design.replace('_', ' '), fontsize=9, color=ink)
     axes[0, 0].set_ylabel('coverage (%)', fontsize=8, color=ink)
     axes[1, 0].set_ylabel('width / oracle width', fontsize=8, color=ink)
-    fig.text(0.5, 0.005, 'grey: Y_t only; blue, orange, purple: outside data; black and navy: true sd (oracles). '
+    fig.text(0.5, 0.005, 'grey: Y_t only; blue, orange, purple, green: outside data; black and navy: true sd (oracles). '
              'Dashed: nominal 95% (top), oracle width (bottom)', ha='center', fontsize=7, color=muted)
     fig.tight_layout(rect=(0, 0.03, 1, 1))
     path.parent.mkdir(parents=True, exist_ok=True)

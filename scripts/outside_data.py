@@ -25,6 +25,13 @@ with variance the total long-run variance, and N^2 (theta_hat - theta)^2 / int_0
 same Omega-free limit U as inference.self_normalised_ci (on the timeline's own clock instead, the
 outside part, which barely moves, would flatten S over most of [0, 1] and break the limit). With
 lam = 0 it is exactly self_normalised_ci on the preview.
+
+EWC version (ewc_terms=df): on the same two clocks, the increments of S(r) are projected on the first
+df cosines of [0, 1]: Lambda_j = sqrt(2) [sum_i cos(pi j (i - 1/2) / n) psi_in_i + sum_k cos(pi j
+(k - 1/2) / m) psi_out_k]. Each sum is a low-frequency component of its group, so the Lambda_j tend to
+independent N(0, Omega_total) variables, independent of N (theta_hat - theta), and the interval is
+estimate +/- t_df sqrt(mean_j Lambda_j^2) / N, as in inference.ewc_ci (Lazarus et al. 2018). With
+lam = 0 it is exactly ewc_ci on the preview.
 """
 import numpy as np
 from inference import (
@@ -32,6 +39,7 @@ from inference import (
     Interval,
     _normal_interval,
     newey_west_lag,
+    t_critical_value,
 )
 
 # Cross-fitting folds for the self-normalised intervals. With a few long folds, the differences between
@@ -118,17 +126,38 @@ def _self_normalised_interval(estimate, psi, preview, level):
     return Interval(float(estimate), float(scale), float(estimate - half), float(estimate + half))
 
 
-def ppi_ci(y, f, lam=1.0, k=None, level=0.95, self_normalised=False):
+def _ewc_interval(estimate, psi, preview, df, level):
+    """estimate +/- t_df sqrt(mean_j Lambda_j^2) / N with the aligned cosine components of the module
+    docstring; `se` holds sqrt(mean_j Lambda_j^2) / N."""
+    inside, outside = psi[preview], psi[~preview]
+    n, m = len(inside), len(outside)
+    if not isinstance(df, (int, np.integer)) or not 1 <= df < min(n, m):
+        raise ValueError(f'ewc_terms must be an integer with 1 <= df < min(n, m) = {min(n, m)}, got {df}')
+    j = np.arange(1, df + 1)[:, None]
+    components = np.sqrt(2) * (np.cos(np.pi * j * (np.arange(1, n + 1) - 0.5) / n) @ inside
+                               + np.cos(np.pi * j * (np.arange(1, m + 1) - 0.5) / m) @ outside)
+    se = np.sqrt(np.mean(components ** 2)) / len(psi)
+    half = t_critical_value(level, df) * se
+    return Interval(float(estimate), float(se), float(estimate - half), float(estimate + half))
+
+
+def ppi_ci(y, f, lam=1.0, k=None, level=0.95, self_normalised=False, ewc_terms=None):
     """Prediction-powered interval: theta_lam = Y_bar_in + lam (f_bar_out - f_bar_in) (statement 3.2.1).
 
     lam = 1 is PPI, lam = 0 gives back Y_bar and exactly hac_ci on the preview. The predictions f must
     not have been fitted on the same Y_t they predict on the preview (use cross_fit), otherwise
     f_bar_in absorbs the noise of Y_bar. self_normalised=True replaces the Newey-West variance by the
     self-normaliser of the module docstring (k is then unused; lam = 0 gives self_normalised_ci).
+    ewc_terms=df uses the EWC variance with df cosine terms and a Student-t critical value instead
+    (lam = 0 gives ewc_ci with df); it cannot be combined with self_normalised.
     """
+    if self_normalised and ewc_terms is not None:
+        raise ValueError('choose either self_normalised or ewc_terms, not both')
     (y_bar, diff), a, d, k = _ppi_parts(y, f, k)
     psi = a + lam * d
     estimate = y_bar + lam * diff
+    if ewc_terms is not None:
+        return _ewc_interval(estimate, psi, np.isfinite(np.asarray(y, dtype=float)), ewc_terms, level)
     if self_normalised:
         return _self_normalised_interval(estimate, psi, np.isfinite(np.asarray(y, dtype=float)), level)
     return _normal_interval(estimate, np.sqrt(_hac_sum(psi, psi, k)) / len(psi), level)
@@ -149,14 +178,15 @@ def ppi_lambda(y, f, k=None, clip=True):
     return float(np.clip(lam, 0.0, 1.0)) if clip else lam
 
 
-def ppi_plus_ci(y, f, k=None, level=0.95, self_normalised=False):
+def ppi_plus_ci(y, f, k=None, level=0.95, self_normalised=False, ewc_terms=None):
     """PPI++ interval: ppi_ci with the tuned lam of ppi_lambda (statement 3.2.1; PPI++ Example 6.1).
 
     The error in estimating lam is ignored, as in PPI++. lam is clipped to [0, 1] (see ppi_lambda):
     a useless f gives lam = 0, i.e. the preview-only HAC interval (or, with self_normalised=True, the
     preview-only self-normalised interval). lam is always tuned with Newey-West bandwidth k.
     """
-    return ppi_ci(y, f, lam=ppi_lambda(y, f, k), k=k, level=level, self_normalised=self_normalised)
+    return ppi_ci(y, f, lam=ppi_lambda(y, f, k), k=k, level=level, self_normalised=self_normalised,
+                  ewc_terms=ewc_terms)
 
 
 def lynch_wachter_ci(y, x, k=None, level=0.95):
