@@ -30,7 +30,7 @@ def test_writes_every_output(result):
     out_dir, meta = result
     for name in ('y_series.csv', 'intervals.csv', 'conclusion.txt', 'states.csv', 'sensitivity.csv',
                  'sensitivity_summary.csv', 'extreme_dates.csv', 'sensitivity.pdf', 'outside.csv',
-                 'outside_predictor.csv', 'dependence.csv', 'overlap.csv', 'run.json'):
+                 'outside_predictor.csv', 'dependence.csv', 'overlap.csv', 'preview_lengths.csv', 'run.json'):
         assert (out_dir / name).exists(), name
     assert json.loads((out_dir / 'run.json').read_text())['conclusion'] == meta['conclusion']
 
@@ -115,3 +115,12 @@ def test_part0_diagnostics_are_reported(result):
     assert len(overlap) == len(meta['additional'])
     # The dry-run panel links Z to B (corr_zb = 0.3, plus a non-linear part): a clear but partial overlap.
     assert 0.1 < meta['overlap']['median_multiple_corr'] < 0.8 and not meta['overlap']['redundant']
+
+
+def test_shorter_previews_are_reported(result):
+    """Point 21: the last 12, 24 and 60 measured months of the 84 of the dry run, with reliability flags."""
+    out_dir, meta = result
+    table = pd.read_csv(out_dir / 'preview_lengths.csv')
+    assert list(table.measured_months) == [12, 24, 60]
+    assert len(meta['preview_lengths']) == 3
+    assert table.reliable.dtype == bool

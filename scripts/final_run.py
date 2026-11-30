@@ -13,15 +13,19 @@ Steps (all choices from Settings(), nothing tuned here):
   1. panel: months up to the end of the preview only (later months are never read into the analysis);
      Part 0 data rule (feature coverage over the preview, features only);
   2. Y_t on the n = 180 evaluation dates of the preview (pipeline.run);
-  3. Part 0 intervals: main EWC interval, robustness intervals and the reading grid (decision.py);
+  3. Part 0 intervals: main EWC interval, robustness intervals and the reading grid (decision.py), as
+     one-sided 90% lower bounds (Part 0 as amended on 30 November);
+     3b. diagnostics of points 19-20: dependence of Y_t and overlap of Z with B (diagnostics.py);
+     3c. point 21: shorter previews ending at the same date, with reliability flags (preview_length.py);
   4. market states and earlier vs later halves (states.py), self-normalised and HAC (Andrews);
   5. influential dates: block deletion, block jackknife, extreme dates (sensitivity.py);
   6. Part 4 secondary analysis (point 16): f_t from Z imputed from B (impute_z), the network for the
      analysis and linear imputation as a check, on the outside dates (every month before the preview with
      both feature groups, impute_z needing one training window first) and on the preview; self-normalised
      PPI++ with lambda clipped to [0, 1]; plus the plain PPI++ interval with the HAC variance, for reference.
-Outputs (in the output folder): y_series.csv, intervals.csv, conclusion.txt, states.csv, sensitivity.csv,
-sensitivity_summary.csv, extreme_dates.csv, sensitivity.pdf, outside_predictor.csv, outside.csv, run.json.
+Outputs (in the output folder): y_series.csv, intervals.csv, conclusion.txt, dependence.csv, overlap.csv,
+preview_lengths.csv, states.csv, sensitivity.csv, sensitivity_summary.csv, extreme_dates.csv, sensitivity.pdf,
+outside_predictor.csv, outside.csv, run.json.
 """
 import argparse
 import json
@@ -38,6 +42,7 @@ from impute_z import MLP, LinearImputer, imputed_predictor
 from level2 import add_months
 from outside_data import ppi_lambda, ppi_plus_ci
 from pipeline import by_month, load_data, run, select_features
+from preview_length import preview_table
 from sensitivity import METHODS as SENSITIVITY_METHODS
 from sensitivity import block_deletion, extreme_dates, plot, summary
 from states import halves, market_volatility, state_means, volatility_states
@@ -156,6 +161,11 @@ def final_run(panel, baseline, additional, settings, out_dir, source):
     overlap.to_csv(out_dir / 'overlap.csv', index=False)
     overlap_reading = overlap_summary(overlap)
 
+    # 3c. Part 0 point 21: shorter previews ending at the same date (the last n measured months of this
+    # run), flagged reliable from the synthetic minimum months for the dependence estimated in 3b.
+    previews = preview_table(y.to_numpy(), out.yyyymm.to_numpy(), settings, dependence['ratio_ewc'])
+    previews.to_csv(out_dir / 'preview_lengths.csv', index=False)
+
     # 4. Market states (threshold from the months before the preview) and halves of the preview.
     labels, threshold = volatility_states(market_volatility(panel), settings.preview_start)
     state = labels.reindex(out.yyyymm).to_numpy()
@@ -189,13 +199,19 @@ def final_run(panel, baseline, additional, settings, out_dir, source):
             'baseline': baseline, 'additional': additional, 'dropped_features': dropped,
             'outside_start': start, 'volatility_threshold': threshold, 'conclusion': conclusion,
             'dependence': dependence, 'overlap': overlap_reading,
+            'preview_lengths': previews.to_dict(orient='records'),
             'outside': details, 'seconds': round(time.time() - started, 1)}
-    (out_dir / 'run.json').write_text(json.dumps(meta, indent=2))
-    _print(report, conclusion, outside, details, settings, out_dir, dependence, overlap_reading)
+    (out_dir / 'run.json').write_text(json.dumps(meta, indent=2, default=_json_default))
+    _print(report, conclusion, outside, details, settings, out_dir, dependence, overlap_reading, previews)
     return meta
 
 
-def _print(report, conclusion, outside, details, settings, out_dir, dependence, overlap):
+def _json_default(value):
+    """numpy scalars (e.g. the yyyymm of the preview table) as plain Python numbers in run.json."""
+    return value.item() if isinstance(value, np.generic) else str(value)
+
+
+def _print(report, conclusion, outside, details, settings, out_dir, dependence, overlap, previews):
     kind = 'one-sided lower bounds' if settings.sided == 'lower' else 'two-sided intervals'
     print(f'\n{settings.confidence:.0%} {kind} for theta* = E[Y_t], n = {details["n"]} preview dates '
           f'(Part 4 and diagnostics: two-sided {settings.two_sided_level:.0%})')
@@ -207,6 +223,11 @@ def _print(report, conclusion, outside, details, settings, out_dir, dependence, 
           f'{dependence["regime"]}, {dependence["reading"]}')
     print(f'Overlap of Z with B (point 20): median multiple correlation {overlap["median_multiple_corr"]:.2f}, '
           f'max {overlap["max_multiple_corr"]:.2f}: {overlap["reading"]}')
+    print('Shorter previews (point 21), same end date, one-sided bounds:')
+    for row in previews.itertuples():
+        status = 'reliable' if row.reliable else 'not reliable'
+        print(f'  {row.preview_years:4.1f} years ({row.measured_months:3d} measured months): EWC {row.ewc_low:.5f}, '
+              f'self-normalised {row.self_norm_low:.5f}: {row.decision} ({status})')
     print(f'\nPart 4 (secondary), m = {details["m"]} outside dates from {details["first_outside_date"]}')
     for row in outside.itertuples():
         print(f'  {row.method:47s} ({row.role:10s}) [{row.low:.5f}, {row.high:.5f}]  width {row.width:.5f}  '

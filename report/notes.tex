@@ -101,6 +101,7 @@ was not used for any of these choices.
 \multicolumn{4}{@{}l}{\emph{Diagnostics of the final run (added 30 Nov.)}} \\
 19 & Dependence of $Y_t$ & $R = \hat\Omega_{\text{EWC}}/\hat\gamma_0$: weak if $R \le 2$, moderate if $\le 7$, strong above (then more weight to the self-normalised bound) & \code{diagnostics.py} \\
 20 & Overlap of $Z$ with $B$ & multiple correlation of each $Z$ with all $B$ (preview, features only); median above 0.8 means $Z$ largely duplicates $B$ & \code{diagnostics.py} \\
+21 & Shorter previews & 6, 7, 10, 15 years (last 12, 24, 60, 120 measured months, same end); reliable from 48, 90 or 180 months for $R \le 2$, 4 or 7, never above & \code{preview\_length.py} \\
 \bottomrule
 \end{tabular}
 \caption{Part~0 choices, confirmed on 18 November 2026; point 16 fixed by Victor on 23 November 2026;
@@ -156,6 +157,38 @@ study S5 shows that the value of $Z$ falls quickly when $Z$ duplicates $B$ (half
 rank-normalised preview stock-months where it is present; features only, no return. Reading: a median
 above 0.8 means $Z$ largely duplicates $B$, which can explain a ``do not buy''. On the dry-run panel
 ($\texttt{corr\_zb} = 0.3$ plus a non-linear part): $R = 0.72$ (weak), median multiple correlation 0.24.
+
+\paragraph{Point 21: shorter previews (added 30 November 2026, before the final run).}
+The tutors asked how short a preview can be and still give a reliable interval, on synthetic data, and
+what the real data would say with previews of a few years. A preview of $T$ years is $\ell = 5$ years of
+training (point 2, unchanged) followed by $T - 5$ years of measured months. Previews that end at the same
+date (December 2019) have exactly the same $Y_t$ on their measured months, since each month only uses the 60
+months before it, so the final run recomputes the Part~0 bounds on the last 12, 24, 60 and 120 measured
+months of the main run (previews of 6, 7, 10 and 15 years), with the features of the main run. The main
+conclusion stays the one of the full 20-year preview; the shorter previews show from when it would hold.
+\emph{Reliability, from the synthetic study} (\code{scripts/preview\_length.py}, Level~1, AR(1) with
+volatility regimes and $t_5$ shocks, 2000 series per cell, all with the one-sided 90\% rule): a length is
+reliable if the main bound keeps a coverage of at least 88.5\% (false buys at most 11.5\% for a 10\% target)
+from that many measured months on, in the design whose $\Omega/\gamma_0$ is the smallest at least as large
+as the $R$ estimated on the real data (point 19).
+\begin{center}
+\small
+\begin{tabular}{@{}lrrrrrrrrr@{}}
+\toprule
+ & \multicolumn{9}{c}{coverage (\%) of the one-sided 90\% EWC bound, by measured months} \\
+$\Omega/\gamma_0$ & 12 & 24 & 36 & 48 & 60 & 90 & 120 & 180 & 240 \\
+\midrule
+2 & 82.2 & 85.9 & 88.4 & 88.6 & 88.8 & 89.9 & 89.6 & 89.8 & 89.8 \\
+4 & 73.7 & 81.2 & 85.0 & 86.1 & 86.6 & 88.6 & 89.1 & 89.5 & 89.6 \\
+7 & 68.3 & 75.6 & 80.0 & 82.4 & 84.0 & 87.2 & 88.0 & 88.8 & 89.4 \\
+\bottomrule
+\end{tabular}
+\end{center}
+Minimum measured months: 48 (preview of 9 years) if $R \le 2$, 90 (12.5 years) if $R \le 4$, 180 (20 years,
+our preview) if $R \le 7$, none above. The self-normalised bound needs about as many months, the naive and
+HAC bounds never reach 88.5\% once $\Omega/\gamma_0 \ge 4$. On the dry-run panel ($R = 0.72$) the table already
+shows why the flag matters: the 6-year preview says ``$Z$ has value'' but is flagged not reliable, and the
+7- and 10-year previews do not confirm it.
 
 \paragraph{Why these choices.}
 \begin{itemize}[nosep]
@@ -2790,7 +2823,7 @@ Part & Content & Status \\
 0 & Design choices (\code{config.py}) & fixed, amended 30 Nov.\ (Tab.~\ref{tab:config}) \\
 1 & Rolling ridge pipeline (\code{pipeline.py}) & done, tested on synthetic data \\
   & Synthetic panel generator (\code{synthetic.py}) & done, checked \\
-  & Test suite (\code{tests/}, \code{pixi run test}) & done, 430 tests \\
+  & Test suite (\code{tests/}, \code{pixi run test}) & done, 436 tests \\
   & Level 1 $Y_t$ simulator (\code{simulate\_y.py}) & done, checked \\
 2 & Naive CLT and HAC intervals (\code{inference.py}) & done, tested \\
   & Level 1 coverage study (\code{coverage.py}) & done (Section~\ref{sec:level1-results}) \\
@@ -3088,6 +3121,10 @@ Part~0 points 19--20 added before the final run (after Table~\ref{tab:config}): 
 \code{scripts/diagnostics.py} (dependence of $Y_t$ with the EWC ratio and its regimes; overlap of $Z$ with
 $B$, features only), called by \code{final\_run.py}, which writes \code{dependence.csv} and
 \code{overlap.csv} and prints both readings; 10 new tests (430 in total).
+Part~0 point 21 (shorter previews) added before the final run: synthetic study
+\code{scripts/preview\_length.py} with the one-sided 90\% rule (minimum measured months 48, 90, 180 for
+$\Omega/\gamma_0 = 2, 4, 7$), and the final run's table of previews of 6, 7, 10, 15 and 20 years
+(\code{preview\_lengths.csv}); 6 new tests (436 in total).
 
 \subsection*{Next tasks}
 \label{sec:next}
