@@ -2018,6 +2018,7 @@ little gain; the hand-written gradients are checked against finite differences i
 \code{tests/test\_impute\_z.py}. Swapping in PyTorch only means rewriting \code{MLP.fit} and \code{predict}.
 
 \subsection{Level 3: varying the knobs}
+\label{sec:level3}
 The same machinery answers the two outcomes of the statement (Section 4):
 \begin{itemize}[nosep]
   \item \emph{Preview-budget frontier}: vary the preview length and record, for each method, whether
@@ -2235,6 +2236,317 @@ non-linear link (200 panels). Right: the same with the dimensions of the real da
 \end{itemize}
 
 \clearpage
+%======================================================================
+\section{Research questions for the final report}
+\label{sec:research-questions}
+%======================================================================
+\emph{Draft (Brandon, 24 November), to be agreed by the group before the final run.}
+
+The two kinds of data answer different questions. Synthetic data have a known $\theta^*$, so we can
+vary any choice freely and measure what it does to coverage, width and decisions: that is where we look
+for the boundaries of our methods. Real data have no known truth and are used once
+(Table~\ref{tab:config}, point 18). Every real-data question below is written down, with its reading
+rule, \emph{before} the run. A choice changed after seeing the real results would bias the interval
+(the selection problem of Part~0), so we report any later analysis as exploratory.
+
+\subsection{Synthetic studies: where are the boundaries?}
+These extend Level~3 (Section~\ref{sec:level3}). Each one is a sweep over one knob, scored on coverage,
+width relative to the true-variance interval, and the decision (``buy'' if the lower bound is above 0).
+Level~1.5 gives the exact $\theta$ and $\Omega$ and is fast; Level~2 checks the full pipeline.
+\begin{enumerate}[label=S\arabic*., leftmargin=*, itemsep=0.3em]
+  \item \emph{How long must the preview be?} (the statement's preview-budget frontier). Vary the number of
+    evaluation dates $n$ from 60 to 360 and record coverage, width and the chance of buying when $Z$
+    has value (power). Output: the shortest preview at which EWC with $\nu = 8$ covers within 2 points of
+    95\% and detects a $\theta$ of realistic size with probability 80\%. It tells a fund how much preview
+    to ask a data vendor for.
+  \item \emph{How long should the training window $\ell$ be?} With a fixed preview, a longer $\ell$
+    gives better fits (larger $\theta^*$) and less dependence from overlapping windows
+    (Section~\ref{sec:level2-results}: $\Omega/\gamma_0$ 1.31, 1.21, 1.01 for $\ell$ = 24, 60, 120), but
+    fewer evaluation dates. Sweep $\ell \in \{24, 36, 60, 120\}$ at a 240-month preview and find the
+    $\ell$ that maximises power at correct coverage.
+  \item \emph{Which confidence level?} Under the null ($\theta^* \le 0$) the rule ``buy if the lower bound
+    is above 0'' buys at most $(1 - \text{level})/2$ of the time for a calibrated interval: 10\%, 5\%,
+    2.5\% and 0.5\% at the 80, 90, 95 and 99\% levels. Lower levels buy valuable data more often. Measure
+    both rates for every method at the four levels (null design: \code{signal\_scale} $= 0$), and
+    check that dependence inflates the false-buy rate of naive and HAC well above these targets. This
+    turns the level into a cost trade-off a fund can choose. (Self-normalisation needs its 80\% critical
+    value, obtained by simulating its limit law.)
+  \item \emph{How small a $\theta$ can we detect?} Power against $\theta / \operatorname{sd}(Y_t)$ at
+    $n = 180$, using \code{signal\_scale}; Level~1.5 gives $\theta$ exactly.
+  \item \emph{How redundant can $Z$ be?} Vary \code{corr\_zb} (linear overlap with $B$) and
+    \code{corr\_zb\_nonlinear}. Level~1.5 gives the exact fall of $\theta$
+    (Section~\ref{sec:level15}); Level~2 shows whether ridge still finds the remaining value.
+  \item \emph{How much dependence can each method take?} A continuous version of
+    Figure~\ref{fig:final-ladder}: coverage against $\Omega/\gamma_0$, sweeping persistence and signal
+    strength in Level~1.5. Output: the $\Omega/\gamma_0$ at which each method drops below 90\%.
+  \item \emph{Stress tests:} fat tails (\code{tail\_df}), more missing $Z$, more noise features, higher
+    costs, and the utility (log against exponential, risk aversion). Does any of them break EWC?
+  \item \emph{Can the methods be made more effective?} The $\nu$ of EWC as a function of $n$ (a rule
+    against a fixed 8); outside data with stronger predictors (Part~4); a fixed-smoothing variance inside
+    PPI++.
+\end{enumerate}
+
+\subsection{Synthetic studies: results}
+\label{sec:boundary-results}
+\code{scripts/boundaries.py} runs the studies (\code{pixi run python scripts/boundaries.py STUDY}, with
+STUDY one of \code{preview}, \code{dependence}, \code{redundancy}, \code{level}, \code{window},
+\code{stress}) and saves \code{data/results/boundaries\_<study>.csv}; \code{scripts/boundary\_figures.py}
+draws the figures in the style of Section~\ref{sec:report-figures}. Every study scores the Part~0
+intervals (EWC $\nu = 8$, self-normalised, HAC Andrews, block bootstrap, naive), the HAC rule and the
+true-variance benchmark on the same series. No real data are used.
+
+\paragraph{One simulation gives every $\theta$.} All our intervals move with the data: adding $c$ to a
+series adds $c$ to both bounds (checked for every method in \code{tests/test\_boundaries.py}). At Level~1,
+where $\theta$ does not change the dependence, we therefore simulate at $\theta = 0$ only. There every buy
+is a false buy, and the buy rate at any $\theta$ is the share of lower bounds above $-\theta$. The
+\emph{smallest detectable effect} is the $\theta$ bought with probability 80\%: minus the 20\% quantile
+of the lower bounds.
+
+\paragraph{Self-normalised interval at 80\%.} Its critical value is not tabulated. We simulated its limit
+law (400\,000 Brownian paths of 2000 steps): 14.97 (se 0.05). The same run gives 28.24, 45.35 and 99.56
+for the tabulated 28.31, 45.40 and 99.76, so the simulation is accurate to about 0.3\%.
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{@{}lp{7.2cm}p{4.3cm}@{}}
+\toprule
+Study & Answer (synthetic) & Used for \\
+\midrule
+S1, S4 preview & EWC covers 94--96\% from $n = 90$ on, even with strong dependence. At $n = 180$ it
+  detects (80\% of the time) effects of 0.23--0.46 sd($Y_t$), depending on dependence; doubling the
+  preview lowers this by about 30\%. & R1: what a ``no'' rules out; the preview a fund needs \\
+S6 dependence & EWC stays above 90\% up to $\Omega/\gamma_0 \approx 19$ with short memory, but only up
+  to about 7 with long memory. HAC and the bootstrap fail far earlier. & R2, R3: when to trust which
+  interval \\
+S3 level & EWC's false-buy rate equals the target $(1 - \text{level})/2$ at every level. Under dependence HAC buys
+  falsely 1.4--4 times too often, the naive interval 3--20 times. Going from 95\% to 80\% doubles the chance of buying a
+  $0.2$ sd effect (27\% to 54\%) at the price of 10\% false buys instead of 2.5\%. & Decision (i): the
+  level; R8 \\
+S2 window & With a strong $Z$ the window hardly matters. With a weak $Z$, $\ell = 24$ finds it 12\% of the
+  time and $\ell = 60$ 41\%; $\ell = 120$ gains nothing (39\%), because it leaves fewer evaluation
+  months. With a drifting payoff, long windows cost coverage (84\% at $\ell = 120$). & Supports
+  $\ell = 60$ (Part~0 point 2); R8 \\
+S5 redundancy & The value of $Z$ falls fast with its overlap with $B$ (half lost at correlation 0.6), and
+  the pipeline loses more than the exact theory (nothing left at 0.9, against 14\%). A weak, redundant
+  $Z$ is rarely detected. & R7 \\
+S7 stress & Fat tails, 50\% missing $Z$, the real-data dimensions and 30 bp costs: EWC covers 90--94\%
+  in every case. Missing $Z$ halves $\theta^*$; the real dimensions add dependence ($\Omega/\gamma_0$
+  1.43). & Trust in R1 at the real dimensions \\
+\bottomrule
+\end{tabular}
+\caption{The boundary studies in one line each.}
+\label{tab:boundaries}
+\end{table}
+
+\paragraph{S1 and S4: how long must the preview be?} (Figure~\ref{fig:boundary-preview}, Level~1,
+2000 series per cell, sd($Y_t$) $= \sigma$.)
+\begin{itemize}[nosep]
+  \item \emph{Coverage.} EWC with $\nu = 8$ covers 94--96\% at every $n$ from 36 to 360 under mild
+    dependence (AR 0.3, regimes, $t_5$). Under strong dependence (AR 0.6) it needs about 90 months: 89\%
+    at $n = 36$, 93\% at 60, 94--96\% from 90 on. HAC (Andrews) improves only slowly with $n$ (81\% at
+    36, 92.5\% at 360), and the naive interval does not improve at all (66--68\%): more data do not fix a
+    wrong variance.
+  \item \emph{Power.} At $n = 180$ the main interval detects, 80\% of the time, an effect of
+    $0.23\sigma$ with independent months, $0.31\sigma$ under mild and $0.46\sigma$ under strong
+    dependence. It falls like $1/\sqrt n$: $0.41$, $0.52$, $0.70\sigma$ at $n = 60$ and $0.17$,
+    $0.22$, $0.33\sigma$ at $n = 360$.
+  \item \emph{For the real data (R1).} If the real EWC interval contains 0, this says which effects we
+    could still have missed: anything below about a third of sd($Y_t$) is not reliably detected with
+    180 months. For a fund, it prices the preview: 5 years of evaluation ($n = 60$, i.e.\ a 10-year
+    preview once the 60-month training window is taken out) instead of 15 makes the smallest detectable
+    effect 1.5--1.8 times larger. Level~1 has no training window; how the window and $n$ trade off
+    inside a fixed preview is S2.
+\end{itemize}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{figures/final/boundary_preview.pdf}
+\caption{S1 and S4 (Level~1). Left and middle: coverage against the number of evaluation months $n$ under
+mild and strong dependence; the grey band is $95\% \pm 2$ Monte Carlo se. Right: the smallest $\theta$
+(in units of sd($Y_t$)) that the main interval detects 80\% of the time, for three dependence designs.}
+\label{fig:boundary-preview}
+\end{figure}
+
+\paragraph{S6: how much dependence can each method take?} (Figure~\ref{fig:boundary-dependence}, $n =
+180$, 2000 series per point, exact $\Omega/\gamma_0$.)
+\begin{itemize}[nosep]
+  \item \emph{Level~1} (AR($\phi$) with regimes and $t_5$ shocks; $\phi$ from 0 to 0.9). Coverage first
+    drops below 90\% at $\Omega/\gamma_0 \approx 1.5$ for the naive interval, 4 for HAC with the rule
+    bandwidth, 7 for HAC (Andrews) and the bootstrap, and 19 for EWC (89.9\%); self-normalisation stays
+    at 91\% there.
+  \item \emph{Level~1.5} (persistent VAR features, strong signal; feature persistence from 0.5 to 0.98).
+    Everything fails earlier: naive and HAC at $\Omega/\gamma_0 \approx 2$, the bootstrap at 4, EWC at 7
+    (89\%; 75\% at 17), self-normalisation at 11 (87\%).
+  \item \emph{Why the two differ.} The same ratio hides different memory. At Level~1 the autocorrelations
+    decay like $\phi^k$ (half-life of 6.6 months at $\phi = 0.9$); at Level~1.5 like $a^{2k}$ in the
+    feature persistence $a$ (half-life of 17 months at $a = 0.98$). Long memory spreads the variance over
+    frequencies below the 8 cosines of EWC, so the estimate misses part of it. The ratio alone does not
+    say whether an interval can be trusted: how slowly the dependence decays matters too.
+  \item \emph{For the real data (R2, R3).} If the real $Y_t$ shows little autocorrelation, all methods
+    should agree, and a disagreement points to long memory that 180 months cannot reveal. If the robust
+    intervals (EWC, self-normalised) contain 0 but naive or HAC do not, the synthetic evidence says to
+    believe the robust ones.
+\end{itemize}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{figures/final/boundary_dependence.pdf}
+\caption{S6. Coverage at $n = 180$ against the exact dependence ratio $\Omega/\gamma_0$ (log scale). Left:
+Level~1, short memory. Right: Level~1.5, long memory. The dotted line marks 90\%.}
+\label{fig:boundary-dependence}
+\end{figure}
+
+\paragraph{S3: which confidence level?} (Figure~\ref{fig:boundary-level}; Level~1 at $n = 180$, 2000
+series; Level~2 the 500 saved pipeline series per design, plus 500 panels where $Z$ is worthless.)
+\begin{itemize}[nosep]
+  \item \emph{False buys} (Level~1, $\theta = 0$, AR 0.6). EWC buys 10.5, 5.1, 2.8 and 0.6\% of the time
+    at the 80, 90, 95 and 99\% levels: the target $(1 - \text{level})/2$ in every case, as does
+    self-normalisation. HAC (Andrews) buys 14.2, 9.0, 4.6, 2.1\%, the bootstrap 13.3, 7.6, 4.6, 1.8\%
+    and the naive interval 27.7, 21.7, 17.0, 10.2\%. Without dependence every method is on target.
+  \item \emph{Correct buys} (Level~1, $\theta = 0.2\sigma$). With EWC, 54, 39, 27 and 9\% under AR 0.6,
+    and 90, 81, 67 and 34\% for i.i.d.\ months. The extra ``power'' of naive and HAC is the same
+    excess that makes their false buys too frequent, so it is not real power. Robustness has a price: for
+    i.i.d.\ months EWC buys 67\% against 78\% for the true-variance interval at 95\%, the cost of its
+    Student-$t_8$ critical value (2.31 instead of 1.96).
+  \item \emph{The pipeline} (Level~2). With a drifting payoff (\emph{signal\_1}, $\Omega/\gamma_0
+    \approx 10$), EWC buys 77, 62, 47 and 23\% of the time. With the default panel, all methods buy
+    almost always: the default $Z$ is large ($\theta^* \approx 0.5$ sd($Y_t$)).
+  \item \emph{Worthless $Z$ is harmful, not neutral.} With \code{signal\_scale} $= 0$ the pipeline's
+    $\theta^* = -0.00061$: ridge fits noise in $Z$, and the extra trades cost money. No method buys at
+    any level (500 panels). Our false-buy risk is at its largest when $Z$ is worth nearly 0, not when it
+    is worthless.
+  \item \emph{For the decision (i) and R8.} The level sets the false-buy rate directly and calibration
+    holds at every level, so changing it is a cost choice, not a statistical one. Going from 95\% to
+    80\% roughly doubles the chance of buying a modest effect, at a false-buy rate of 10\% instead of
+    2.5\%. If the group changes it, it must do so before the run.
+\end{itemize}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{figures/final/boundary_level.pdf}
+\caption{S3. Buy rate (lower bound above 0) against the confidence level, $n = 180$. Left: $\theta = 0$,
+so every buy is false; the dashed line is the target $(1 - \text{level})/2$, on which EWC and the
+self-normalised interval lie. Middle: $\theta = 0.2$ sd($Y_t$), every buy is correct (Level~1, AR 0.6,
+regimes, $t_5$). Right: the pipeline's $Y_t$ with a drifting payoff of $Z$ (Level~2, $\theta^* > 0$).}
+\label{fig:boundary-level}
+\end{figure}
+
+\paragraph{S2: how long should the training window be?} (Figure~\ref{fig:boundary-window}; preview fixed
+at 2000--2019, so $n = 240 - \ell$; 300 panels per cell, $\theta^*(\ell)$ from an oracle run of 40 panels
+of 1000 months for each $\ell$.)
+\begin{itemize}[nosep]
+  \item \emph{$\theta^*$ depends on $\ell$}, because a longer window fits better: from 0.0040 to 0.0045
+    for the default $Z$ ($\ell$ = 24 to 120), and from 0.0004 to 0.0011 for a $Z$ half as strong. The
+    value of $Z$ is a property of $Z$ \emph{and} of the pipeline that uses it.
+  \item \emph{Power.} For the default $Z$ every window buys every time. For the weak $Z$, EWC buys 12,
+    25, 41 and 39\% of the time at $\ell$ = 24, 36, 60, 120: a short window hides a weak signal, and
+    beyond 60 months the better fit is cancelled by the shorter evaluation period.
+  \item \emph{Coverage.} EWC covers 91.7--94\% for the default and weak $Z$ at every $\ell$. With a drifting
+    payoff ($\Omega/\gamma_0$ 8.6--10) it falls from 92\% at $\ell = 24$ to 84\% at $\ell = 120$:
+    a long window leaves only 120 months to average out long memory.
+  \item \emph{For the real data.} $\ell = 60$ (Part~0 point 2) is close to the best choice in every
+    design, which supports it after the fact. If the group adds R8, $Y_t$ for $\ell$ = 36 and 120 shows
+    how much the real $\theta^*$ depends on the window.
+\end{itemize}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{figures/final/boundary_window.pdf}
+\caption{S2 (Level~2). Against the training window $\ell$ (the dotted line is our $\ell = 60$), for the
+default panel, a $Z$ half as strong and a drifting payoff of $Z$: the oracle $\theta^*$ (bars: 95\%
+interval of the oracle), the dependence $\Omega/\gamma_0$ of $Y_t$, and the coverage and buy rate of EWC.}
+\label{fig:boundary-window}
+\end{figure}
+
+\paragraph{S5: how redundant can $Z$ be?} (Figure~\ref{fig:boundary-redundancy}; Level~1.5 exact, with
+the two signals of each group of the synthetic panel; Level~2 oracle $\theta^*$ at four correlations.)
+\begin{itemize}[nosep]
+  \item \emph{The value of $Z$ falls fast with its overlap with $B$.} Exactly (Level~1.5), $\theta$ keeps
+    82, 52 and 14\% of its value at correlations 0.3, 0.6 and 0.9. Only the part of $Z$ that $B$ does
+    not already predict is new.
+  \item \emph{The pipeline loses more.} Its $\theta^*$ keeps 78, 41 and 0\% (0.00002, se 0.00001, at
+    0.9). The small remaining signal is not worth the noise of estimating twice as many coefficients.
+  \item \emph{Detection.} With a calibrated interval at $n = 180$, a full-strength $Z$ is found almost
+    always up to a correlation of 0.8. At half strength the chance falls from 99\% (no overlap) to 69\%
+    (0.8); at a quarter of its strength it is 54\% even without overlap.
+  \item \emph{For the real data (R7).} How well $B$ predicts $Z$ (the network imputation of Part~4)
+    measures this overlap. A high overlap would explain a small or zero $\theta^*$ without $Z$ being
+    useless on its own.
+\end{itemize}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{figures/final/boundary_redundancy.pdf}
+\caption{S5. Left: the value of $Z$ against its correlation $c$ with the baseline features, relative to
+$c = 0$: exact (Level~1.5) and the pipeline's oracle $\theta^*$ (Level~2, bars: 95\% interval). Right: the
+chance that a calibrated interval buys at $n = 180$, for $Z$ at full, half and a quarter of its
+strength (exact), and for the pipeline (from the oracle's rough $\Omega$).}
+\label{fig:boundary-redundancy}
+\end{figure}
+
+\paragraph{S7: stress tests.} (Figure~\ref{fig:boundary-stress}; each design changes one thing in the
+default panel; 300 panels each, the default 500.)
+\begin{itemize}[nosep]
+  \item \emph{Nothing breaks EWC:} it covers 93.8\% in the default panel, 93.0\% with $t_5$ shocks,
+    94.3\% with 50\% of $Z$ missing, 90.3\% at the real-data dimensions (500 stocks, 45 baseline and 26
+    additional features, 30\% of $Z$ missing) and 93.0\% with 30 bp costs. Its width is 0.99--1.08 of
+    the true-variance width.
+  \item \emph{The real dimensions are the hardest case.} More features mean more estimation error that
+    persists across overlapping windows: $\Omega/\gamma_0$ rises to 1.43. Naive, HAC and the bootstrap
+    cover 89--90\%, self-normalisation 93\%.
+  \item \emph{What changes $\theta^*$:} missing $Z$ halves it (0.0021), the real dimensions lower it by a
+    fifth (0.0034), 30 bp costs by 13\% (0.0037); fat tails leave it unchanged.
+  \item \emph{For the real data (R1).} The main interval keeps about 90\% coverage or better at the
+    dimensions of our data, so its conclusion can be read at face value; the robustness intervals
+    are slightly less reliable there.
+\end{itemize}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{figures/final/boundary_stress.pdf}
+\caption{S7 (Level~2, $n = 180$). Coverage (bars: 95\% Monte Carlo interval) and width relative to the
+true-variance interval, when one thing in the default panel changes. Below each design: its oracle
+$\theta^*$ and the dependence $\Omega/\gamma_0$ of its $Y_t$.}
+\label{fig:boundary-stress}
+\end{figure}
+
+\subsection{Real-data questions, fixed before the run}
+Each question names what the synthetic studies predict, how we read the answer, and the output of
+\code{final\_run.py} that answers it (Section~\ref{sec:final-run}).
+\begin{enumerate}[label=R\arabic*., leftmargin=*, itemsep=0.3em]
+  \item \emph{Does $Z$ add value?} Main answer: the EWC interval and the decision ($\nu = 8$, 95\%).
+    The synthetic studies give it 83--95\% coverage in every scenario, so a lower bound above 0 is
+    evidence (\code{intervals.csv}, \code{conclusion.txt}).
+  \item \emph{Does the answer depend on the method?} The reading grid (Section~\ref{sec:synthesis}).
+    Under dependence naive and HAC are too narrow, so ``only naive or HAC say yes'' is not evidence.
+  \item \emph{How dependent is the real $Y_t$, and which synthetic scenario does it resemble?}
+    Autocorrelations of $Y_t$ and an estimate of $\Omega/\gamma_0$ place the real series on the
+    dependence ladder (Figure~\ref{fig:final-ladder}), which says how far the synthetic evidence
+    carries over. A series of 180 dates underestimates long memory (Section~\ref{sec:level2-results}), so
+    this is a lower bound. \emph{Not yet in \code{final\_run.py}}: add it before the run, or compute it
+    afterwards from \code{y\_series.csv} as a descriptive check.
+  \item \emph{Does the value of $Z$ change with the market?} Calm against volatile months and earlier
+    against later years (\code{states.csv}, Part~5). A changing payoff is exactly what makes $Y_t$
+    dependent at Level~2.
+  \item \emph{Is the result driven by a few months?} Deletion of 12-month blocks, the jackknife and the
+    extreme dates (\code{sensitivity.csv}, \code{extreme\_dates.csv}).
+  \item \emph{Do the months before the preview help?} Self-normalised PPI++ with $Z$ imputed from $B$
+    (\code{outside.csv}, point 16). Prediction from Level~2 at the real dimensions: narrower than
+    self-normalisation, not narrower than EWC.
+  \item \emph{Is $Z$ redundant with $B$?} How well the network predicts $Z$ from $B$ measures the
+    overlap that lowers $\theta$ in Level~1.5. To check: whether \code{final\_run.py} saves that fit.
+  \item \emph{How sensitive is the answer to the level and the window?} Only if the group adds them to
+    the run beforehand, as robustness that never changes the decision: the EWC interval at 80, 90 and
+    99\% (no new run of the pipeline needed), and $Y_t$ for $\ell$ = 36 and 120 (two more pipeline
+    runs). S2 and S3 say how to read them.
+\end{enumerate}
+
+\paragraph{To decide as a group before the run.} (i) Keep 95\% as the main level, or change it from
+S3's trade-off: a Part~0 change, possible only now. (ii) Add R3, R7 and R8 to \code{final\_run.py}
+(Victor's script), or leave them as descriptive checks afterwards. (iii) Run the real data before or
+after S1--S8; S1--S3 bear on (i) and (ii).
+
 %======================================================================
 \section{The final run on real data}
 \label{sec:final-run}

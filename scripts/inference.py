@@ -215,8 +215,10 @@ def bootstrap_ci(y, block_length=None, k=None, n_boot=999, level=0.95, seed=0):
 
 
 # Quantiles of U = W(1)^2 / int_0^1 (W(r) - r W(1))^2 dr, W a standard Brownian motion (Lobato 2001,
-# Table 1; Shao 2010). Checked by simulation in tests/test_inference.py.
-SELF_NORMALISED_CRITICAL = {0.90: 28.31, 0.95: 45.40, 0.99: 99.76}
+# Table 1; Shao 2010). Checked by simulation in tests/test_inference.py. The 80% value is not in the
+# table: simulated with 400,000 paths of 2000 steps (se 0.05), the same run giving 28.24, 45.35 and 99.56
+# for the tabulated levels. It serves the confidence-level study of boundaries.py only.
+SELF_NORMALISED_CRITICAL = {0.80: 14.97, 0.90: 28.31, 0.95: 45.40, 0.99: 99.76}
 
 
 def self_normalised_ci(y, level=0.95):

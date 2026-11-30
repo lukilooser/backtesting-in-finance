@@ -195,7 +195,7 @@ def test_self_normalised_critical_values_match_the_brownian_limit():
         bridge = w - np.arange(1, 1001) / 1000 * w[:, -1:]
         draws.append(w[:, -1] ** 2 / (bridge ** 2).mean(axis=1))
     u = np.concatenate(draws)
-    for level, rel in [(0.90, 0.05), (0.95, 0.06), (0.99, 0.12)]:
+    for level, rel in [(0.80, 0.05), (0.90, 0.05), (0.95, 0.06), (0.99, 0.12)]:
         assert np.quantile(u, level) == pytest.approx(SELF_NORMALISED_CRITICAL[level], rel=rel)
 
 
@@ -212,7 +212,7 @@ def test_self_normalised_edge_cases():
     assert self_normalised_ci(Y, level=0.99).width > self_normalised_ci(Y).width > self_normalised_ci(
         Y, level=0.90).width
     with pytest.raises(ValueError):
-        self_normalised_ci(Y, level=0.8)   # only the tabulated levels
+        self_normalised_ci(Y, level=0.85)   # only the levels with a critical value
 
 
 def test_influence_ci_reproduces_the_mean_intervals():
