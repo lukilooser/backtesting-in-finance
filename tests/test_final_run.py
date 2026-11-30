@@ -30,7 +30,7 @@ def test_writes_every_output(result):
     out_dir, meta = result
     for name in ('y_series.csv', 'intervals.csv', 'conclusion.txt', 'states.csv', 'sensitivity.csv',
                  'sensitivity_summary.csv', 'extreme_dates.csv', 'sensitivity.pdf', 'outside.csv',
-                 'outside_predictor.csv', 'run.json'):
+                 'outside_predictor.csv', 'dependence.csv', 'overlap.csv', 'run.json'):
         assert (out_dir / name).exists(), name
     assert json.loads((out_dir / 'run.json').read_text())['conclusion'] == meta['conclusion']
 
@@ -103,3 +103,15 @@ def test_a_mode_is_required(monkeypatch):
     monkeypatch.setattr(sys, 'argv', ['final_run.py'])
     with pytest.raises(SystemExit):
         final_run.main()
+
+
+def test_part0_diagnostics_are_reported(result):
+    """Points 19-20: the dependence of Y_t and the overlap of Z with B, with the readings fixed in Part 0."""
+    out_dir, meta = result
+    assert meta['dependence']['regime'] in ('weak', 'moderate', 'strong')
+    assert meta['dependence']['ratio_ewc'] > 0
+    overlap = pd.read_csv(out_dir / 'overlap.csv')
+    assert list(overlap.columns) == ['feature', 'present', 'multiple_corr']
+    assert len(overlap) == len(meta['additional'])
+    # The dry-run panel links Z to B (corr_zb = 0.3, plus a non-linear part): a clear but partial overlap.
+    assert 0.1 < meta['overlap']['median_multiple_corr'] < 0.8 and not meta['overlap']['redundant']

@@ -33,6 +33,7 @@ import numpy as np
 import pandas as pd
 from config import Settings
 from decision import MAIN, interval_report, read_grid
+from diagnostics import dependence_report, overlap_report, overlap_summary
 from impute_z import MLP, LinearImputer, imputed_predictor
 from level2 import add_months
 from outside_data import ppi_lambda, ppi_plus_ci
@@ -148,6 +149,13 @@ def final_run(panel, baseline, additional, settings, out_dir, source):
     report.to_csv(out_dir / 'intervals.csv', index=False)
     (out_dir / 'conclusion.txt').write_text(conclusion + '\n')
 
+    # 3b. Part 0 diagnostics (points 19-20): dependence of Y_t and overlap of Z with B, with their rules.
+    dependence = dependence_report(y.to_numpy(), settings)
+    pd.Series(dependence).to_csv(out_dir / 'dependence.csv', header=['value'])
+    overlap = overlap_report(panel, baseline, additional, settings)
+    overlap.to_csv(out_dir / 'overlap.csv', index=False)
+    overlap_reading = overlap_summary(overlap)
+
     # 4. Market states (threshold from the months before the preview) and halves of the preview.
     labels, threshold = volatility_states(market_volatility(panel), settings.preview_start)
     state = labels.reindex(out.yyyymm).to_numpy()
@@ -180,19 +188,25 @@ def final_run(panel, baseline, additional, settings, out_dir, source):
     meta = {'source': source, 'settings': settings.to_dict(), 'commit': commit, 'uncommitted_scripts': dirty,
             'baseline': baseline, 'additional': additional, 'dropped_features': dropped,
             'outside_start': start, 'volatility_threshold': threshold, 'conclusion': conclusion,
+            'dependence': dependence, 'overlap': overlap_reading,
             'outside': details, 'seconds': round(time.time() - started, 1)}
     (out_dir / 'run.json').write_text(json.dumps(meta, indent=2))
-    _print(report, conclusion, outside, details, settings, out_dir)
+    _print(report, conclusion, outside, details, settings, out_dir, dependence, overlap_reading)
     return meta
 
 
-def _print(report, conclusion, outside, details, settings, out_dir):
+def _print(report, conclusion, outside, details, settings, out_dir, dependence, overlap):
     kind = 'one-sided lower bounds' if settings.sided == 'lower' else 'two-sided intervals'
     print(f'\n{settings.confidence:.0%} {kind} for theta* = E[Y_t], n = {details["n"]} preview dates '
           f'(Part 4 and diagnostics: two-sided {settings.two_sided_level:.0%})')
     for row in report.itertuples():
         print(f'  {row.method:16s} ({row.role:10s}) [{row.low:.5f}, {row.high:.5f}]  width {row.width:.5f}  {row.sign}')
     print(f'Conclusion (Part 0 grid, main interval {MAIN}): {conclusion}')
+    print(f'Dependence (point 19): Omega/gamma_0 = {dependence["ratio_ewc"]:.2f} (EWC), '
+          f'{dependence["ratio_hac_andrews"]:.2f} (HAC Andrews), lag-1 acf {dependence["acf_1"]:.2f}: '
+          f'{dependence["regime"]}, {dependence["reading"]}')
+    print(f'Overlap of Z with B (point 20): median multiple correlation {overlap["median_multiple_corr"]:.2f}, '
+          f'max {overlap["max_multiple_corr"]:.2f}: {overlap["reading"]}')
     print(f'\nPart 4 (secondary), m = {details["m"]} outside dates from {details["first_outside_date"]}')
     for row in outside.itertuples():
         print(f'  {row.method:47s} ({row.role:10s}) [{row.low:.5f}, {row.high:.5f}]  width {row.width:.5f}  '

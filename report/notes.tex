@@ -98,6 +98,9 @@ was not used for any of these choices.
 \multicolumn{4}{@{}l}{\emph{Procedure}} \\
 17 & Pre-registration & these choices committed to \code{main} before any new real-data run & git history \\
 18 & Final run & once; anything else is labelled robustness & --- \\
+\multicolumn{4}{@{}l}{\emph{Diagnostics of the final run (added 30 Nov.)}} \\
+19 & Dependence of $Y_t$ & $R = \hat\Omega_{\text{EWC}}/\hat\gamma_0$: weak if $R \le 2$, moderate if $\le 7$, strong above (then more weight to the self-normalised bound) & \code{diagnostics.py} \\
+20 & Overlap of $Z$ with $B$ & multiple correlation of each $Z$ with all $B$ (preview, features only); median above 0.8 means $Z$ largely duplicates $B$ & \code{diagnostics.py} \\
 \bottomrule
 \end{tabular}
 \caption{Part~0 choices, confirmed on 18 November 2026; point 16 fixed by Victor on 23 November 2026;
@@ -136,6 +139,23 @@ are there to flag such a case. \emph{Independence from the smoke test}: the only
 far had $\bar Y < 0$ (Section~\ref{sec:data}), so no one-sided level above 50\% could turn it into a buy;
 the choice cannot have been steered by it. The amended setting is committed to \code{main} before the
 final run.
+
+\paragraph{Points 19--20: diagnostics of the final run (added 30 November 2026, before the final run).}
+They do not change the conclusion of the grid; they say how far to trust it, with rules fixed now.
+\emph{Dependence} (\code{diagnostics.dependence\_report}): the boundary study S2 shows that the dependence of
+$Y_t$ decides which interval holds (naive and HAC fail from $\Omega/\gamma_0 \approx 2$--$7$, EWC holds up to about 7 under
+long memory). The final run reports the autocorrelations at lags 1--6 and $R = \hat\Omega_{\text{EWC}}/\hat\gamma_0$ with
+$\nu = 8$ (and the HAC Andrews ratio for comparison). EWC sees long memory better than HAC but, with 8 terms,
+$R$ is only known within about $\pm 50\%$; on simulated AR(1) series its median is $0.95$, $1.76$, $3.64$ and $7.56$ for
+true values $1$, $1.86$, $4$ and $9$. Reading: $R \le 2$, every robust interval is reliable; $2 < R \le 7$, EWC is
+reliable and positive naive, HAC or bootstrap bounds alone are not evidence; $R > 7$, EWC may be too narrow
+and the self-normalised bound gets more weight (a positive EWC bound with a self-normalised bound below 0
+is then read as ``probable value'', rule 4 of the grid). \emph{Overlap} (\code{diagnostics.overlap\_report}):
+study S5 shows that the value of $Z$ falls quickly when $Z$ duplicates $B$ (half gone at a correlation of
+0.6). For each additional feature, the multiple correlation with all baseline features over the
+rank-normalised preview stock-months where it is present; features only, no return. Reading: a median
+above 0.8 means $Z$ largely duplicates $B$, which can explain a ``do not buy''. On the dry-run panel
+($\texttt{corr\_zb} = 0.3$ plus a non-linear part): $R = 0.72$ (weak), median multiple correlation 0.24.
 
 \paragraph{Why these choices.}
 \begin{itemize}[nosep]
@@ -2770,7 +2790,7 @@ Part & Content & Status \\
 0 & Design choices (\code{config.py}) & fixed, amended 30 Nov.\ (Tab.~\ref{tab:config}) \\
 1 & Rolling ridge pipeline (\code{pipeline.py}) & done, tested on synthetic data \\
   & Synthetic panel generator (\code{synthetic.py}) & done, checked \\
-  & Test suite (\code{tests/}, \code{pixi run test}) & done, 420 tests \\
+  & Test suite (\code{tests/}, \code{pixi run test}) & done, 430 tests \\
   & Level 1 $Y_t$ simulator (\code{simulate\_y.py}) & done, checked \\
 2 & Naive CLT and HAC intervals (\code{inference.py}) & done, tested \\
   & Level 1 coverage study (\code{coverage.py}) & done (Section~\ref{sec:level1-results}) \\
@@ -3064,6 +3084,10 @@ Merged into \code{main} with \code{victor/bootstrap} (PPI++ with the EWC varianc
 \code{brandon/research-questions} (boundary studies S1--S6, Section~\ref{sec:level3}). Conflicts only in the
 log and in the self-normalised table, where both branches had added the 0.80 quantile (15.00 kept, with
 the 0.60 entry; Brandon's independent run agrees); 420 tests pass. Every branch is now on \code{main}.
+Part~0 points 19--20 added before the final run (after Table~\ref{tab:config}): new
+\code{scripts/diagnostics.py} (dependence of $Y_t$ with the EWC ratio and its regimes; overlap of $Z$ with
+$B$, features only), called by \code{final\_run.py}, which writes \code{dependence.csv} and
+\code{overlap.csv} and prints both readings; 10 new tests (430 in total).
 
 \subsection*{Next tasks}
 \label{sec:next}
