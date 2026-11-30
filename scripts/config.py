@@ -47,17 +47,17 @@ class Settings:
     # only, never at returns or Y_t.
     min_feature_coverage: float = 0.10
 
-    # Inference (Part 0, confirmed 18 November 2026): the main interval is EWC with ewc_terms cosine terms
-    # at the two-sided level `confidence`; "Z has value" only if its lower bound is above 0. The other
+    # Inference (Part 0, confirmed 18 November 2026; level and sidedness amended by the group on 30 November
+    # 2026, as suggested by the tutors): the main interval is EWC with ewc_terms cosine terms, reported as a
+    # one-sided lower bound at level `confidence`; "Z has value" only if that bound is above 0. The other
     # intervals (self-normalised, HAC Andrews, block bootstrap, naive) are robustness checks, read with the
-    # grid of decision.read_grid. `confidence` must be one of the self-normalised levels.
+    # grid of decision.read_grid. A one-sided 90% bound is the lower end of a two-sided 80% interval.
     ewc_terms: int = 8
-    confidence: float = 0.95
+    confidence: float = 0.90
 
-    # 'two' (Part 0 as confirmed: two-sided intervals) or 'lower' (one-sided lower bounds, [low, +inf), as
-    # suggested by the tutors; see the proposed amendment in the notes, Part 0). With 'lower', `confidence`
-    # is the one-sided level and must be one of ONE_SIDED_LEVELS. Changing it is a Part 0 decision.
-    sided: str = 'two'
+    # 'lower' (one-sided lower bounds [low, +inf); `confidence` must be one of ONE_SIDED_LEVELS) or 'two'
+    # (two-sided intervals, the rule confirmed on 18 November; `confidence` in CONFIDENCE_LEVELS).
+    sided: str = 'lower'
 
     # Outside data (Part 0 point 16, fixed by Victor on 23 November 2026): a secondary analysis that never
     # replaces the main interval. The predictor is f_t of impute_z.imputed_predictor: Z imputed from B by
@@ -111,6 +111,13 @@ class Settings:
         # cleanly to JSON and round-trip.
         object.__setattr__(self, 'alphas', tuple(float(a) for a in self.alphas))
         object.__setattr__(self, 'outside_hidden', tuple(int(h) for h in self.outside_hidden))
+
+    @property
+    def two_sided_level(self):
+        """The two-sided level whose interval has the Part 0 lower bound: `confidence` for sided='two',
+        2 confidence - 1 for one-sided bounds (0.80 for the one-sided 90% rule). Two-sided reports such as
+        the market states, the influential dates and Part 4 use it, so their lower ends match the rule."""
+        return self.confidence if self.sided == 'two' else round(2 * self.confidence - 1, 10)
 
     @property
     def preview_months(self):

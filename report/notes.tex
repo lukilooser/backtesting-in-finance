@@ -86,8 +86,8 @@ was not used for any of these choices.
 8 & Sparse features & drop if under 10\% present over the preview, both groups & \code{min\_feature\_coverage} \\
 \multicolumn{4}{@{}l}{\emph{Intervals}} \\
 9 & Main interval & EWC with $\nu = 8$ cosine terms & \code{ewc\_terms} \\
-10 & Level & 95\%, two-sided & \code{confidence} \\
-11 & Decision & ``$Z$ has value'' only if the EWC lower bound is above 0 & \code{decision.py} \\
+10 & Level & 90\%, one-sided lower bound (= lower end of the two-sided 80\% interval); amended 30 Nov. & \code{confidence}, \code{sided} \\
+11 & Decision & ``$Z$ has value'' only if the one-sided 90\% EWC lower bound is above 0 & \code{decision.py} \\
 12 & Robustness checks & self-normalised, HAC (Andrews), bootstrap ($L = 6$), naive & \code{decision.py} \\
 13 & Reading grid & Section~\ref{sec:synthesis}, coded in \code{read\_grid} & \code{decision.py} \\
 \multicolumn{4}{@{}l}{\emph{Diagnostics}} \\
@@ -100,17 +100,20 @@ was not used for any of these choices.
 18 & Final run & once; anything else is labelled robustness & --- \\
 \bottomrule
 \end{tabular}
-\caption{Part~0 choices, confirmed on 18 November 2026; point 16 fixed by Victor on 23 November 2026.}
+\caption{Part~0 choices, confirmed on 18 November 2026; point 16 fixed by Victor on 23 November 2026;
+points 10--11 amended by the group on 30 November 2026 (below).}
 \label{tab:config}
 \end{table}
 
-\paragraph{Proposed amendment: a one-sided buy rule (30 November 2026; to be confirmed by the group).}
-Following the tutors' suggestion, points 10--11 would become: \emph{``$Z$ has value'' if the one-sided
-95\% EWC lower bound is above 0}, with every interval reported as a one-sided lower bound
-(\code{Settings(sided='lower', confidence=0.95)}). The confirmed rule (lower end of the two-sided 95\%
-interval) is the one-sided bound at 97.5\%, so the change trades a few more false buys for more correct
-buys. EWC with $\nu = 8$ on the Level~2 pipeline series (persistent $Z$, $n = 180$; false buys computed on
-the same series shifted to $\theta^* = 0$; Section~\ref{sec:one-sided}):
+\paragraph{Amendment: a one-sided buy rule (confirmed by the group on 30 November 2026).}
+Following the tutors' suggestion, points 10--11 become: \emph{``$Z$ has value'' if the one-sided 90\% EWC
+lower bound is above 0}, and every Part~0 interval is reported as a one-sided lower bound
+(\code{Settings(sided='lower', confidence=0.90)}, now the default). A one-sided 90\% bound is the lower end
+of a two-sided 80\% interval; the rule of 18 November (lower end of the two-sided 95\% interval) was the
+one-sided bound at 97.5\%. The two-sided reports (market states, influential dates and the Part~4 secondary
+analysis in \code{final\_run.py}) use the two-sided 80\% level (\code{Settings.two\_sided\_level}), so their
+lower ends match the rule. The trade-off, for EWC with $\nu = 8$ on the Level~2 pipeline series (persistent
+$Z$, $n = 180$; false buys computed on the same series shifted to $\theta^* = 0$; Section~\ref{sec:one-sided}):
 \begin{center}
 \small
 \begin{tabular}{@{}lrrr@{}}
@@ -118,20 +121,21 @@ the same series shifted to $\theta^* = 0$; Section~\ref{sec:one-sided}):
 One-sided level & target false buys & false buys (observed) & correct buys \\
 \midrule
 80\%                  & 20\%  & 27.6\% & 89.2\% \\
-90\%                  & 10\%  & 15.2\% & 77.2\% \\
-\textbf{95\% (proposed)} & 5\% & 7.2\%  & 62.0\% \\
-97.5\% (= confirmed rule) & 2.5\% & 3.2\% & 47.2\% \\
+\textbf{90\% (chosen)} & \textbf{10\%} & \textbf{15.2\%} & \textbf{77.2\%} \\
+95\%                  & 5\%   & 7.2\%  & 62.0\% \\
+97.5\% (rule of 18 Nov.) & 2.5\% & 3.2\% & 47.2\% \\
 \bottomrule
 \end{tabular}
 \end{center}
-\emph{Why 95\%}: it keeps the false-buy rate near a familiar 5\% (observed 5\% at Level~1, 7\% under long
-memory), where the one-sided bounds are best calibrated, and raises correct buys from 47\% to 62\% at
-Level~2. Lower levels look attractive on correct buys, but their false buys overshoot the target by 5--8
-points under long memory. The lower bounds at 80 and 90\% can still be reported as a description, without
-driving the decision. \emph{Independence from the smoke test}: the only real-data output seen so far had
-$\bar Y < 0$ (Section~\ref{sec:data}), so no one-sided level above 50\% could turn it into a buy; the choice
-cannot have been steered by it. The code supports both rules; the default stays two-sided until the group
-confirms, and the confirmed setting is committed to \code{main} before the final run.
+\emph{Why 90\%}: the group puts more weight on detecting a valuable $Z$ (correct buys 77\% against 47\%
+under the earlier rule) and accepts a false-buy target of 10\%. The cost is known in advance: the
+one-sided bounds are calibrated with short memory (EWC: 89.5\% at a nominal 90\% under AR 0.6, so about 10\%
+false buys) but under the long memory of Level~2 a worthless $Z$ would be bought about 15\% of the time;
+the market-state and influential-date diagnostics, and the gap between EWC and the self-normalised bound,
+are there to flag such a case. \emph{Independence from the smoke test}: the only real-data output seen so
+far had $\bar Y < 0$ (Section~\ref{sec:data}), so no one-sided level above 50\% could turn it into a buy;
+the choice cannot have been steered by it. The amended setting is committed to \code{main} before the
+final run.
 
 \paragraph{Why these choices.}
 \begin{itemize}[nosep]
@@ -2369,7 +2373,7 @@ data. The real run has not been launched.
 \toprule
 Part & Content & Status \\
 \midrule
-0 & Design choices (\code{config.py}) & confirmed 18 Nov.\ (Table~\ref{tab:config}) \\
+0 & Design choices (\code{config.py}) & fixed, amended 30 Nov.\ (Tab.~\ref{tab:config}) \\
 1 & Rolling ridge pipeline (\code{pipeline.py}) & done, tested on synthetic data \\
   & Synthetic panel generator (\code{synthetic.py}) & done, checked \\
   & Test suite (\code{tests/}, \code{pixi run test}) & done, 372 tests \\
@@ -2645,9 +2649,13 @@ Branch \code{clement/one-sided}, from \code{main}. One-sided lower bounds, as su
 \code{influence\_ci}); the self-normalised table gains the $U$ quantiles at 0.60 and 0.80 (simulated). Study
 \code{scripts/coverage\_one\_sided.py} and figure \code{one\_sided\_calibration.pdf}: the fixed-smoothing bounds
 are calibrated with short memory and lose up to 7.6 points at 80\% under long memory, little at 95\%.
-\code{Settings} gains \code{sided} (default \code{'two'}, so the confirmed Part~0 is unchanged), used by
-\code{decision.py} and \code{pipeline.py}. Proposed Part~0 amendment (one-sided 95\% EWC buy rule) written
-after Table~\ref{tab:config}, for the group to confirm. No real data used.
+\code{Settings} gains \code{sided}, used by \code{decision.py} and \code{pipeline.py}.
+\emph{Part~0 amended by the group} (points 10--11, after Table~\ref{tab:config}): the buy rule is now the
+one-sided 90\% EWC lower bound (\code{sided='lower'}, \code{confidence=0.90}, the new defaults; equal to
+the lower end of the two-sided 80\% interval). \code{Settings.two\_sided\_level} (0.80) feeds the two-sided
+reports of \code{final\_run.py} (market states, influential dates, Part~4) so that their lower ends match;
+tests that encoded the earlier defaults were updated, including one in \code{tests/test\_final\_run.py}.
+No real data used.
 
 \subsection*{Next tasks}
 \label{sec:next}
@@ -2673,8 +2681,8 @@ Ordered roughly by dependency; A and B continue Part~2, C to E can proceed in pa
         memory) as the main interval, with self-normalisation, HAC (Andrews) and the bootstrap next to it,
         and a grid fixed in advance to read their disagreements.
       \item \emph{Done:} one-sided lower bounds for every method, calibrated (Section~\ref{sec:one-sided}).
-        To do as a group: confirm or reject the proposed one-sided 95\% buy rule (after
-        Table~\ref{tab:config}) before the final run.
+        \emph{Done:} the group adopted the one-sided 90\% EWC buy rule on 30 November (amendment after
+        Table~\ref{tab:config}), before the final run.
       \item Fixed-smoothing (EWC or SN) variance inside the Part~4 estimators in place of $k = 4$.
       \item \emph{Done:} automatic bandwidth (Andrews 1991), \code{hac\_ci(y, k='andrews')}, at Levels 1
         and 2 (Section~\ref{sec:andrews-results}). To do: studentise the bootstrap with it, and decide

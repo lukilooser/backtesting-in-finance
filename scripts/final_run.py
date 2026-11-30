@@ -95,7 +95,7 @@ def outside_analysis(panel, baseline, additional, y, settings):
     timeline.loc[y.index] = y.to_numpy()
     if timeline.loc[y.index].isna().any() or len(timeline) <= len(y):
         raise ValueError('the outside predictor does not cover the preview, or there is no outside date')
-    level = settings.confidence
+    level = settings.two_sided_level   # its lower end is the Part 0 bound
     rows = []
     for name, f in predictors.items():
         f = f.reindex(dates).to_numpy()
@@ -153,7 +153,7 @@ def final_run(panel, baseline, additional, settings, out_dir, source):
     state = labels.reindex(out.yyyymm).to_numpy()
     if pd.isna(state).any():
         raise ValueError('some evaluation months have no trailing volatility')
-    states = pd.concat([state_means(y.to_numpy(), values, order, method, k, settings.confidence)
+    states = pd.concat([state_means(y.to_numpy(), values, order, method, k, settings.two_sided_level)
                         .assign(split=split, method=method)
                         for split, values, order in [('volatility', state, ('low', 'high')),
                                                      ('halves', halves(len(y)), ('earlier', 'later'))]
@@ -163,10 +163,10 @@ def final_run(panel, baseline, additional, settings, out_dir, source):
 
     # 5. Influential dates.
     dates = out.yyyymm.to_numpy()
-    deletion = pd.concat([block_deletion(y.to_numpy(), BLOCK, method, settings.confidence, dates).assign(method=method)
+    deletion = pd.concat([block_deletion(y.to_numpy(), BLOCK, method, settings.two_sided_level, dates).assign(method=method)
                           for method in SENSITIVITY_METHODS], ignore_index=True)
     deletion.to_csv(out_dir / 'sensitivity.csv', index=False)
-    pd.Series(summary(y.to_numpy(), BLOCK, settings.confidence)).to_csv(out_dir / 'sensitivity_summary.csv',
+    pd.Series(summary(y.to_numpy(), BLOCK, settings.two_sided_level)).to_csv(out_dir / 'sensitivity_summary.csv',
                                                                          header=['value'])
     extreme_dates(y.to_numpy(), dates).to_csv(out_dir / 'extreme_dates.csv', index=False)
     plot(y.to_numpy(), dates, deletion[deletion.method == 'ewc'], out_dir / 'sensitivity.pdf', BLOCK)
@@ -187,7 +187,9 @@ def final_run(panel, baseline, additional, settings, out_dir, source):
 
 
 def _print(report, conclusion, outside, details, settings, out_dir):
-    print(f'\n{settings.confidence:.0%} intervals for theta* = E[Y_t], n = {details["n"]} preview dates')
+    kind = 'one-sided lower bounds' if settings.sided == 'lower' else 'two-sided intervals'
+    print(f'\n{settings.confidence:.0%} {kind} for theta* = E[Y_t], n = {details["n"]} preview dates '
+          f'(Part 4 and diagnostics: two-sided {settings.two_sided_level:.0%})')
     for row in report.itertuples():
         print(f'  {row.method:16s} ({row.role:10s}) [{row.low:.5f}, {row.high:.5f}]  width {row.width:.5f}  {row.sign}')
     print(f'Conclusion (Part 0 grid, main interval {MAIN}): {conclusion}')

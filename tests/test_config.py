@@ -59,22 +59,24 @@ def test_invalid_settings_are_rejected(kwargs):
 
 
 def test_part0_inference_and_data_defaults():
+    # Part 0 as confirmed on 18 November and amended on 30 November: one-sided 90% EWC lower bound.
     s = Settings()
     assert s.min_feature_coverage == 0.10
-    assert s.ewc_terms == 8 and s.confidence == 0.95
+    assert s.ewc_terms == 8 and s.confidence == 0.90 and s.sided == 'lower'
 
 
 @pytest.mark.parametrize('change', [{'min_feature_coverage': -0.1}, {'min_feature_coverage': 1.0},
-                                    {'ewc_terms': 0}, {'ewc_terms': 8.5}, {'confidence': 0.8}])
+                                    {'ewc_terms': 0}, {'ewc_terms': 8.5}, {'confidence': 0.85}])
 def test_part0_inference_and_data_settings_are_validated(change):
     with pytest.raises(ValueError):
         Settings(**change)
 
 
-def test_sided_defaults_to_the_confirmed_two_sided_rule():
-    assert Settings().sided == 'two'
-    one = Settings(sided='lower', confidence=0.95)
-    assert one.sided == 'lower'
+def test_two_sided_level_of_the_rule():
+    # A one-sided 90% bound is the lower end of a two-sided 80% interval; two-sided settings keep their level.
+    assert Settings().two_sided_level == pytest.approx(0.80)
+    assert Settings(sided='lower', confidence=0.95).two_sided_level == pytest.approx(0.90)
+    assert Settings(sided='two', confidence=0.95).two_sided_level == 0.95
     Settings(sided='lower', confidence=0.80)
 
 

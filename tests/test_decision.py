@@ -29,8 +29,8 @@ def test_interval_report_has_the_main_interval_first_and_every_robustness_check(
 
 def test_the_level_is_applied():
     y = 0.01 * np.random.default_rng(1).normal(size=180)
-    wide = interval_report(y, Settings(confidence=0.99)).set_index('method').width
-    narrow = interval_report(y, Settings()).set_index('method').width
+    wide = interval_report(y, Settings(sided="two", confidence=0.99)).set_index('method').width
+    narrow = interval_report(y, Settings(sided="two", confidence=0.95)).set_index('method').width
     assert (wide > narrow).all()
 
 
@@ -59,7 +59,18 @@ def test_one_sided_report_and_grid():
     report = interval_report(y, Settings(sided='lower', confidence=0.95))
     assert np.isinf(report.high).all()
     assert 'negative' not in set(report.sign)
-    two = interval_report(y, Settings(confidence=0.90)).set_index('method')
+    two = interval_report(y, Settings(sided="two", confidence=0.90)).set_index('method')
     # A one-sided 95% bound is the lower end of the two-sided 90% interval, method by method.
     assert np.allclose(report.set_index('method').low, two.low)
     assert isinstance(read_grid(report), str)
+
+
+def test_part0_rule_is_the_one_sided_90_percent_ewc_bound():
+    # Part 0 as amended on 30 November: the main bound is the lower end of the two-sided 80% EWC interval.
+    y = 0.003 + 0.01 * np.random.default_rng(4).normal(size=180)
+    main = interval_report(y, Settings()).set_index('method').loc[MAIN]
+    two = interval_report(y, Settings(sided='two', confidence=0.95)).set_index('method')
+    assert np.isinf(main.high)
+    from inference import ewc_ci
+    assert main.low == pytest.approx(ewc_ci(y, df=8, level=0.80).low)
+    assert main.low > two.low[MAIN]          # less demanding than the two-sided 95% rule

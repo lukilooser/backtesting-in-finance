@@ -47,7 +47,9 @@ def test_main_interval_comes_first_and_matches_the_part0_choice(result):
     out_dir, meta = result
     intervals = pd.read_csv(out_dir / 'intervals.csv')
     assert intervals.method.iloc[0] == 'EWC' and intervals.role.iloc[0] == 'main'
-    assert meta['settings']['ewc_terms'] == 8 and meta['settings']['confidence'] == 0.95
+    assert meta['settings']['ewc_terms'] == 8 and meta['settings']['confidence'] == 0.90
+    assert meta['settings']['sided'] == 'lower'                      # Part 0 as amended on 30 November
+    assert (intervals.high == float('inf')).all()                   # one-sided lower bounds
 
 
 def test_outside_dates_and_point16_methods(result):
