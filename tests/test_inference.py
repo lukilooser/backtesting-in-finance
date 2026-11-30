@@ -195,7 +195,7 @@ def test_self_normalised_critical_values_match_the_brownian_limit():
         bridge = w - np.arange(1, 1001) / 1000 * w[:, -1:]
         draws.append(w[:, -1] ** 2 / (bridge ** 2).mean(axis=1))
     u = np.concatenate(draws)
-    for level, rel in [(0.90, 0.05), (0.95, 0.06), (0.99, 0.12)]:
+    for level, rel in [(0.80, 0.05), (0.90, 0.05), (0.95, 0.06), (0.99, 0.12)]:
         assert np.quantile(u, level) == pytest.approx(SELF_NORMALISED_CRITICAL[level], rel=rel)
 
 

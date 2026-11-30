@@ -241,9 +241,11 @@ def bootstrap_ci(y, block_length=None, k=None, n_boot=999, level=0.95, seed=0, s
 
 
 # Quantiles of U = W(1)^2 / int_0^1 (W(r) - r W(1))^2 dr, W a standard Brownian motion. 0.90, 0.95, 0.99:
-# Lobato (2001), Table 1 (Shao 2010). 0.60 and 0.80, needed for one-sided 80% and 90% bounds: simulated
-# here (400 000 paths of 2000 steps, rescaled by the 0.3% discretisation gap seen at the tabulated
-# levels). All are checked by simulation in tests/test_inference.py.
+# Lobato (2001), Table 1 (Shao 2010). 0.60 and 0.80, needed for one-sided 80% and 90% bounds and for the
+# confidence-level study of boundaries.py: simulated (400 000 paths of 2000 steps, rescaled by the 0.3%
+# discretisation gap seen at the tabulated levels; an independent run by Brandon gave 14.97 at 0.80 before
+# rescaling, with 28.24, 45.35 and 99.56 at the tabulated levels). All are checked by simulation in
+# tests/test_inference.py and tests/test_one_sided.py.
 SELF_NORMALISED_CRITICAL = {0.60: 5.62, 0.80: 15.00, 0.90: 28.31, 0.95: 45.40, 0.99: 99.76}
 
 
