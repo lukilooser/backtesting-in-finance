@@ -213,9 +213,10 @@ def main():
           flush=True)
     print(f'Mean net return: Q0 {out.q0.mean():.4f}, Q1 {out.q1.mean():.4f} per month')
     print(f'Mean utility difference Y = {out.y.mean():.5f}, sd {out.y.std(ddof=1):.5f}')
+    kind = 'one-sided lower bound' if settings.sided == 'lower' else 'CI'
     for row in report.itertuples():
-        print(f'  {settings.confidence:.0%} CI {row.method:16s} ({row.role:10s}): [{row.low:.5f}, {row.high:.5f}], '
-              f'width {row.width:.5f}, {row.sign}')
+        print(f'  {settings.confidence:.1%} {kind} {row.method:16s} ({row.role:10s}): '
+              f'[{row.low:.5f}, {row.high:.5f}], width {row.width:.5f}, {row.sign}')
     print(f'Conclusion (Part 0 grid): {read_grid(report)}')
 
 

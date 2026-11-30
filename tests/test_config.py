@@ -69,3 +69,17 @@ def test_part0_inference_and_data_defaults():
 def test_part0_inference_and_data_settings_are_validated(change):
     with pytest.raises(ValueError):
         Settings(**change)
+
+
+def test_sided_defaults_to_the_confirmed_two_sided_rule():
+    assert Settings().sided == 'two'
+    one = Settings(sided='lower', confidence=0.95)
+    assert one.sided == 'lower'
+    Settings(sided='lower', confidence=0.80)
+
+
+@pytest.mark.parametrize('change', [{'sided': 'upper'}, {'sided': 'lower', 'confidence': 0.99},
+                                    {'sided': 'two', 'confidence': 0.80}])
+def test_sided_and_level_must_match(change):
+    with pytest.raises(ValueError):
+        Settings(**change)

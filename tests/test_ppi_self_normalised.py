@@ -85,7 +85,7 @@ def test_scale_and_shift_equivariance():
 def test_unsupported_level_is_rejected():
     y, f = timeline()
     with pytest.raises(ValueError):
-        ppi_ci(y, f, self_normalised=True, level=0.8)
+        ppi_ci(y, f, self_normalised=True, level=0.85)   # 0.80 is tabulated since the one-sided bounds
 
 
 def test_coverage_with_a_persistent_market_state():

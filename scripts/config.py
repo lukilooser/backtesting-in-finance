@@ -11,6 +11,7 @@ import numpy as np
 
 UTILITIES = ('log', 'exp')
 CONFIDENCE_LEVELS = (0.90, 0.95, 0.99)   # the levels tabulated for the self-normalised interval
+ONE_SIDED_LEVELS = (0.80, 0.90, 0.95, 0.975, 0.995)   # the same, for one-sided lower bounds
 IMPUTERS = ('mlp', 'linear')             # impute_z.MLP and impute_z.LinearImputer
 
 
@@ -53,6 +54,11 @@ class Settings:
     ewc_terms: int = 8
     confidence: float = 0.95
 
+    # 'two' (Part 0 as confirmed: two-sided intervals) or 'lower' (one-sided lower bounds, [low, +inf), as
+    # suggested by the tutors; see the proposed amendment in the notes, Part 0). With 'lower', `confidence`
+    # is the one-sided level and must be one of ONE_SIDED_LEVELS. Changing it is a Part 0 decision.
+    sided: str = 'two'
+
     # Outside data (Part 0 point 16, fixed by Victor on 23 November 2026): a secondary analysis that never
     # replaces the main interval. The predictor is f_t of impute_z.imputed_predictor: Z imputed from B by
     # impute_z.MLP(hidden=outside_hidden, seed=outside_seed), fitted on the preview stock-months only, then
@@ -91,8 +97,11 @@ class Settings:
             raise ValueError(f'min_feature_coverage must lie in [0, 1), got {self.min_feature_coverage}')
         if not isinstance(self.ewc_terms, (int, np.integer)) or self.ewc_terms < 1:
             raise ValueError(f'ewc_terms must be a positive integer, got {self.ewc_terms}')
-        if self.confidence not in CONFIDENCE_LEVELS:
-            raise ValueError(f'confidence must be one of {CONFIDENCE_LEVELS}, got {self.confidence}')
+        if self.sided not in ('two', 'lower'):
+            raise ValueError(f"sided must be 'two' or 'lower', got {self.sided!r}")
+        allowed = CONFIDENCE_LEVELS if self.sided == 'two' else ONE_SIDED_LEVELS
+        if self.confidence not in allowed:
+            raise ValueError(f'confidence must be one of {allowed} for sided={self.sided!r}, got {self.confidence}')
         for name in ('outside_model', 'outside_robustness'):
             if getattr(self, name) not in IMPUTERS:
                 raise ValueError(f'{name} must be one of {IMPUTERS}, got {getattr(self, name)!r}')

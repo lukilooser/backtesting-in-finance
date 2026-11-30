@@ -5,7 +5,13 @@ In code: ci = hac_ci(out.y, k=4); ci.low, ci.high, ci.width
          ci = bootstrap_ci(out.y, block_length=6)   (studentised stationary block bootstrap)
          ci = self_normalised_ci(out.y)             (self-normalisation: no bandwidth, no blocks)
          ci = ewc_ci(out.y, df=8)                   (EWC; df='auto' chooses the number of cosine terms)
+         ci = ewc_ci(out.y, df=8, level=0.90, sided='lower')   (one-sided: [low, +inf))
 Every method returns an Interval, so simulation studies can treat all methods the same way.
+
+One-sided lower bounds (sided='lower'): the bound below which theta* lies with probability 1 - level,
+the question "does Z have value?" asks. For every method it is the lower end of the two-sided interval
+at level 2 level - 1 (a one-sided 95% bound is the lower end of a two-sided 90% interval), so each
+method keeps its own critical value; the upper end is +inf.
 """
 import math
 from functools import cache
@@ -14,9 +20,12 @@ from typing import NamedTuple
 
 import numpy as np
 
+SIDES = ('two', 'lower')
+
 
 class Interval(NamedTuple):
-    """Point estimate, its standard error and the two-sided interval [low, high]."""
+    """Point estimate, its standard error and the interval [low, high]; high = +inf for a one-sided
+    lower bound (sided='lower')."""
     estimate: float
     se: float
     low: float
@@ -39,21 +48,36 @@ def _series(y):
     return y
 
 
-def _normal_interval(estimate, se, level):
-    """estimate +/- z se, with z the (1 + level) / 2 quantile of N(0, 1) (1.96 for level 0.95)."""
-    if not 0 < level < 1:
-        raise ValueError(f'level must be in (0, 1), got {level}')
-    z = NormalDist().inv_cdf((1 + level) / 2)
-    return Interval(float(estimate), float(se), float(estimate - z * se), float(estimate + z * se))
+def two_sided_level(level, sided='two'):
+    """The two-sided level whose interval has the requested lower bound: `level` itself for sided='two',
+    2 level - 1 for a one-sided lower bound (which needs level > 0.5)."""
+    if sided not in SIDES:
+        raise ValueError(f'sided must be one of {SIDES}, got {sided!r}')
+    if not 0 < level < 1 or (sided == 'lower' and level <= 0.5):
+        raise ValueError(f'level must be in ({"0.5" if sided == "lower" else "0"}, 1), got {level}')
+    return level if sided == 'two' else 2 * level - 1
 
 
-def naive_ci(y, level=0.95):
+def _interval(estimate, se, half, sided):
+    """[estimate - half, estimate + half], or [estimate - half, +inf) for a one-sided lower bound."""
+    high = estimate + half if sided == 'two' else math.inf
+    return Interval(float(estimate), float(se), float(estimate - half), float(high))
+
+
+def _normal_interval(estimate, se, level, sided='two'):
+    """estimate +/- z se, with z the (1 + level) / 2 quantile of N(0, 1) (1.96 for level 0.95); for a
+    one-sided lower bound, z is the `level` quantile (1.645 for 0.95)."""
+    z = NormalDist().inv_cdf((1 + two_sided_level(level, sided)) / 2)
+    return _interval(estimate, se, z * se, sided)
+
+
+def naive_ci(y, level=0.95, sided='two'):
     """Ordinary CLT interval Y_bar +/- z s_Y / sqrt(n), valid if the Y_t are i.i.d. (Section 2.2.1).
 
     s_Y is the sample standard deviation with 1 / (n - 1). Serial dependence is ignored.
     """
     y = _series(y)
-    return _normal_interval(y.mean(), y.std(ddof=1) / np.sqrt(len(y)), level)
+    return _normal_interval(y.mean(), y.std(ddof=1) / np.sqrt(len(y)), level, sided)
 
 
 def autocovariance(y, h):
@@ -111,7 +135,7 @@ def andrews_lag(y, max_rho=0.97):
     return int(min(max(round(bandwidth) - 1, 0), n - 1))
 
 
-def known_variance_ci(y, omega, level=0.95):
+def known_variance_ci(y, omega, level=0.95, sided='two'):
     """Benchmark interval Y_bar +/- z sqrt(omega / n) with the TRUE long-run variance omega.
 
     Only possible in simulations. Comparing it with hac_ci separates the error due to estimating
@@ -120,10 +144,10 @@ def known_variance_ci(y, omega, level=0.95):
     y = _series(y)
     if omega < 0:
         raise ValueError(f'omega must be non-negative, got {omega}')
-    return _normal_interval(y.mean(), np.sqrt(omega / len(y)), level)
+    return _normal_interval(y.mean(), np.sqrt(omega / len(y)), level, sided)
 
 
-def hac_ci(y, k=None, level=0.95):
+def hac_ci(y, k=None, level=0.95, sided='two'):
     """CLT interval with a HAC standard error: Y_bar +/- z sqrt(Omega_hat / n), formula (5).
 
     `k` is the number of lags; None uses newey_west_lag(n), which depends on n only, and 'andrews'
@@ -137,7 +161,7 @@ def hac_ci(y, k=None, level=0.95):
         if k != 'andrews':
             raise ValueError(f"k must be an integer, None or 'andrews', got {k!r}")
         k = andrews_lag(y)
-    return _normal_interval(y.mean(), np.sqrt(long_run_variance(y, k) / len(y)), level)
+    return _normal_interval(y.mean(), np.sqrt(long_run_variance(y, k) / len(y)), level, sided)
 
 
 def rule_block_length(n):
@@ -176,7 +200,7 @@ def _long_run_variances(d, k):
     return omega
 
 
-def bootstrap_ci(y, block_length=None, k=None, n_boot=999, level=0.95, seed=0):
+def bootstrap_ci(y, block_length=None, k=None, n_boot=999, level=0.95, seed=0, sided='two'):
     """Studentised stationary block bootstrap interval for theta* (statement, Section 3.1.2).
 
     Draws n_boot stationary-bootstrap resamples of y with mean block length `block_length` (None uses
@@ -187,6 +211,7 @@ def bootstrap_ci(y, block_length=None, k=None, n_boot=999, level=0.95, seed=0):
     The bootstrap quantiles replace the N(0, 1) ones of hac_ci: they reflect the skewness of Y_t and
     the error made in estimating Omega, so the interval need not be symmetric around Y_bar.
     The same seed gives the same resampling indices for every series (common random numbers).
+    A one-sided lower bound (sided='lower') is Y_bar - q*_{level} se, with the upper end at +inf.
     """
     y = _series(y)
     n = len(y)
@@ -196,12 +221,11 @@ def bootstrap_ci(y, block_length=None, k=None, n_boot=999, level=0.95, seed=0):
         raise ValueError(f'block_length must be at least 1, got {block_length}')
     if not isinstance(n_boot, (int, np.integer)) or n_boot < 1:
         raise ValueError(f'n_boot must be a positive integer, got {n_boot}')
-    if not 0 < level < 1:
-        raise ValueError(f'level must be in (0, 1), got {level}')
+    two_sided_level(level, sided)                      # checks level and sided
 
     estimate, se = y.mean(), np.sqrt(long_run_variance(y, k) / n)
     if se == 0:
-        return Interval(float(estimate), 0.0, float(estimate), float(estimate))
+        return _interval(estimate, 0.0, 0.0, sided)
     resamples = y[stationary_indices(n, block_length, n_boot, np.random.default_rng(seed))]
     means = resamples.mean(axis=1)
     se_boot = np.sqrt(_long_run_variances(resamples - means[:, None], k) / n)
@@ -210,16 +234,20 @@ def bootstrap_ci(y, block_length=None, k=None, n_boot=999, level=0.95, seed=0):
     t_stats = t_stats[np.isfinite(t_stats)]  # a constant resample has se* = 0
     if not len(t_stats):
         raise ValueError('every bootstrap resample is constant')
+    if sided == 'lower':
+        return _interval(estimate, se, float(np.quantile(t_stats, level)) * se, sided)
     q_low, q_high = np.quantile(t_stats, [(1 - level) / 2, (1 + level) / 2])
     return Interval(float(estimate), float(se), float(estimate - q_high * se), float(estimate - q_low * se))
 
 
-# Quantiles of U = W(1)^2 / int_0^1 (W(r) - r W(1))^2 dr, W a standard Brownian motion (Lobato 2001,
-# Table 1; Shao 2010). Checked by simulation in tests/test_inference.py.
-SELF_NORMALISED_CRITICAL = {0.90: 28.31, 0.95: 45.40, 0.99: 99.76}
+# Quantiles of U = W(1)^2 / int_0^1 (W(r) - r W(1))^2 dr, W a standard Brownian motion. 0.90, 0.95, 0.99:
+# Lobato (2001), Table 1 (Shao 2010). 0.60 and 0.80, needed for one-sided 80% and 90% bounds: simulated
+# here (400 000 paths of 2000 steps, rescaled by the 0.3% discretisation gap seen at the tabulated
+# levels). All are checked by simulation in tests/test_inference.py.
+SELF_NORMALISED_CRITICAL = {0.60: 5.62, 0.80: 15.00, 0.90: 28.31, 0.95: 45.40, 0.99: 99.76}
 
 
-def self_normalised_ci(y, level=0.95):
+def self_normalised_ci(y, level=0.95, sided='two'):
     """Self-normalised interval for theta* (Shao 2010; statement, Section 3.1.3). No bandwidth, no blocks.
 
     Instead of estimating Omega, divides by a statistic built from the partial sums of the demeaned series,
@@ -229,16 +257,20 @@ def self_normalised_ci(y, level=0.95):
         Y_bar +/- sqrt(c V_n / n),   c the `level` quantile of U.
     The price of not estimating Omega is a heavier-tailed limit (sqrt(45.40) = 6.74 instead of 1.96),
     hence wider intervals. The `se` field holds sqrt(V_n / n), the self-normaliser, not a standard error.
+    W(1) is symmetric, so the one-sided bound at `level` uses the U quantile at 2 level - 1: one-sided
+    levels 0.80, 0.90, 0.95, 0.975 and 0.995 are available (multipliers 2.37, 3.87, 5.32, 6.74, 9.99).
     """
     y = _series(y)
-    if level not in SELF_NORMALISED_CRITICAL:
-        raise ValueError(f'level must be one of {sorted(SELF_NORMALISED_CRITICAL)}, got {level}')
+    two_level = round(two_sided_level(level, sided), 10)
+    if two_level not in SELF_NORMALISED_CRITICAL:
+        allowed = sorted(SELF_NORMALISED_CRITICAL) if sided == 'two' else sorted(
+            round((1 + c) / 2, 4) for c in SELF_NORMALISED_CRITICAL)
+        raise ValueError(f'level must be one of {allowed} for sided={sided!r}, got {level}')
     n = len(y)
     partial_sums = np.cumsum(y - y.mean())
     scale = np.sqrt((partial_sums ** 2).sum() / n ** 2 / n)
-    half = np.sqrt(SELF_NORMALISED_CRITICAL[level]) * scale
-    estimate = y.mean()
-    return Interval(float(estimate), float(scale), float(estimate - half), float(estimate + half))
+    half = np.sqrt(SELF_NORMALISED_CRITICAL[two_level]) * scale
+    return _interval(y.mean(), scale, half, sided)
 
 
 def t_two_sided_probability(t, df):
@@ -306,7 +338,7 @@ def ewc_long_run_variance(y, df):
     return float(np.mean((basis @ (y - y.mean())) ** 2))
 
 
-def ewc_ci(y, df=None, level=0.95):
+def ewc_ci(y, df=None, level=0.95, sided='two'):
     """EWC interval Y_bar +/- t_df sqrt(Omega_ewc / n) (Lazarus, Lewis, Stock and Watson 2018).
 
     Unlike hac_ci, the critical value is that of Student-t with df degrees of freedom, not N(0, 1):
@@ -323,8 +355,8 @@ def ewc_ci(y, df=None, level=0.95):
         df = ewc_auto_df(y, level=level)
     df = ewc_df(n) if df is None else df
     se = math.sqrt(ewc_long_run_variance(y, df) / n)
-    half = t_critical_value(level, df) * se
-    return Interval(float(y.mean()), se, float(y.mean() - half), float(y.mean() + half))
+    half = t_critical_value(two_sided_level(level, sided), df) * se
+    return _interval(y.mean(), se, half, sided)
 
 
 @cache
@@ -382,7 +414,7 @@ def ewc_auto_df(y, level=0.95, budget=0.01, pilot_power=0.8, df_min=4, df_max=No
     return chosen
 
 
-def influence_ci(estimate, psi, method='self_norm', k=None, level=0.95):
+def influence_ci(estimate, psi, method='self_norm', k=None, level=0.95, sided='two'):
     """Interval for any estimate that is, to first order, an average: estimate - theta ~ mean(psi_t).
 
     `psi` is the chronological influence series of the estimate (mean zero by construction): for the
@@ -390,7 +422,7 @@ def influence_ci(estimate, psi, method='self_norm', k=None, level=0.95):
     self-normalisation serve estimators other than Y_bar, with the same formulas:
         'hac':       estimate +/- z sqrt(Omega_hat(psi) / n), with k as in hac_ci (None, int or 'andrews');
         'self_norm': estimate +/- sqrt(c V_n / n), V_n from the partial sums of psi, as in self_normalised_ci.
-    With psi = y - y.mean() both reproduce hac_ci and self_normalised_ci exactly.
+    With psi = y - y.mean() both reproduce hac_ci and self_normalised_ci exactly, two- or one-sided.
     """
     psi = _series(psi)
     n = len(psi)
@@ -401,12 +433,12 @@ def influence_ci(estimate, psi, method='self_norm', k=None, level=0.95):
             if k != 'andrews':
                 raise ValueError(f"k must be an integer, None or 'andrews', got {k!r}")
             k = andrews_lag(psi)
-        return _normal_interval(estimate, np.sqrt(long_run_variance(psi, k) / n), level)
+        return _normal_interval(estimate, np.sqrt(long_run_variance(psi, k) / n), level, sided)
     if method == 'self_norm':
-        if level not in SELF_NORMALISED_CRITICAL:
-            raise ValueError(f'level must be one of {sorted(SELF_NORMALISED_CRITICAL)}, got {level}')
+        two_level = round(two_sided_level(level, sided), 10)
+        if two_level not in SELF_NORMALISED_CRITICAL:
+            raise ValueError(f'level {level} is not tabulated for the self-normalised interval (sided={sided!r})')
         partial_sums = np.cumsum(psi - psi.mean())
         scale = np.sqrt((partial_sums ** 2).sum() / n ** 2 / n)
-        half = np.sqrt(SELF_NORMALISED_CRITICAL[level]) * scale
-        return Interval(float(estimate), float(scale), float(estimate - half), float(estimate + half))
+        return _interval(estimate, scale, np.sqrt(SELF_NORMALISED_CRITICAL[two_level]) * scale, sided)
     raise ValueError(f"method must be 'hac' or 'self_norm', got {method!r}")

@@ -52,3 +52,14 @@ def test_the_conclusion_rests_on_the_main_interval():
     # Over-confident intervals all above 0 do not make a value: the main interval decides.
     signs = {'naive': 'positive', 'HAC_Andrews': 'positive', 'block_bootstrap': 'positive'}
     assert not read_grid(table(**signs)).startswith('Z has value')
+
+
+def test_one_sided_report_and_grid():
+    y = 0.004 + 0.01 * np.random.default_rng(3).normal(size=180)
+    report = interval_report(y, Settings(sided='lower', confidence=0.95))
+    assert np.isinf(report.high).all()
+    assert 'negative' not in set(report.sign)
+    two = interval_report(y, Settings(confidence=0.90)).set_index('method')
+    # A one-sided 95% bound is the lower end of the two-sided 90% interval, method by method.
+    assert np.allclose(report.set_index('method').low, two.low)
+    assert isinstance(read_grid(report), str)

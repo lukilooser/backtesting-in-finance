@@ -212,7 +212,7 @@ def test_self_normalised_edge_cases():
     assert self_normalised_ci(Y, level=0.99).width > self_normalised_ci(Y).width > self_normalised_ci(
         Y, level=0.90).width
     with pytest.raises(ValueError):
-        self_normalised_ci(Y, level=0.8)   # only the tabulated levels
+        self_normalised_ci(Y, level=0.85)  # only the tabulated levels
 
 
 def test_influence_ci_reproduces_the_mean_intervals():

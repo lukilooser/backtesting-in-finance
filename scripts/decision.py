@@ -29,17 +29,18 @@ OVERCONFIDENT = ('HAC (Andrews)', 'block bootstrap', 'naive')
 def interval_report(y, settings):
     """Every Part 0 interval on the series y, as a table: method, role, estimate, low, high, width, sign.
 
-    sign is 'positive' (interval above 0), 'negative' (below 0) or 'contains 0'.
+    sign is 'positive' (interval above 0), 'negative' (below 0) or 'contains 0'. With settings.sided =
+    'lower' every interval is a one-sided lower bound (high = +inf), so 'negative' cannot occur.
     """
     n = len(y)
-    level = settings.confidence
+    level, sided = settings.confidence, settings.sided
     intervals = [
-        (MAIN, 'main', ewc_ci(y, df=settings.ewc_terms, level=level)),
-        ('self-normalised', 'robustness', self_normalised_ci(y, level=level)),
-        ('HAC (Andrews)', 'robustness', hac_ci(y, k='andrews', level=level)),
+        (MAIN, 'main', ewc_ci(y, df=settings.ewc_terms, level=level, sided=sided)),
+        ('self-normalised', 'robustness', self_normalised_ci(y, level=level, sided=sided)),
+        ('HAC (Andrews)', 'robustness', hac_ci(y, k='andrews', level=level, sided=sided)),
         ('block bootstrap', 'robustness',
-         bootstrap_ci(y, block_length=rule_block_length(n), k=newey_west_lag(n), level=level)),
-        ('naive', 'robustness', naive_ci(y, level=level)),
+         bootstrap_ci(y, block_length=rule_block_length(n), k=newey_west_lag(n), level=level, sided=sided)),
+        ('naive', 'robustness', naive_ci(y, level=level, sided=sided)),
     ]
     rows = [{'method': name, 'role': role, 'estimate': ci.estimate, 'low': ci.low, 'high': ci.high,
              'width': ci.width, 'sign': _sign(ci.low, ci.high)} for name, role, ci in intervals]
