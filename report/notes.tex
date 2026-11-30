@@ -2036,7 +2036,7 @@ within $2 \times 10^{-4}$ of $\theta^*$. Figure~\ref{fig:level2-impute-realistic
   \item \emph{EWC remains the narrowest interval at about nominal coverage}: 0.78 against 0.83 for
     self-normalised PPI++ on \emph{realistic\_link}. The gain from the outside data is smaller than the
     difference between the EWC and self-normalised variances, so self-normalised PPI++ does not beat the main
-    interval here. An EWC variance for PPI++ might combine both gains, but it was not studied.
+    interval here. An EWC variance for PPI++ combines both gains (Section~\ref{sec:ppi-ewc}).
   \item \emph{No harm without a link}: on \emph{realistic\_no\_link} self-normalised PPI++ matches
     self-normalisation alone (92\%, 1.01 against 1.02).
   \item \emph{Consequence for Part~0, point~16}: with real-data dimensions, PPI++ with a network is a
@@ -2049,6 +2049,85 @@ needs a loss that skips missing values of $Z$, which \code{scikit-learn}'s \code
 and PyTorch is not in the shared \code{pixi} environment. Adding it would change every member's set-up for
 little gain; the hand-written gradients are checked against finite differences in
 \code{tests/test\_impute\_z.py}. Swapping in PyTorch only means rewriting \code{MLP.fit} and \code{predict}.
+
+\subsection{PPI++ with the EWC variance}
+\label{sec:ppi-ewc}
+\emph{Question.} Self-normalised PPI++ gains from the outside months but pays the self-normalised
+variance, 10--35\% wider than EWC. Can PPI++ use the EWC variance instead?
+
+\emph{Method} (\code{outside\_data.ppi\_ci(..., ewc\_terms=8)}). The estimator and $\hat\lambda$ are those
+of PPI++; only the variance changes. As for the self-normalised version, the influence series $\psi_t$ is
+read on two clocks, preview and outside dates each running over $[0, 1]$. Its first $\nu$ cosine
+components $\Lambda_j = \sqrt{2}\,[\sum_i \cos(\pi j (i - \tfrac12)/n)\,\psi^{\text{in}}_i +
+\sum_k \cos(\pi j (k - \tfrac12)/m)\,\psi^{\text{out}}_k]$ give the interval
+$\hat\theta \pm t_\nu \sqrt{\bar{\Lambda^2}}/N$ with $\nu = 8$, as in the main EWC interval. With
+$\lambda = 0$ it is exactly the EWC interval on the preview (tested). Studies: the Level~1 Part~4 design
+on the same series as before (\code{scripts/coverage\_outside\_ewc.py}, 1000 series per cell), and the
+three Level~2 studies rescored on their saved timelines.
+
+\begin{table}[ht]
+\centering
+\small
+\begin{tabular}{@{}llrrrrrr@{}}
+\toprule
+ & & \multicolumn{3}{c}{coverage (\%)} & \multicolumn{3}{c}{width / EWC width} \\
+\cmidrule(lr){3-5}\cmidrule(lr){6-8}
+$X_t$ & link & EWC & SN-PPI++ & EWC-PPI++ & SN & SN-PPI++ & EWC-PPI++ \\
+\midrule
+i.i.d. & none & 95.9 & 96.3 & 95.9 & 1.16 & 1.16 & 1.00 \\
+ & linear, $R^2 = 0.3$ & 95.7 & 95.7 & 96.1 & 1.16 & 1.10 & 0.95 \\
+ & linear, $R^2 = 0.6$ & 95.4 & 95.3 & 95.8 & 1.16 & 0.98 & 0.84 \\
+AR 0.9 & none & 95.9 & 96.0 & 95.4 & 1.16 & 1.14 & 0.99 \\
+ & linear, $R^2 = 0.3$ & 92.7 & 93.0 & 93.3 & 1.23 & 0.85 & 0.74 \\
+ & linear, $R^2 = 0.6$ & 91.9 & 93.2 & 91.2 & 1.25 & 0.75 & 0.65 \\
+ & quadratic, $R^2 = 0.6$ & 89.6 & 86.1 & 87.0 & 1.15 & 1.02 & 0.93 \\
+\bottomrule
+\end{tabular}
+\caption{Level~1, $n = 180$, $m = 400$, 1000 series (Monte Carlo se 0.7 points); linear cross-fitted $f$.
+The quadratic links with i.i.d.\ $X_t$ behave as ``none'' (a linear $f$ cannot see $x^2$). At $m = 1000$,
+EWC-PPI++ reaches 0.54 of the EWC width (linear, $R^2 = 0.6$, AR 0.9) at 93.7\% coverage.}
+\label{tab:ppi-ewc-level1}
+\end{table}
+
+\begin{table}[ht]
+\centering
+\small
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lrrrrrrrr@{}}
+\toprule
+ & \multicolumn{4}{c}{coverage (\%)} & \multicolumn{4}{c}{width / true-variance width} \\
+\cmidrule(lr){2-5}\cmidrule(lr){6-9}
+design (panels) & EWC & SN-PPI & EWC-PPI & true & EWC & SN-PPI & EWC-PPI & true \\
+\midrule
+summaries, persistent regimes (500) & 74.0 & 74.8 & 73.4 & 97.2 & 0.76 & 0.75 & 0.61 & 0.81 \\
+network, non-linear link (200) & 90.0 & 89.0 & 86.0 & 94.5 & 0.88 & 0.73 & 0.60 & 0.68 \\
+network, real dimensions (50) & 90.0 & 90.0 & 86.0 & 94.0 & 0.78 & 0.83 & 0.68 & 0.90 \\
+\quad same, no link (50) & 86.0 & 92.0 & 86.0 & 96.0 & 0.78 & 1.01 & 0.77 & 1.00 \\
+\bottomrule
+\end{tabular}
+\caption{Level~2 ($n = 180$). Monte Carlo se of a 90\% coverage: 1.3 points with 500 panels, 2.1 with 200,
+4.2 with 50. PPI = PPI++; ``true'': the PPI++ estimate with its true sd, an infeasible benchmark.}
+\label{tab:ppi-ewc-level2}
+\end{table}
+
+\paragraph{Reading.}
+\begin{itemize}[nosep]
+  \item \emph{Never wider than EWC.} With a useless $f$, $\hat\lambda \approx 0$ and EWC-PPI++ is the EWC
+    interval (ratio 0.99--1.00 at Level~1, 0.77 against 0.78 on \emph{realistic\_no\_link}).
+  \item \emph{It combines both gains.} Where $f$ tracks $Y_t$ it is 5--35\% narrower than EWC at Level~1
+    ($m = 400$), 32\% on \emph{nonlinear\_link}, 21\% with the market summaries and 13\% at the
+    dimensions of the real data, where self-normalised PPI++ was 6\% wider than EWC. Against
+    self-normalised PPI++ it is 9--24\% narrower in every design and at both levels.
+  \item \emph{Coverage: as EWC at Level~1, a little lower at Level~2.} At Level~1 it stays within one
+    point of EWC in all but the hardest cell. At Level~2 it is 0.6--4 points below EWC in the three designs
+    with a link (86 against 90\% with the network). Each gap is within two Monte Carlo se, but all three
+    go the same way: part of the gain is paid in coverage. Two causes are plausible: the error of
+    $\hat\lambda$, which PPI++ ignores, and the slight under-coverage of EWC itself at Level~2, which
+    EWC-PPI++ inherits.
+  \item \emph{Consequence.} EWC-PPI++ is the natural Part~4 interval to report next to self-normalised
+    PPI++. Point~16 of Part~0 is unchanged: any amendment must be decided on these synthetic results and
+    committed before the real run.
+\end{itemize}
 
 \subsection{Level 3: varying the knobs}
 The same machinery answers the two outcomes of the statement (Section 4):
@@ -2294,8 +2373,9 @@ at the crossing of the two hairlines (95\%, width 1).}
 \centering
 \includegraphics[width=\textwidth]{figures/final/part4_level1.pdf}
 \caption{Part~4 at Level~1 ($n = 180$ preview months, $m = 400$ outside months, 1000 series per cell):
-intervals from $Y_t$ only (HAC, self-normalised) and with outside data (PPI++ and its self-normalised
-version), per link between $Y_t$ and the summaries $X_t$. Widths are relative to HAC.}
+intervals from $Y_t$ only (HAC, self-normalised, EWC) and with outside data (PPI++ and its
+self-normalised and EWC versions), per link between $Y_t$ and the summaries $X_t$. Widths are relative to
+HAC. EWC and EWC-PPI++ come from \code{coverage\_outside\_ewc.py}, on the same series.}
 \label{fig:final-part4-level1}
 \end{figure}
 
@@ -2304,7 +2384,8 @@ version), per link between $Y_t$ and the summaries $X_t$. Widths are relative to
 \includegraphics[width=\textwidth]{figures/final/part4_level2.pdf}
 \caption{Part~4 at Level~2 (pipeline's $Y_t$, $n = 180$, $m = 400$ or 460). Left: predictor from market
 summaries, persistent volatility regimes (500 panels). Middle: $Z$ imputed from $B$ by the network, with a
-non-linear link (200 panels). Right: the same with the dimensions of the real data (50 panels).}
+non-linear link (200 panels). Right: the same with the dimensions of the real data (50 panels).
+EWC PPI++ (dark blue pentagon) is added on 24 November (Section~\ref{sec:ppi-ewc}).}
 \label{fig:final-part4-level2}
 \end{figure}
 
@@ -2321,7 +2402,8 @@ non-linear link (200 panels). Right: the same with the dimensions of the real da
     (Figures~\ref{fig:final-part4-level1} and~\ref{fig:final-part4-level2}). PPI++ narrows the interval when
     the link is strong, and its self-normalised version keeps coverage when $X_t$ is persistent. With the
     network imputation at the dimensions of the real data, self-normalised PPI++ is 14\% narrower than
-    self-normalisation but still wider than EWC.
+    self-normalisation but still wider than EWC. PPI++ with the EWC variance is 13\% narrower than EWC
+    there, with a coverage a few points lower (Section~\ref{sec:ppi-ewc}).
 \end{itemize}
 
 \clearpage
@@ -2376,7 +2458,7 @@ Part & Content & Status \\
 0 & Design choices (\code{config.py}) & fixed, amended 30 Nov.\ (Tab.~\ref{tab:config}) \\
 1 & Rolling ridge pipeline (\code{pipeline.py}) & done, tested on synthetic data \\
   & Synthetic panel generator (\code{synthetic.py}) & done, checked \\
-  & Test suite (\code{tests/}, \code{pixi run test}) & done, 372 tests \\
+  & Test suite (\code{tests/}, \code{pixi run test}) & done, 379 tests \\
   & Level 1 $Y_t$ simulator (\code{simulate\_y.py}) & done, checked \\
 2 & Naive CLT and HAC intervals (\code{inference.py}) & done, tested \\
   & Level 1 coverage study (\code{coverage.py}) & done (Section~\ref{sec:level1-results}) \\
@@ -2642,6 +2724,16 @@ are unchanged. 4 new tests in \code{tests/test\_report\_figures.py} (364 tests i
 \emph{Point 16 of Part~0 fixed} (Table~\ref{tab:config}), from the Level~2 imputation studies (Section~\ref{sec:impute}) and before any real-data run: the Part~4 secondary analysis is self-normalised PPI++ with $f_t$ from $Z$ imputed from $B$ by the network; it never replaces the EWC interval. \code{Settings} gains \code{outside\_model} $=$ \code{'mlp'}, \code{outside\_hidden} $= (64, 64)$, \code{outside\_seed} $= 0$ and \code{outside\_robustness} $=$ \code{'linear'}; new tests in \code{tests/test\_config\_outside.py}.
 
 \code{victor/bootstrap} merged into \code{main} (364 tests), so every Part~0 choice is on \code{main} before the real run. New \code{scripts/final\_run.py} (Section~\ref{sec:final-run}): the single final run, tested with a synthetic dry run and 8 new tests in \code{tests/test\_final\_run.py} (372 tests). Not run on real data.
+
+\paragraph{24 November 2026 (Victor).}
+\code{victor/bootstrap} and the final-run script were already on \code{main}. New: PPI++ with the EWC
+variance (Section~\ref{sec:ppi-ewc}): option \code{ewc\_terms} of \code{outside\_data.ppi\_ci} and
+\code{ppi\_plus\_ci}; new \code{scripts/coverage\_outside\_ewc.py} (Level~1, same series as
+\code{coverage\_outside.py}); \code{level2\_outside.py} gains EWC and EWC-PPI++, \code{level2\_impute.py}
+gains EWC-PPI++ with the network $f$, all three Level~2 studies rescored on their saved timelines; the
+figures \code{level2\_outside}, \code{level2\_impute}, \code{level2\_impute\_realistic} and the two final
+Part~4 figures are redrawn with it. 7 new tests in \code{tests/test\_ppi\_ewc.py} and
+\code{tests/test\_coverage\_outside\_ewc.py} (379 tests). Synthetic data only; point 16 unchanged.
 
 \paragraph{30 November 2026 (Clement).}
 Branch \code{clement/one-sided}, from \code{main}. One-sided lower bounds, as suggested by the tutors
