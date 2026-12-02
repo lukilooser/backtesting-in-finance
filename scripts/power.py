@@ -144,13 +144,11 @@ def plot(table, path):
         axes[2].plot(m.effect_sd, m.months, color=colour, lw=1.8 if key == 'ewc' else 1.2,
                      ls=':' if key == 'oracle' else '-', label=label)
     axes[0].set_xscale('log')
-    axes[0].set_xticks([12, 24, 60, 120, 180, 360], ['12', '24', '60', '120', '180', '360'])
+    axes[0].set_xticks([12, 24, 60, 180, 360], ['12', '24', '60', '180', '360'])
     axes[0].minorticks_off()
     axes[0].set_xlabel('measured months $n$ (log scale)')
     axes[0].set_ylabel('improvement / sd($Y_t$)')
-    axes[0].set_title('Smallest improvement bought 80% of the time', loc='left')
-    axes[0].legend(fontsize=5.6, loc='upper right', title='scenario ($\\Omega/\\gamma_0$), EWC $\\nu$ = 8',
-                   title_fontsize=5.6, handlelength=2.2)
+    axes[0].set_title('Smallest gain bought 80% of the time', loc='left')
     for ax in axes[1:]:
         ax.set_yscale('log')
         ax.set_yticks([12, 24, 60, 120, 180, 360], ['12', '24', '60', '120', '180', '360'])
@@ -160,16 +158,20 @@ def plot(table, path):
         ax.annotate('our 180 months', (1, 180), xycoords=('axes fraction', 'data'), xytext=(-2, 2),
                     textcoords='offset points', ha='right', va='bottom', fontsize=6, color=MUTED)
         ax.set_xlabel('true improvement / sd($Y_t$)')
-    axes[1].set_ylabel('months needed for 80% power')
-    axes[1].set_title('Months needed, EWC (same scenarios)', loc='left')
-    axes[2].set_title(f'Months needed by method: {SCENARIOS[focus]}', loc='left')
-    axes[2].legend(fontsize=5.8, loc='upper right')
+    axes[1].set_ylabel('months for 80% power')
+    axes[1].set_title('Months needed, EWC', loc='left')
+    axes[2].set_title('Months needed by method, L2 $s$ = 1', loc='left')
+    axes[2].legend(fontsize=5.8, loc='lower left')
     for ax in axes:
         _axes(ax)
     axes[0].set_ylim(0, None)
-    fig.text(0.0, -0.02, 'Bought = one-sided 90% lower bound above 0. The naive and HAC bounds need fewer months only '
-             'because they are too narrow: they also buy a worthless Z too often.', fontsize=6, color=INK, ha='left')
-    fig.tight_layout(w_pad=0.8)
+    handles, labels = axes[0].get_legend_handles_labels()
+    fig.legend(handles, labels, loc='upper center', bbox_to_anchor=(0.5, 0.0), ncol=4, fontsize=6.2,
+               handlelength=2.4, title='scenario ($\\Omega/\\gamma_0$); left and middle panels: EWC $\\nu$ = 8',
+               title_fontsize=6.2)
+    fig.text(0.5, -0.24, 'Bought = one-sided 90% lower bound above 0. The naive and HAC bounds need fewer months only '
+             'because they are too narrow: they also buy a worthless Z too often.', fontsize=6, color=INK, ha='center')
+    fig.tight_layout(w_pad=1.0)
     path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(path)
     plt.close(fig)

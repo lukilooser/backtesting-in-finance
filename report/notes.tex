@@ -821,10 +821,11 @@ relative to HAC in the same cell. All cells are in the CSV and in Figure~\ref{fi
 \begin{figure}[ht]
 \centering
 \includegraphics[width=\textwidth]{figures/coverage_outside.pdf}
-\caption{Part~4 study at $n = 180$: coverage and width relative to HAC against the number of outside
-dates $m$, one column per design, top two rows with i.i.d.\ summaries ($\rho_x = 0$), bottom two
-with a persistent market state ($\rho_x = 0.9$). Grey dashed: the $Y_t$-only methods; black dotted:
-the $Y_t$-only self-normalised interval; purple: the self-normalised PPI++.}
+\caption{Part~4 study at $n = 180$ (rerun on 1 December: one-sided 90\% lower bounds, 1000 series per cell, same
+seeds): coverage (target 90\%) and margin relative to HAC against the number of outside dates $m$, one column
+per design, top two rows with i.i.d.\ summaries ($\rho_x = 0$), bottom two with a persistent market state
+($\rho_x = 0.9$). Grey dashed: the $Y_t$-only methods; black dotted: the $Y_t$-only self-normalised bound;
+purple: the self-normalised PPI++.}
 \label{fig:outside}
 \end{figure}
 
@@ -1055,8 +1056,8 @@ diagnostic (Figure~\ref{fig:sensitivity}).
 \centering
 \includegraphics[width=0.9\textwidth]{figures/sensitivity_synthetic_signal_scale0.15.pdf}
 \caption{Weak-$Z$ synthetic panel (\code{signal\_scale} $= 0.15$). Top: $Y_t$, its 12-month mean and $\bar Y$.
-Bottom: $\bar Y$ without each year, with its self-normalised interval; filled: the year whose removal
-changes the decision.}
+Bottom: $\bar Y$ without each year, with its self-normalised interval (two-sided 80\% since 1 December, whose
+lower end is the Part~0 rule); filled: the year whose removal changes the decision.}
 \label{fig:sensitivity}
 \end{figure}
 
@@ -1189,7 +1190,8 @@ $n = 100$ and $200$ are in the CSV and in Figure~\ref{fig:coverage}; they lie be
 \begin{figure}[ht]
 \centering
 \includegraphics[width=\textwidth]{figures/coverage_level1.pdf}
-\caption{Coverage of each method, one panel per design, one line per $n$. Dashed: nominal 95\%.}
+\caption{Coverage of the one-sided 90\% lower bound of each method, one panel per design, one line per $n$
+(rerun on 1 December: 2000 stored series of 360 months, cut to $n$ = 60, 120, 180, 240). Dashed: nominal 90\%.}
 \label{fig:coverage}
 \end{figure}
 
@@ -1256,7 +1258,8 @@ $\approx 0.5$ points). All sample sizes are in the CSV and in Figure~\ref{fig:bo
 \begin{figure}[ht]
 \centering
 \includegraphics[width=\textwidth]{figures/bootstrap_level1.pdf}
-\caption{Effect of the mean block length $L$. Top: coverage; bottom: mean width divided by the oracle
+\caption{\emph{Not rerun on 1 December} (two-sided 95\%, study of November): the block-length variants
+cost five times the rest of the study and the choice was settled. Effect of the mean block length $L$. Top: coverage; bottom: mean width divided by the oracle
 width. One column per design, one line per $n$; the unconnected point on the left is HAC with the
 rule-of-thumb $k$. Dashed: nominal 95\% (top) and the oracle width (bottom).}
 \label{fig:bootstrap}
@@ -1732,8 +1735,9 @@ SN: self-normalised. EWC $\nu = 4$, all HAC bandwidths and block lengths are in 
 \begin{figure}[ht]
 \centering
 \includegraphics[width=\textwidth]{figures/bootstrap_level2.pdf}
-\caption{Level~2: HAC (left point) and the bootstrap by mean block length, coverage (top) and width
-relative to the oracle (bottom), $n = 180$.}
+\caption{Level~2: HAC (left point) and the bootstrap by mean block length, coverage of the one-sided 90\%
+bound (top) and margin relative to the oracle (bottom), $n = 180$ (rerun on 1 December: the stored panels,
+500 per design, 300 for \emph{signal\_2}).}
 \label{fig:bootstrap-level2}
 \end{figure}
 
@@ -1882,8 +1886,9 @@ is cross-fitted with 20 folds: $0.09$, $0.31$, $0.49$). Monte Carlo se of a cove
 \begin{figure}[ht]
 \centering
 \includegraphics[width=\textwidth]{figures/level2_outside.pdf}
-\caption{Level~2 with outside data: coverage (top) and width relative to the oracle (bottom) per method,
-one column per design.}
+\caption{Level~2 with outside data: coverage of the one-sided 90\% bound (top) and margin relative to the
+oracle (bottom) per method, one column per design (rescored on 2 December by Victor from his stored
+timelines, 500 panels per design, with \code{--reuse}).}
 \label{fig:level2-outside}
 \end{figure}
 
@@ -2028,8 +2033,9 @@ on the preview's $Z$ does not bias it). Figure~\ref{fig:level2-impute}.
 \begin{figure}[ht]
 \centering
 \includegraphics[width=\textwidth]{figures/level2_impute.pdf}
-\caption{Part~4 with a stock-level predictor: coverage (top) and width relative to the oracle (bottom) per
-method, one column per link between $Z$ and $B$.}
+\caption{Part~4 with a stock-level predictor: coverage of the one-sided 90\% bound (top) and margin relative
+to the oracle (bottom) per method, one column per link between $Z$ and $B$ (rescored on 2 December from the
+stored timelines, 200 panels per design).}
 \label{fig:level2-impute}
 \end{figure}
 
@@ -2090,8 +2096,8 @@ within $2 \times 10^{-4}$ of $\theta^*$. Figure~\ref{fig:level2-impute-realistic
 \begin{figure}[ht]
 \centering
 \includegraphics[width=\textwidth]{figures/level2_impute_realistic.pdf}
-\caption{As Figure~\ref{fig:level2-impute}, on panels with the dimensions of the real data (500 stocks,
-45 baseline and 26 additional features).}
+\caption{As Figure~\ref{fig:level2-impute}, on panels with the dimensions of the real data (500
+stocks, 45 baseline and 26 additional features; 50 panels per design, rescored on 2 December).}
 \label{fig:level2-impute-realistic}
 \end{figure}
 
@@ -2272,25 +2278,29 @@ $\theta^* = 0$); a calibrated interval gives about 2.5\%.}
 \begin{figure}[ht]
 \centering
 \includegraphics[width=\textwidth]{figures/methods_ladder.pdf}
-\caption{Where each method breaks. Coverage (top) and width relative to the oracle (bottom) at $n = 180$,
-scenarios ordered by the true dependence $\Omega/\gamma_0$ (shaded: Level~2). Grey band: $95 \pm 1.5\%$.}
+\caption{Where each method breaks. Coverage of the one-sided 90\% bound (top) and margin relative to the oracle
+(bottom) at $n = 180$, scenarios ordered by the true dependence $\Omega/\gamma_0$ (shaded: Level~2). Grey band:
+$90 \pm 1.5\%$. Rerun on 1 December on the stored series (Level~1: 2000; Level~2: 500, 300 for
+\emph{signal\_2}).}
 \label{fig:ladder}
 \end{figure}
 
 \begin{figure}[ht]
 \centering
 \includegraphics[width=\textwidth]{figures/methods_tradeoff.pdf}
-\caption{The trade-off at $n = 180$. The target is the oracle ring (width 1, coverage 95\%); low-left is
-over-confident, right is wider than needed. Vertical scales differ between panels.}
+\caption{The trade-off at $n = 180$ (one-sided 90\% bounds). The target is the oracle ring (margin 1, coverage
+90\%); low-left is over-confident, right is more cautious than needed. Vertical scales differ between
+panels.}
 \label{fig:tradeoff}
 \end{figure}
 
 \begin{figure}[ht]
 \centering
 \includegraphics[width=\textwidth]{figures/methods_decisions.pdf}
-\caption{What it means for the fund, under long memory (\emph{signal\_1}). Left: previews that wrongly
-declare that $Z$ has value when it is worthless. Right: previews that declare value when $Z$ truly has
-some; the oracle's 39\% is what 180 dates can honestly support.}
+\caption{What it means for the fund, under long memory (\emph{signal\_1}, 500 stored panels), with the Part~0
+rule (buy if the one-sided 90\% bound is above 0). Left: previews that wrongly declare that $Z$ has value when
+it is worthless (series shifted to $\theta^* = 0$; target 10\%). Right: previews that declare value when $Z$
+truly has some; the oracle's share is what 180 months can honestly support.}
 \label{fig:decisions}
 \end{figure}
 
@@ -2377,7 +2387,7 @@ Oracle          & 81.9 & 91.4 & 95.9 & 80.4 & 90.5 & 95.0 & 78.2 & 89.6 & 94.4 \
 \includegraphics[width=\textwidth]{figures/one_sided_calibration.pdf}
 \caption{One-sided lower bounds: actual against nominal coverage (dashed: calibrated), Level~1 designs at
 $n = 60$ and 180 and two Level~2 designs. Below the diagonal a method buys a worthless $Z$ more often than
-its level promises.}
+its level promises. Rerun on 1 December on the stored series (Level~1: 2000 series; Level~2: 500 panels).}
 \label{fig:one-sided}
 \end{figure}
 \begin{itemize}[nosep]
@@ -2417,35 +2427,36 @@ true-variance width in \emph{regime\_persistent}).
 \begin{figure}[ht]
 \centering
 \includegraphics[width=\textwidth]{figures/final/level1_by_n.pdf}
-\caption{Level~1: coverage (top) and width (bottom) of the $Y_t$-only intervals against the number of
-evaluation months $n$, for three dependence designs (2000 series per cell). The grey band is $95\% \pm 2$
-Monte Carlo standard errors.}
+\caption{Level~1: coverage (top) and margin (bottom) of the one-sided 90\% lower bounds of the $Y_t$-only
+methods against the number of measured months $n$, for three dependence designs (2000 stored series of 360
+months, cut to $n$ = 60, 120, 180, 240). The grey band is $90\% \pm 2$ Monte Carlo standard errors.}
 \label{fig:final-level1}
 \end{figure}
 
 \begin{figure}[ht]
 \centering
 \includegraphics[width=\textwidth]{figures/final/dependence_ladder.pdf}
-\caption{Levels 1, 1.5 and 2 at $n = 180$: every scenario, ordered by the dependence of its $Y_t$
-($\Omega/\gamma_0$, bottom row). Within a scenario the methods are always in the same order, left to
-right.}
+\caption{Levels 1, 1.5 and 2 at $n = 180$, one-sided 90\% bounds: every scenario, ordered by the dependence
+of its $Y_t$ ($\Omega/\gamma_0$, bottom row). Within a scenario the methods are always in the same order, left to
+right. The Level~2 coverages share a common shift from the error of $\theta^*$ (Section~\ref{sec:rerun}):
+compare them with the oracle's.}
 \label{fig:final-ladder}
 \end{figure}
 
 \begin{figure}[ht]
 \centering
 \includegraphics[width=\textwidth]{figures/final/tradeoff.pdf}
-\caption{Coverage against width in the most persistent scenario of each level. A calibrated interval sits
-at the crossing of the two hairlines (95\%, width 1).}
+\caption{Coverage against margin (one-sided 90\% bounds) in the most persistent scenario of each level. A
+calibrated bound sits at the crossing of the two hairlines (90\%, margin 1).}
 \label{fig:final-tradeoff}
 \end{figure}
 
 \begin{figure}[ht]
 \centering
 \includegraphics[width=\textwidth]{figures/final/part4_level1.pdf}
-\caption{Part~4 at Level~1 ($n = 180$ preview months, $m = 400$ outside months, 1000 series per cell):
-intervals from $Y_t$ only (HAC, self-normalised, EWC) and with outside data (PPI++ and its
-self-normalised and EWC versions), per link between $Y_t$ and the summaries $X_t$. Widths are relative to
+\caption{Part~4 at Level~1 ($n = 180$ preview months, $m = 400$ outside months, 1000 series per cell,
+one-sided 90\% bounds): bounds from $Y_t$ only (HAC, self-normalised, EWC) and with outside data (PPI++ and
+its self-normalised and EWC versions), per link between $Y_t$ and the summaries $X_t$. Margins are relative to
 HAC. EWC and EWC-PPI++ come from \code{coverage\_outside\_ewc.py}, on the same series.}
 \label{fig:final-part4-level1}
 \end{figure}
@@ -2453,10 +2464,11 @@ HAC. EWC and EWC-PPI++ come from \code{coverage\_outside\_ewc.py}, on the same s
 \begin{figure}[ht]
 \centering
 \includegraphics[width=\textwidth]{figures/final/part4_level2.pdf}
-\caption{Part~4 at Level~2 (pipeline's $Y_t$, $n = 180$, $m = 400$ or 460). Left: predictor from market
-summaries, persistent volatility regimes (500 panels). Middle: $Z$ imputed from $B$ by the network, with a
-non-linear link (200 panels). Right: the same with the dimensions of the real data (50 panels).
-EWC PPI++ (dark blue pentagon) is added on 24 November (Section~\ref{sec:ppi-ewc}).}
+\caption{Part~4 at Level~2 (pipeline's $Y_t$, $n = 180$, $m = 400$ or 460; one-sided 90\% bounds,
+rescored on 2 December by Victor from his stored timelines). Left: predictor from market summaries,
+persistent volatility regimes (500 panels). Middle: $Z$ imputed from $B$ by the network, with a non-linear
+link (200 panels). Right: the same with the dimensions of the real data (50 panels). EWC PPI++ (dark blue
+pentagon) is added on 24 November (Section~\ref{sec:ppi-ewc}).}
 \label{fig:final-part4-level2}
 \end{figure}
 
@@ -2604,9 +2616,10 @@ S7 stress & Fat tails, 50\% missing $Z$, the real-data dimensions and 30 bp cost
 \begin{figure}[ht]
 \centering
 \includegraphics[width=\textwidth]{figures/final/boundary_preview.pdf}
-\caption{S1 and S4 (Level~1). Left and middle: coverage against the number of evaluation months $n$ under
-mild and strong dependence; the grey band is $95\% \pm 2$ Monte Carlo se. Right: the smallest $\theta$
-(in units of sd($Y_t$)) that the main interval detects 80\% of the time, for three dependence designs.}
+\caption{S1 and S4 (Level~1, 2000 stored series of 360 months, cut to $n$ = 12 to 360). Left and
+middle: coverage of the one-sided 90\% bounds against the number of measured months $n$ under mild and strong
+dependence; the grey band is $90\% \pm 2$ Monte Carlo se. Right: the smallest gain (in units of sd($Y_t$))
+that the main bound detects 80\% of the time, for three dependence designs.}
 \label{fig:boundary-preview}
 \end{figure}
 
@@ -2634,8 +2647,9 @@ mild and strong dependence; the grey band is $95\% \pm 2$ Monte Carlo se. Right:
 \begin{figure}[ht]
 \centering
 \includegraphics[width=\textwidth]{figures/final/boundary_dependence.pdf}
-\caption{S6. Coverage at $n = 180$ against the exact dependence ratio $\Omega/\gamma_0$ (log scale). Left:
-Level~1, short memory. Right: Level~1.5, long memory. The dotted line marks 90\%.}
+\caption{S6. Coverage of the one-sided 90\% bounds at $n = 180$ against the exact dependence ratio
+$\Omega/\gamma_0$ (log scale; 2000 stored series per point). Left: Level~1, short memory. Right: Level~1.5, long
+memory.}
 \label{fig:boundary-dependence}
 \end{figure}
 
@@ -2667,10 +2681,10 @@ series; Level~2 the 500 saved pipeline series per design, plus 500 panels where 
 \begin{figure}[ht]
 \centering
 \includegraphics[width=\textwidth]{figures/final/boundary_level.pdf}
-\caption{S3. Buy rate (lower bound above 0) against the confidence level, $n = 180$. Left: $\theta = 0$,
-so every buy is false; the dashed line is the target $(1 - \text{level})/2$, on which EWC and the
-self-normalised interval lie. Middle: $\theta = 0.2$ sd($Y_t$), every buy is correct (Level~1, AR 0.6,
-regimes, $t_5$). Right: the pipeline's $Y_t$ with a drifting payoff of $Z$ (Level~2, $\theta^* > 0$).}
+\caption{S3. Buy rate (lower bound above 0) against the one-sided level, $n = 180$ (dotted: Part~0, 90\%).
+Left: $\theta = 0$, so every buy is false; the dashed line is the target $1 - \text{level}$. Middle: $\theta =
+0.2$ sd($Y_t$), every buy is correct (Level~1, AR 0.6, regimes, $t_5$; 2000 stored series). Right: the
+pipeline's $Y_t$ with a drifting payoff of $Z$ (Level~2, $\theta^* > 0$, 500 stored panels).}
 \label{fig:boundary-level}
 \end{figure}
 
@@ -2695,9 +2709,11 @@ of 1000 months for each $\ell$.)
 \begin{figure}[ht]
 \centering
 \includegraphics[width=\textwidth]{figures/final/boundary_window.pdf}
-\caption{S2 (Level~2). Against the training window $\ell$ (the dotted line is our $\ell = 60$), for the
-default panel, a $Z$ half as strong and a drifting payoff of $Z$: the oracle $\theta^*$ (bars: 95\%
-interval of the oracle), the dependence $\Omega/\gamma_0$ of $Y_t$, and the coverage and buy rate of EWC.}
+\caption{S2 (Level~2; rerun on 1 December: windows 24, 60 and 120, 100 panels each with $\theta^*$ from
+10 long panels, and at $\ell = 60$ the 500 stored main panels). Against the training window $\ell$ (dotted:
+our $\ell = 60$), for the default panel, a $Z$ half as strong and a drifting payoff of $Z$: the oracle $\theta^*$
+(bars: 95\% interval of the oracle), the dependence $\Omega/\gamma_0$ of $Y_t$, and the coverage and buy rate of
+the one-sided 90\% EWC bound.}
 \label{fig:boundary-window}
 \end{figure}
 
@@ -2721,9 +2737,9 @@ the two signals of each group of the synthetic panel; Level~2 oracle $\theta^*$ 
 \centering
 \includegraphics[width=\textwidth]{figures/final/boundary_redundancy.pdf}
 \caption{S5. Left: the value of $Z$ against its correlation $c$ with the baseline features, relative to
-$c = 0$: exact (Level~1.5) and the pipeline's oracle $\theta^*$ (Level~2, bars: 95\% interval). Right: the
-chance that a calibrated interval buys at $n = 180$, for $Z$ at full, half and a quarter of its
-strength (exact), and for the pipeline (from the oracle's rough $\Omega$).}
+$c = 0$: exact (Level~1.5) and the pipeline's oracle $\theta^*$ (Level~2, bars: 95\% interval; 10 long panels
+since 1 December). Right: the chance that a calibrated one-sided 90\% bound buys at $n = 180$, for $Z$ at
+full, half and a quarter of its strength (exact), and for the pipeline (from the oracle's rough $\Omega$).}
 \label{fig:boundary-redundancy}
 \end{figure}
 
@@ -2747,9 +2763,10 @@ default panel; 300 panels each, the default 500.)
 \begin{figure}[ht]
 \centering
 \includegraphics[width=\textwidth]{figures/final/boundary_stress.pdf}
-\caption{S7 (Level~2, $n = 180$). Coverage (bars: 95\% Monte Carlo interval) and width relative to the
-true-variance interval, when one thing in the default panel changes. Below each design: its oracle
-$\theta^*$ and the dependence $\Omega/\gamma_0$ of its $Y_t$.}
+\caption{S7 (Level~2, $n = 180$; rerun on 1 December: 100 panels per design with $\theta^*$ from 10 long
+panels, default: the 500 stored panels). Coverage of the one-sided 90\% bounds (bars: 95\% Monte Carlo
+interval) and margin relative to the true-variance bound, when one thing in the default panel changes.
+Below each design: its oracle $\theta^*$ and the dependence $\Omega/\gamma_0$ of its $Y_t$.}
 \label{fig:boundary-stress}
 \end{figure}
 
@@ -2841,7 +2858,7 @@ S7 (stress) & 300 panels (default 500); 40 long panels & 100 panels (default: th
 S5 (redundancy) & power of a two-sided 95\% interval; L2 $\theta^*$ from 40 long panels & power of a one-sided 90\% bound; L2 $\theta^*$ from 10 long panels & rule; CPU time \\
 Power (\code{power.py}) & --- & stored L1, L1.5 (2000 series of 360 months) and L2 (500 or 300 panels of 180 months) & tutors (type II) \\
 Part 4, Level 1 & 1000 series per cell & same (same seeds) & --- \\
-Part 4, Level 2 & 500 / 200 / 50 panels (outside / imputation / real dimensions) & not rerun yet: to rescore from Victor's stored timelines (\code{--reuse}, a few minutes) & the timelines are on his machine; simulating them again here would take hours \\
+Part 4, Level 2 & 500 / 200 / 50 panels (outside / imputation / real dimensions) & same sizes, rescored on 2 December by Victor from his stored timelines (\code{--reuse}) & the timelines are on his machine \\
 States, sensitivity & two-sided 95\% & two-sided 80\% (its lower end is the rule) & rule \\
 \bottomrule
 \end{tabular}
@@ -2849,7 +2866,80 @@ States, sensitivity & two-sided 95\% & two-sided 80\% (its lower end is the rule
 \label{tab:rerun}
 \end{table}
 
-%RERUN-RESULTS%
+\subsection*{Results at the final rule}
+Coverage is the share of one-sided 90\% lower bounds at most the truth (target 90\%; Monte Carlo se 0.7
+points with 2000 series, 1.3 with 500 panels, 1.7 with 300); in brackets, the margin relative to the bound
+with the true variance. All tables are written by \code{scripts/notes\_tables.py} from the saved results.
+
+\paragraph{Level~1} ($n$ = 60, 120, 180, 240 measured months, 2000 stored series). The naive bound fails as
+soon as months are dependent (73\% under AR 0.6, as theory predicts: $\Phi(1.28 \times 0.5) = 73.9\%$); under AR
+0.6 HAC covers 82--86\% and the bootstrap 86--87\%; EWC and the self-normalised bound stay within 2 points of 90\% in every
+design from 60 months on.
+\begin{center}\scriptsize\setlength{\tabcolsep}{3pt}\input{tables/level1_coverage.tex}\end{center}
+
+\paragraph{Level~1.5 and Level~2} ($n = 180$). Under long memory (\emph{strong, persistent} features at
+Level~1.5, drifting payoffs at Level~2) every bound that estimates $\Omega$ is too narrow; the self-normalised
+bound is the most robust (85--89\%), EWC follows (81--87\%), HAC and the bootstrap fall to 70--80\%.
+\begin{center}\scriptsize\setlength{\tabcolsep}{2.5pt}\input{tables/level15_coverage.tex}
+
+\smallskip
+\input{tables/level2_coverage.tex}\end{center}
+\emph{Level~2 caveat.} In the short-memory panels every bound, the oracle included, covers about 87\%
+instead of 90\%: the means of the stored previews sit 0.05 to 0.18 sd($\bar Y$) above the oracle $\theta^*$
+(within one to two and a half combined Monte Carlo se: $\theta^*$ itself is known to 0.06 sd($\bar Y$)). A two-sided
+interval hardly notices such an offset (its coverage changes at second order), a one-sided bound loses
+about $\varphi(1.28) \times 0.1 = 1.8$ points per 0.1 sd. So the Level~2 coverages are read relative to the
+oracle's, not to 90\%; the Level~1 and 1.5 results, with an exact $\theta$, carry no such offset.
+
+\paragraph{Scorecard} (Figure~\ref{fig:ladder} in one line per method; L1 over 20 cells, L2 short memory:
+\emph{iid\_market}, \emph{iid}; long memory: \emph{signal\_1}, \emph{signal\_2}).
+\begin{center}\scriptsize\setlength{\tabcolsep}{3pt}\input{tables/scorecard.tex}\end{center}
+
+\paragraph{Levels (S3).} Buy rates by one-sided level, $n = 180$ (EWC unless stated). At the Part~0 level the
+false buys stay on target at Level~1 (11\% for 10\%) and below it for a worthless $Z$ in the pipeline with short
+memory (7\%). Under the long memory of the pipeline EWC buys more than the oracle (77\% against 64\%) because it is too
+narrow: the same series shifted to $\theta^* = 0$ give 15\% false buys (Figure~\ref{fig:decisions}).
+\begin{center}\scriptsize\setlength{\tabcolsep}{3pt}\input{tables/levels.tex}\end{center}
+
+\paragraph{Power (type II).} Smallest improvement (in sd($Y_t$)) bought 80\% of the time by the main bound,
+against the measured months, and the measured months needed for 80\% power (Figure~\ref{fig:power};
+$>$360 or $>$180: beyond the stored length).
+\begin{center}\scriptsize\setlength{\tabcolsep}{2.5pt}\input{tables/power_ewc.tex}\end{center}
+With our 180 months the main bound detects 0.16 sd with independent months, 0.22--0.32 sd under short
+memory and 0.41--0.50 sd under the long memory of the pipeline; with 60 months these thresholds are 1.6 to 1.8
+times larger at Level~1 (about 1.4 under long memory). The price of an honest bound, at $n = 180$: coverage / months needed for 0.2 sd, by method:
+\begin{center}\scriptsize\setlength{\tabcolsep}{3pt}\input{tables/power_methods.tex}\end{center}
+The naive and HAC bounds ``need'' fewer months only because they are too narrow. \emph{Check of the real-data
+formula (Part~0 point 22).} The plug-in mde $2.29\sqrt{\hat\Omega_{\text{EWC}}/n}$ matches the simulated mde
+with independent months (ratio 0.94--1.02) but \emph{understates} it under dependence: on average by 8\% (AR 0.3),
+12\% (AR 0.6) and 22--26\% under long memory (Level~1.5 and the Level~2 drifting payoffs), more at small $n$.
+On the real data the reported mde is therefore a lower bound unless the dependence of point 19 is weak.
+
+\paragraph{Dependence (S6) and point 19.} With one-sided 90\% bounds, EWC stays above 88\% up to
+$\Omega/\gamma_0 \approx 7$ with short memory but only up to about 4 with long memory (86\% at 7, 81\% at 11),
+where the self-normalised bound holds better (87\% at 7, 85\% at 11). The thresholds of point 19 (weak
+$\le 2$, moderate $\le 7$) were set from the two-sided study; under long memory the one-sided EWC bound is
+already 4 points short at 7. \emph{To decide as a group before the final run}: keep 7, or lower the moderate
+threshold to 4.
+
+\paragraph{Part~4.} At Level~1 ($n = 180$, $m = 400$) the conclusions of Section~\ref{sec:ppi-ewc} hold
+one-sided: with persistent summaries ($\rho_x = 0.9$) HAC-based bounds fall to 75--87\% and plain PPI++ to
+77--87\%, while the self-normalised and EWC versions of PPI++ cover 87--95\% (margins relative to HAC in brackets). At Level~2 (rescored by Victor on 2 December):
+\begin{center}\scriptsize\input{tables/part4_level1.tex}
+
+\smallskip
+\input{tables/part4_level2.tex}\end{center}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{figures/final/power.pdf}
+\caption{Power of the Part~0 rule (new, 1 December). Left: smallest improvement, in sd($Y_t$), bought 80\% of
+the time by the one-sided 90\% EWC bound, against the measured months (stored series: Level~1 and 1.5, 2000 of
+360 months; Level~2, 500 or 300 panels of 180 months). Middle: measured months needed for 80\% power against
+the true improvement, same scenarios. Right: the same by method in the drifting-payoff panel. From one
+simulation per scenario by location-equivariance (Section~\ref{sec:rerun}).}
+\label{fig:power}
+\end{figure}
 
 %======================================================================
 \section{The final run on real data}
@@ -3204,6 +3294,16 @@ Part~0 point 21 (shorter previews) added before the final run: synthetic study
 \code{scripts/preview\_length.py} with the one-sided 90\% rule (minimum measured months 48, 90, 180 for
 $\Omega/\gamma_0 = 2, 4, 7$), and the final run's table of previews of 6, 7, 10, 15 and 20 years
 (\code{preview\_lengths.csv}); 6 new tests (436 in total).
+
+\paragraph{1--2 December 2026 (Clement; Part~4 Level~2: Victor).}
+Tutors' feedback: rerun everything at the final rule, talk in samples, add the type~II side, simulate once
+and analyse from storage. Done on branch \code{clement/one-sided-studies} (Section~\ref{sec:rerun}):
+\code{scripts/stock.py} (44 stored scenarios), every study scored one-sided (coverage, margin, buys, mde),
+\code{scripts/power.py} (new: mde and months needed), Part~0 point 22 in \code{final\_run.py}, the Part~4
+intervals with \code{sided=}, \code{scripts/notes\_tables.py} (the tables of Section~\ref{sec:rerun}). Point 21
+confirmed on 20000 stored series. Victor rescored his Part~4 Level~2 timelines with \code{--reuse}. Exact
+changes of sizes in Table~\ref{tab:rerun}. Tests never read the local stock (reported by Victor); 454 tests
+pass. To decide before the final run: the moderate-dependence threshold of point 19 (7 or 4).
 
 \subsection*{Next tasks}
 \label{sec:next}

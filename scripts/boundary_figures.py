@@ -102,44 +102,47 @@ FRAMES = {
         '11). Estimating $\\Omega/\\gamma_0$ on the real data tells us which bound to trust.')),
     'level': (
         'What does the confidence level change for the buy decision?',
-        ('Setup: rule "buy Z if the lower bound of the interval is above 0", at 80, 90, 95 and 99% confidence, '
-        '$n$ = 180. Left: Z is worthless (Level 1, AR 0.6), so every buy is a mistake. An honest 95% interval '
-        'misses the truth 5% of the time, half of it by lying entirely above 0, so its false-buy rate should be '
-        '(1 $-$ level)/2 = 2.5% (dashed target). Middle: Z is worth 0.2 sd($Y_t$) (same design). Right: Z has '
-        'value in the full pipeline simulation (Level 2, drifting signal). Black stars use the true variance: '
-        'the most an honest interval can buy.'),
-        ('Take-away: EWC hits the false-buy target at every level and buys as often as the true-variance '
-        'interval. Naive and HAC buy more only because their intervals are too narrow: they also buy worthless '
-        'Z far too often (naive 17% instead of 2.5% at 95%). In the pipeline panel EWC is slightly too narrow '
-        'under drift, hence above the stars. Going from 95% to 80% doubles the correct buys of EWC (27% to 54%) '
-        'but quadruples false buys (2.5% to 10%): a cost trade-off to decide as a group.')),
+        ('Setup: rule "buy Z if the one-sided lower bound is above 0", at one-sided 80, 90, 95, 97.5 and 99.5% '
+        '(Part 0: 90%, dotted), $n$ = 180. Left: Z is worthless (Level 1, AR 0.6, 2000 stored series), so every '
+        'buy is a mistake; an honest bound at level $L$ buys it a share 1 $-$ $L$ of the time (dashed target). '
+        'Middle: Z is worth 0.2 sd($Y_t$) (same design). Right: Z has value in the full pipeline simulation '
+        '(Level 2, drifting signal, 500 stored panels). Black stars use the true variance: the most an honest '
+        'bound can buy.'),
+        ('Take-away: EWC hits the false-buy target at every level (11% at 90%) and buys as often as the '
+        'true-variance bound (54% against 52% at 0.2 sd). Naive and HAC buy more only because they are too narrow: '
+        'naive buys a worthless Z 27% of the time at 90%. In the pipeline panel EWC is too narrow under drift, '
+        'hence above the stars (77% against 64%). The Part 0 level doubles the correct buys of the earlier rule '
+        '(97.5%: 26% to 54%) for false buys of 11% instead of 3%.')),
     'window': (
         'Does the training window matter?',
-        ('Setup: full pipeline simulation (Level 2), 300 panels per point. The preview is fixed at 2000 to 2019, '
-        'so a training window of $\\ell$ months leaves $n$ = 240 $-$ $\\ell$ evaluation months. Three kinds of Z: '
-        'default, half strength, and with a payoff that drifts over time. Panels: true value $\\theta^*$, '
-        'dependence of $Y_t$ on past months ($\\Omega/\\gamma_0$: 1 = independent months, 10 = 180 months worth '
-        '18 independent ones), EWC coverage, how often EWC buys. Dotted line = our $\\ell$ = 60.'),
-        ('Take-away: for a strong Z the window barely matters. A weak Z is hidden by short windows (bought 12% of '
-        'the time at $\\ell$ = 24, 41% at 60) and 120 adds nothing; a drifting Z loses coverage with long '
-        'windows. This supports our 60 months.')),
+        ('Setup: full pipeline simulation (Level 2), 100 panels per point (at $\\ell$ = 60: the 500 stored panels of '
+        'the default and drifting Z). The preview is fixed at 2000 to 2019, so a training window of $\\ell$ months '
+        'leaves $n$ = 240 $-$ $\\ell$ measured months. Three kinds of Z: default, half strength, and with a payoff '
+        'that drifts over time. Panels: true value $\\theta^*$, dependence of $Y_t$ on past months '
+        '($\\Omega/\\gamma_0$), coverage of the one-sided 90% EWC bound, how often EWC buys. Dotted line = our '
+        '$\\ell$ = 60.'),
+        ('Take-away: for a strong Z the window barely matters (always bought). A weak Z is hidden by a short window '
+        '($\\theta^*$ 0.4e-3 at $\\ell$ = 24 against 0.9e-3 at 60; bought 26% of the time against 70%), and 120 adds '
+        'little (78%) for 60 fewer measured months. With a drifting Z the EWC bound is somewhat too narrow at every '
+        'window (85 to 93%; with 100 panels, about $\\pm$3 points). This supports our 60 months.')),
     'redundancy': (
         'What if Z overlaps with the features we already have?',
         ('Setup: Z is made correlated (correlation $c$) with the existing features. Left: true value of Z relative '
         'to no overlap, exact (Level 1.5) and in the full pipeline (Level 2). Right: chance of buying Z with 180 '
-        'months and a calibrated interval, for Z at full, half and quarter strength.'),
-        ('Take-away: overlap erodes the value of Z quickly: half is gone at $c$ = 0.6 and almost all at 0.9, and '
-        'the pipeline loses more than theory predicts. A strong Z is still bought up to $c$ = 0.8, a weak one much '
-        'earlier. Measuring $c$ on the real data helps explain a "do not buy".')),
+        'months and a calibrated one-sided 90% bound, for Z at full, half and quarter strength.'),
+        ('Take-away: overlap erodes the value of Z quickly: half is gone at $c$ = 0.6 and 85% at 0.9, and the '
+        'pipeline loses more than theory predicts (60% at 0.6, all at 0.9). A strong Z is still bought up to '
+        '$c$ = 0.95, a Z at half strength up to 0.85, while a quarter-strength Z is bought less than 80% of the time '
+        'even without overlap. Measuring $c$ on the real data helps explain a "do not buy".')),
     'stress': (
-        'Does the main interval hold on more realistic data?',
-        ('Setup: full pipeline simulation (Level 2), 300 panels per design (500 for default), $n$ = 180. Each '
-        'design changes one thing to look more like the real data. Top: share of 95% intervals that contain the '
-        'true value (bars = simulation uncertainty). Bottom: interval width relative to the ideal interval that '
-        'uses the true variance.'),
-        ('Take-away: EWC covers 90 to 94% with close to ideal width (0.99 to 1.08) in every design. Naive, HAC and '
-        'the bootstrap are 5 to 17% too narrow; self-normalised is 11 to 22% wider. The real-data dimensions are '
-        'the hardest case.')),
+        'Does the main bound hold on more realistic data?',
+        ('Setup: full pipeline simulation (Level 2), $n$ = 180: 100 panels per design (default: the 500 stored '
+        'panels). Each design changes one thing to look more like the real data. Top: share of one-sided 90% lower '
+        'bounds below the true value (bars = simulation uncertainty). Bottom: margin (estimate minus bound) '
+        'relative to the ideal bound that uses the true variance.'),
+        ('Take-away: EWC covers 88 to 94% with a margin of 0.83 to 1.05 of the ideal in every design. Naive, HAC and '
+        'the bootstrap are about 10% too narrow, 25% with the real-data dimensions, where EWC is 17% too narrow '
+        'and self-normalised has the ideal margin. The real-data dimensions are the hardest case.')),
 }
 
 
