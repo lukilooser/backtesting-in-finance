@@ -39,3 +39,11 @@ def tiny_stock(monkeypatch, tmp_path):
             out = stock.simulate(replace(scenario, reps=reps, n_max=n_max or scenario.n_max))
             np.savez_compressed(stock.path_of(name), **out)
     return make
+
+
+@pytest.fixture(autouse=True)
+def no_local_stock(monkeypatch, tmp_path_factory):
+    """Tests never read the stored series of data/results/stock (built only on some machines): the stock
+    folder points to an empty temporary folder unless a test builds its own with tiny_stock."""
+    import stock
+    monkeypatch.setattr(stock, 'STOCK', tmp_path_factory.mktemp('empty_stock'))

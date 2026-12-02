@@ -110,7 +110,8 @@ def test_bootstrap_methods_are_added_only_on_request():
     assert k == 4 and rule.keywords == {'block_length': 6, 'k': 4}   # rules of thumb for n = 180
 
 
-def test_bootstrap_figure_is_written(tmp_path):
+def test_bootstrap_figure_is_written(tmp_path, tiny_stock):
+    tiny_stock(['L1 iid'], reps=5, n_max=30)
     results = run_study({'iid': DESIGNS['iid']}, sample_sizes=(30,), n_rep=5, block_lengths=(2, 5))
     plot_bootstrap(results, tmp_path / 'boot.pdf')
     assert (tmp_path / 'boot.pdf').stat().st_size > 0
