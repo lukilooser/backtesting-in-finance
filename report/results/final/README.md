@@ -20,7 +20,12 @@ Rule (Part 0, as amended on 30 November): "Z has value" only if the one-sided 90
 | `sensitivity_summary.csv` | influential dates: block deletion, jackknife, trimmed mean |
 | `outside.csv` | Part 4 secondary analysis (point 16): PPI++ with Z imputed from B |
 | `run.json` | settings, commit, kept and dropped features, and every reading above |
+| `y_series.csv` | Y_t month by month, with Q0, Q1, the chosen ridge penalties and the turnovers |
+| `outside_predictor.csv` | Part 4: Y_t (empty before the preview) and the predictors f_t from 1968 |
+| `sensitivity.csv` | influential dates: the estimate and bounds without each 12-month block |
+| `extreme_dates.csv` | the five months that move the mean of Y_t the most |
+| `sensitivity.pdf` | figure of the block deletion |
 
-Only aggregated statistics are kept here. The monthly series (`y_series.csv`, `outside_predictor.csv`),
-the block-by-block deletion table, the extreme dates and the raw panel stay in `data/`, which is
-licensed WRDS/CRSP material and never committed.
+The monthly series were added at the group's request. They are portfolio-level results derived from
+the licensed WRDS/CRSP data; the stock-level panel and the raw files stay in `data/`, which is never
+committed.
