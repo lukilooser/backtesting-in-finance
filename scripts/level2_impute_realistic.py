@@ -118,7 +118,7 @@ def main():
 
     print((100 * results.pivot_table(index='design', columns='method', values='coverage', sort=False)[METHODS])
           .round(1).to_string())
-    widths = results.pivot_table(index='design', columns='method', values='mean_width', sort=False)[METHODS]
+    widths = results.pivot_table(index='design', columns='method', values='margin', sort=False)[METHODS]
     print(widths.div(widths['oracle'], axis=0).round(2).to_string())
     print(results[results.method.isin(['ppi++_summary', 'ppi++_linear', 'ppi++_mlp'])]
           [['design', 'method', 'mean_lambda', 'corr_f_y', 'mlp_bias']].round(4).to_string(index=False))

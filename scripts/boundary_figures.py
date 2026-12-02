@@ -3,12 +3,14 @@
 Run: pixi run python scripts/boundary_figures.py [--only NAME ...]
      -> report/figures/final/boundary_<name>.pdf
 
-  preview      S1, S4  coverage against n, and the smallest theta the main interval detects
+  preview      S1, S4  coverage against n, and the smallest improvement the main bound detects
   dependence   S6      coverage against the dependence ratio Omega / gamma_0
-  level        S3      false and correct buys at the 80, 90, 95 and 99% levels
+  level        S3      false and correct buys at one-sided 80, 90, 95, 97.5 and 99.5%
   window       S2      theta*, dependence and power against the training window
   redundancy   S5      the value of Z as it overlaps with the baseline features
-  stress       S7      coverage and width when one thing in the default panel changes
+  stress       S7      coverage and margin when one thing in the default panel changes
+
+Every study scores the Part 0 rule, the one-sided 90% lower bound (coverage target 90%).
 """
 import argparse
 import re
@@ -19,6 +21,7 @@ from boundaries import SAMPLE_SIZES
 from report_figures import (
     INK,
     INK_2,
+    LEVEL,
     MUTED,
     NAMES_L1,
     RESULTS,
@@ -65,7 +68,7 @@ def _scenario_line(ax, x, y, i, label=None, yerr=None):
 
 
 def _band(reps):
-    return 1.96 * 100 * np.sqrt(0.95 * 0.05 / reps)
+    return 1.96 * 100 * np.sqrt(LEVEL / 100 * (1 - LEVEL / 100) / reps)
 
 
 def _reps(cell):
@@ -76,26 +79,27 @@ def _reps(cell):
 # Title and self-contained caption (setup, then take-away) printed on each figure.
 FRAMES = {
     'preview': (
-        'How many evaluation months does the interval need?',
-        ('Setup: evaluation months $n$ are the months in which the gain $Y_t$ of Z is measured: the preview '
-        'period minus the first 60 months used to train the model (ours: 2005 to 2019, $n$ = 180). We simulate '
-        'monthly gains $Y_t$ with a known true mean (Level 1), 2000 series per point, for $n$ = 36 to 360 and '
-        'three levels of dependence between months. Left and middle: share of '
-        '95% intervals that contain the true mean. Right: smallest gain, in units of sd($Y_t$), that the main '
-        'interval (EWC) detects 80% of the time.'),
-        ('Take-away: EWC is reliable from about 90 months on, while the other methods are too narrow under strong '
-        'dependence. With our 180 months, gains below 0.23 to 0.46 sd are not reliably detected; with 60 months '
-        'this threshold is 1.5 to 1.8 times larger.')),
+        'How many measured months does the bound need?',
+        ('Setup: measured months $n$ are the months in which the gain $Y_t$ of Z is measured: the preview minus '
+        'the first 60 months used to train the model (ours: 2005 to 2019, $n$ = 180). Level 1 series with a known '
+        'mean: 2000 stored series of 360 months, cut to their first $n$ months, $n$ = 12 to 360, for three levels '
+        'of dependence between months. Left and middle: share of one-sided 90% lower bounds below the true mean '
+        '(target 90%). Right: smallest true gain, in units of sd($Y_t$), that the main bound (EWC) detects 80% of '
+        'the time.'),
+        ('Take-away: EWC is within 1.5 points of 90% from about 36 months with AR 0.3 and from about 120 months '
+        'with AR 0.6, while naive, HAC and the bootstrap stay too low under dependence. With our 180 months, gains '
+        'below 0.16 to 0.32 sd are not reliably detected; with 60 months this threshold is 1.6 to 1.8 times '
+        'larger.')),
     'dependence': (
-        'How much dependence between months can each interval handle?',
+        'How much dependence between months can each bound handle?',
         ('Setup: series with a known dependence $\\Omega/\\gamma_0$ (1 = independent months; 10 = 180 months carry '
-        'as much information as 18 independent ones), $n$ = 180. Left: short memory (Level 1, AR series). Right: '
-        'long memory, from slowly drifting features (Level 1.5). Share of 95% intervals that contain the true '
-        'mean; dotted line = 90%.'),
-        ('Take-away: the naive interval fails as soon as months are dependent, HAC and the bootstrap at '
-        '$\\Omega/\\gamma_0$ of about 4 to 7. EWC holds up to about 19 with short memory but only about 7 with '
-        'long memory, where self-normalised is the most robust. Estimating $\\Omega/\\gamma_0$ on the real data '
-        'tells us which interval to trust.')),
+        'as much information as 18 independent ones), $n$ = 180, 2000 stored series per point. Left: short memory '
+        '(Level 1, AR series). Right: long memory, from slowly drifting features (Level 1.5). Share of one-sided '
+        '90% lower bounds below the true mean.'),
+        ('Take-away: the naive bound fails as soon as months are dependent, HAC from $\\Omega/\\gamma_0$ of about 2 '
+        'and the bootstrap from about 4. EWC stays above 88% up to about 7 with short memory but only up to about '
+        '4 with long memory (86% at 7, 81% at 11), where self-normalised is the most robust (87% at 7, 85% at '
+        '11). Estimating $\\Omega/\\gamma_0$ on the real data tells us which bound to trust.')),
     'level': (
         'What does the confidence level change for the buy decision?',
         ('Setup: rule "buy Z if the lower bound of the interval is above 0", at 80, 90, 95 and 99% confidence, '
@@ -195,15 +199,15 @@ def preview():
     ax.axvline(180, color=MUTED, lw=0.6, ls=':')
     ax.annotate('our preview', (180, 0), xycoords=('data', 'axes fraction'), xytext=(3, 3),
                 textcoords='offset points', fontsize=6.3, color=MUTED, va='bottom')
-    ax.set_title('Smallest $\\theta$ found 80% of the time', loc='left')
-    ax.set_ylabel('$\\theta$ / sd($Y_t$), EWC $\\nu = 8$')
-    ax.set_ylim(0, 1.0)                                  # room for the legend top right
+    ax.set_title('Smallest gain bought 80% of the time', loc='left')
+    ax.set_ylabel('gain / sd($Y_t$), EWC $\\nu = 8$')
+    ax.set_ylim(0, 0.95)                                 # room for the legend top right
     ax.legend(loc='upper right', fontsize=6.5, handlelength=2.2)
     for ax in axes:
         _axes(ax)
-        ax.set_xlabel('evaluation months $n$ (log scale)')
+        ax.set_xlabel('measured months $n$ (log scale)')
         ax.set_xscale('log')
-        ticks = [n for n in SAMPLE_SIZES if n != 240]      # 240 would collide with 180
+        ticks = [n for n in SAMPLE_SIZES if n not in (36, 90, 120, 240)]   # keep the labels apart
         ax.set_xticks(ticks, [str(n) for n in ticks])
         ax.set_xticks([], minor=True)
     _legend(fig, LEGEND, ncol=4, y=1.0)
@@ -223,7 +227,6 @@ def dependence():
     for ax, (level, title) in zip(axes, titles.items()):
         cell = table[table.level_name == level]
         _target(ax, half_band=_band(_reps(cell)), label=level == 'Level 1.5')
-        ax.axhline(90, color=MUTED, lw=0.6, ls=':')
         for key in Y_ONLY + ['oracle']:
             line = cell[cell.key == key].sort_values('omega_ratio')
             _method_line(ax, line.omega_ratio, 100 * line.coverage, key)
@@ -233,6 +236,7 @@ def dependence():
         ax.minorticks_off()
         ax.set_title(title, loc='left')
         ax.set_xlabel('dependence $\\Omega / \\gamma_0$ (exact, log scale)')
+        ax.set_ylim(bottom=40)
         _axes(ax)
     axes[0].set_ylabel('coverage (%)')
     _legend(fig, LEGEND, ncol=4, y=1.0)
@@ -258,15 +262,16 @@ def level():
     fig, axes = plt.subplots(1, 3, figsize=(TEXT_WIDTH, 2.5))
     for i, (ax, (cell, column, title)) in enumerate(zip(axes, panels)):
         if i == 0:
-            ax.plot(x, 100 * (1 - np.array(levels)) / 2, color=MUTED, lw=0.9, ls='--', zorder=1)
-            ax.annotate('dashed: target (1 $-$ level) / 2', (0.98, 0.9), xycoords='axes fraction',
+            ax.plot(x, 100 * (1 - np.array(levels)), color=MUTED, lw=0.9, ls='--', zorder=1)
+            ax.annotate('dashed: target 1 $-$ level', (0.98, 0.9), xycoords='axes fraction',
                         fontsize=6, color=MUTED, ha='right')
+        ax.axvline(list(levels).index(LEVEL / 100), color=MUTED, lw=0.6, ls=':')
         for key in Y_ONLY + ['oracle']:
             line = cell[cell.key == key].sort_values('confidence')
             _method_line(ax, x, 100 * line[column], key)
         ax.set_title(title, loc='left')
         ax.set_xticks(x, [f'{100 * v:g}%' for v in levels])
-        ax.set_xlabel('confidence level')
+        ax.set_xlabel('one-sided level (dotted: Part 0)')
         ax.set_ylim(bottom=0)
         _axes(ax)
     axes[0].set_ylabel('buy rate (%)')
@@ -295,6 +300,7 @@ def window():
     _target(axes[2], label=False)
     axes[1].axhline(1, color=MUTED, lw=0.6)
     titles = ['$\\theta^*$ ($\\times 10^{-3}$)', '$Y_t$ dependence, $\\Omega / \\gamma_0$', 'EWC coverage (%)', 'EWC buys (%)']
+    axes[2].set_ylim(70, 100)
     for ax, title in zip(axes, titles):
         ax.set_title(title, loc='left')
         ax.set_xticks(sorted(table.window.unique()))
@@ -335,7 +341,7 @@ def redundancy():
     ax.plot(pipe.corr_zb, 100 * pipe.power_n180, 's', color=INK_2, ms=4.5, label='pipeline, full strength')
     ax.set_ylim(-3, 103)
     ax.legend(loc='lower left', fontsize=6.3)
-    ax.set_title('Chance of buying at $n = 180$ (calibrated interval)', loc='left')
+    ax.set_title('Chance of buying at $n = 180$ (calibrated bound)', loc='left')
     ax.set_ylabel('buy rate (%)')
     for ax in axes:
         ax.set_xlabel('correlation $c$ of $Z$ with the baseline features')
@@ -367,11 +373,11 @@ def stress():
         size = 5 if key == 'ewc' else 4
         top.errorbar(x, 100 * cell.coverage, yerr=196 * cell.mc_se, fmt=marker, color=colour, ms=size,
                      elinewidth=0.6, capsize=0, mec='white', mew=0.4, zorder=3 if key == 'ewc' else 2)
-        bottom.plot(x, cell.width_rel, marker, color=colour, ms=size, mec='white', mew=0.4)
+        bottom.plot(x, cell.margin_rel, marker, color=colour, ms=size, mec='white', mew=0.4)
     for ax in (top, bottom):
         _axes(ax)
     top.set_ylabel('coverage (%)')
-    bottom.set_ylabel('width / true-variance width')
+    bottom.set_ylabel('margin / true-variance margin')
     info = table[table.key == 'ewc'].set_index('design').reindex(designs)
     ticks = [f'{STRESS_LABELS[d]}\n\n$\\theta^*$ {1e3 * info.theta[d]:.1f}e-3\n$\\Omega/\\gamma_0$ {info.omega_ratio[d]:.2f}'
              for d in designs]

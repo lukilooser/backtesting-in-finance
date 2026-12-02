@@ -41,15 +41,15 @@ def test_run_study_scores_every_method(small_params, small_settings):
     assert stored['small'][0].shape == (3, 24 + small_settings.window + small_settings.n_eval)
     lambdas = results.set_index('method').mean_lambda
     assert lambdas[['ppi++', 'ppi++_poly']].between(0, 1).all()
-    # The oracle interval's se is the sd of Y_bar across the replications.
+    # The oracle bound's se is the sd of Y_bar across the replications (one-sided 90%: z = 1.2816).
     oracle = results.set_index('method').loc['oracle']
-    assert oracle.mean_width == pytest.approx(2 * 1.959964 * oracle.sd_ybar, rel=1e-6)
+    assert oracle.margin == pytest.approx(1.2815516 * oracle.sd_ybar, rel=1e-6)
     # The PPI++ oracle uses the sd of the PPI++ estimate across the same replications.
     ys, xs = stored['small']
     k = newey_west_lag(small_settings.n_eval)
     estimates = [ppi_plus_ci(y, cross_fit(y, x), k=k).estimate for y, x in zip(ys, xs)]
     ppi_oracle = results.set_index('method').loc['ppi++_oracle']
-    assert ppi_oracle.mean_width == pytest.approx(2 * 1.959964 * np.std(estimates, ddof=1), rel=1e-6)
+    assert ppi_oracle.margin == pytest.approx(1.2815516 * np.std(estimates, ddof=1), rel=1e-6)
 
 
 def test_cached_oracle_is_read_back_without_recomputing(tmp_path):

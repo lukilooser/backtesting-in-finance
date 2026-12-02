@@ -101,7 +101,7 @@ def test_an_episode_that_hides_an_effect_is_flagged():
     rng = np.random.default_rng(4)
     y = rng.normal(0.05, 0.3, 120)
     y[36:48] += 2.0
-    table = block_deletion(y, block=12, method='self_norm')
+    table = block_deletion(y, block=12, method='self_norm', level=0.95)
     assert decision(self_normalised_ci(y)) == 'undecided'
     assert list(table.index[table.flips]) == [3] and table.decision[3] == 'positive'
 

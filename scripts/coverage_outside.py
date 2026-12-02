@@ -18,7 +18,7 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-from coverage import score
+from coverage import FINAL, WORKERS, score
 from inference import bootstrap_ci, hac_ci, newey_west_lag, self_normalised_ci
 from outside_data import (
     SELF_NORMALISED_FOLDS,
@@ -68,18 +68,18 @@ def methods(n):
         return s[0][np.isfinite(s[0])]
 
     return {
-        'hac': (k, lambda s, level: hac_ci(preview(s), k=k, level=level)),
-        'boot': (k, lambda s, level: bootstrap_ci(preview(s), k=k, level=level)),
-        'sn': (None, lambda s, level: self_normalised_ci(preview(s), level=level)),
-        'lw': (k, lambda s, level: lynch_wachter_ci(s[0], s[1], k=k, level=level)),
-        'ppi': (k, lambda s, level: ppi_ci(s[0], s[2], lam=1.0, k=k, level=level)),
-        'ppi++': (k, lambda s, level: ppi_plus_ci(s[0], s[2], k=k, level=level)),
-        'ppi++_poly': (k, lambda s, level: ppi_plus_ci(s[0], s[3], k=k, level=level)),
-        'ppi++_sn': (k, lambda s, level: ppi_plus_ci(s[0], s[4], k=k, level=level, self_normalised=True)),
+        'hac': (k, lambda s, level, sided: hac_ci(preview(s), k=k, level=level, sided=sided)),
+        'boot': (k, lambda s, level, sided: bootstrap_ci(preview(s), k=k, level=level, sided=sided)),
+        'sn': (None, lambda s, level, sided: self_normalised_ci(preview(s), level=level, sided=sided)),
+        'lw': (k, lambda s, level, sided: lynch_wachter_ci(s[0], s[1], k=k, level=level, sided=sided)),
+        'ppi': (k, lambda s, level, sided: ppi_ci(s[0], s[2], lam=1.0, k=k, level=level, sided=sided)),
+        'ppi++': (k, lambda s, level, sided: ppi_plus_ci(s[0], s[2], k=k, level=level, sided=sided)),
+        'ppi++_poly': (k, lambda s, level, sided: ppi_plus_ci(s[0], s[3], k=k, level=level, sided=sided)),
+        'ppi++_sn': (k, lambda s, level, sided: ppi_plus_ci(s[0], s[4], k=k, level=level, sided=sided, self_normalised=True)),
     }
 
 
-def coverage_outside(params, n, m, n_rep=1000, seed=0, level=0.95):
+def coverage_outside(params, n, m, n_rep=1000, seed=0, level=FINAL.confidence):
     """score() of every method on n_rep simulated timelines, plus the mean tuned lambda of PPI++."""
     data = simulate_series(params, n, m, n_rep, seed)
     table = score(data, params.theta, methods(n), level)
@@ -90,23 +90,30 @@ def coverage_outside(params, n, m, n_rep=1000, seed=0, level=0.95):
     return table
 
 
+def _cell(job):
+    name, params, x_ar, m, n, n_rep, seed = job
+    return coverage_outside(replace(params, x_ar=x_ar), n, m, n_rep, seed).assign(design=name, x_ar=x_ar, m=m, n=n)
+
+
 def run_study(designs=None, persistence=PERSISTENCE, outside=OUTSIDE, sample_sizes=SAMPLE_SIZES,
-              n_rep=1000, seed=0):
-    """coverage_outside() over the grid. The same seed everywhere gives common random numbers."""
+              n_rep=1000, seed=0, workers=1):
+    """coverage_outside() over the grid. The same seed everywhere gives common random numbers. Cells run
+    on `workers` processes (None: one per core); the results do not depend on it."""
     designs = DESIGNS if designs is None else designs
-    tables = []
-    for name, params in designs.items():
-        for x_ar in persistence:
-            cell = replace(params, x_ar=x_ar)
-            for m in outside:
-                for n in sample_sizes:
-                    tables.append(coverage_outside(cell, n, m, n_rep, seed).assign(design=name, x_ar=x_ar, m=m, n=n))
-    columns = ['design', 'x_ar', 'm', 'n', 'method', 'k', 'coverage', 'mc_se', 'mean_width', 'mean_lambda',
-               'buy', 'dont_buy', 'wrong_call']
+    jobs = [(name, params, x_ar, m, n, n_rep, seed) for name, params in designs.items() for x_ar in persistence
+            for m in outside for n in sample_sizes]
+    if workers == 1:
+        tables = [_cell(job) for job in jobs]
+    else:
+        from concurrent.futures import ProcessPoolExecutor
+        with ProcessPoolExecutor(workers) as pool:
+            tables = list(pool.map(_cell, jobs))
+    columns = ['design', 'x_ar', 'm', 'n', 'method', 'k', 'coverage', 'mc_se', 'margin', 'mean_lambda',
+               'buy', 'false_buy', 'mde']
     return pd.concat(tables, ignore_index=True)[columns]
 
 
-def plot(results, path, n=180, level=0.95):
+def plot(results, path, n=180, level=FINAL.confidence):
     """Panels: one column per design, two rows per persistence of X_t (coverage, then width relative
     to HAC); x-axis: outside dates m; one line per method. Only the preview length n is shown."""
     import matplotlib
@@ -128,7 +135,7 @@ def plot(results, path, n=180, level=0.95):
     for row, x_ar in enumerate(persistence):
         for col, design in enumerate(designs):
             cell = results[(results.design == design) & (results.x_ar == x_ar)]
-            hac = cell[cell.method == 'hac'].set_index('m').mean_width
+            hac = cell[cell.method == 'hac'].set_index('m').margin
             top, bottom = axes[2 * row, col], axes[2 * row + 1, col]
             top.axhline(100 * level, color=muted, lw=1, ls='--', zorder=1)
             bottom.axhline(1, color=muted, lw=1, ls='--', zorder=1)
@@ -137,7 +144,7 @@ def plot(results, path, n=180, level=0.95):
                 kwargs = {'color': colour, 'marker': marker, 'ls': line, 'lw': 1.6, 'ms': 4, 'mec': 'white',
                           'mew': 0.8, 'label': method, 'zorder': 2}
                 top.plot(range(len(outside)), 100 * rows.coverage, **kwargs)
-                bottom.plot(range(len(outside)), rows.mean_width / hac.reindex(outside), **kwargs)
+                bottom.plot(range(len(outside)), rows.margin / hac.reindex(outside), **kwargs)
             if row == 0:
                 top.set_title(design.replace('_', ' '), fontsize=9, color=ink)
             for ax in (top, bottom):
@@ -150,12 +157,12 @@ def plot(results, path, n=180, level=0.95):
                 for side in ('left', 'bottom'):
                     ax.spines[side].set_color(grid)
         axes[2 * row, 0].set_ylabel(f'coverage (%)\nx_ar = {x_ar}', fontsize=7, color=ink)
-        axes[2 * row + 1, 0].set_ylabel(f'width / HAC\nx_ar = {x_ar}', fontsize=7, color=ink)
+        axes[2 * row + 1, 0].set_ylabel(f'margin / HAC\nx_ar = {x_ar}', fontsize=7, color=ink)
     for ax in axes[-1]:
         ax.set_xlabel('outside dates m', fontsize=7, color=ink)
     handles, names = axes[0, 0].get_legend_handles_labels()
     fig.legend(handles, names, fontsize=7, frameon=False, loc='lower center', ncol=len(names),
-               title=f'n = {n} preview dates; dashed: nominal {100 * level:.0f}% (coverage), HAC width (width)',
+               title=f'n = {n} preview dates; one-sided {100 * level:.0f}% lower bounds; dashed: nominal (coverage), HAC margin (margin)',
                title_fontsize=7)
     fig.tight_layout(rect=(0, 0.06, 1, 1))
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -169,7 +176,7 @@ def main():
     parser.add_argument('--seed', type=int, default=0)
     args = parser.parse_args()
 
-    results = run_study(n_rep=args.reps, seed=args.seed)
+    results = run_study(n_rep=args.reps, seed=args.seed, workers=WORKERS if WORKERS > 1 else None)
     out = ROOT / 'data' / 'results' / 'coverage_outside.csv'
     out.parent.mkdir(parents=True, exist_ok=True)
     results.to_csv(out, index=False)
@@ -182,7 +189,7 @@ def main():
                                 sort=False)[METHODS]
     print((100 * table).round(1).to_string())
     print(f'Saved {out.relative_to(ROOT)} and report/figures/coverage_outside.pdf '
-          f'(Monte Carlo se of a 95% coverage: {100 * np.sqrt(0.95 * 0.05 / args.reps):.1f} points)')
+          f'(Monte Carlo se of a 90% coverage: {100 * np.sqrt(0.9 * 0.1 / args.reps):.1f} points)')
 
 
 if __name__ == '__main__':

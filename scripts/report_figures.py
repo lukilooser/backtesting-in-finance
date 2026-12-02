@@ -6,11 +6,13 @@ Run: pixi run python scripts/report_figures.py [--only NAME ...]
 Reads data/results/ written by coverage.py (Level 1), coverage_var.py (Level 1.5), coverage_level2.py
 (Level 2), coverage_outside.py, level2_outside.py, level2_impute.py and level2_impute_realistic.py
 (Part 4). Run those first. Every figure uses the same style, and every method keeps the same colour
-and marker in all figures.
+and marker in all figures. Every study scores the Part 0 rule: the one-sided 90% lower bound, Z bought
+when it is above 0. Coverage is the share of lower bounds at most the true value (target 90%); the
+margin is the estimate minus the lower bound, relative to the bound that uses the true variance.
 
-  level1_by_n        Level 1: coverage and width against the preview length n, three dependence designs
-  dependence_ladder  Levels 1, 1.5 and 2 at n = 180: coverage and width as Y_t becomes more persistent
-  tradeoff           coverage against width in the three most persistent scenarios of each level
+  level1_by_n        Level 1: coverage and margin against the measured months n, three dependence designs
+  dependence_ladder  Levels 1, 1.5 and 2 at n = 180: coverage and margin as Y_t becomes more persistent
+  tradeoff           coverage against margin in the three most persistent scenarios of each level
   part4_level1       Part 4 at Level 1: what outside data buy, without and with a persistent X_t
   part4_level2       Part 4 at Level 2: summaries and network imputation on the pipeline's Y_t
 """
@@ -25,7 +27,8 @@ from inference import ewc_ci
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / 'data' / 'results'
 OUT = ROOT / 'report' / 'figures' / 'final'
-N = 180                # evaluation months of the preview
+N = 180                # measured months of the preview
+LEVEL = 100 * Settings().confidence   # Part 0: one-sided 90% lower bound (%)
 WIDTH = 6.3            # text width of the report in inches (A4, 2.5 cm margins)
 
 # Ink and chrome (light surface, print).
@@ -82,7 +85,7 @@ def _axes(ax, grid='y'):
         ax.spines[side].set_visible(False)
 
 
-def _target(ax, level=95.0, half_band=None, label=True):
+def _target(ax, level=LEVEL, half_band=None, label=True):
     """The nominal level as a hairline, with an optional band of +/- half_band points (Monte Carlo noise)."""
     if half_band:
         ax.axhspan(level - half_band, level + half_band, color=BAND, lw=0, zorder=0)
@@ -111,11 +114,11 @@ def _save(fig, name):
 
 
 def relative_width(table, keys=('design',)):
-    """Mean width divided by the oracle width of the same cell."""
+    """Mean margin divided by the oracle margin of the same cell."""
     keys = list(keys)
-    oracle = table[table.method == 'oracle'].set_index(keys).mean_width
+    oracle = table[table.method == 'oracle'].set_index(keys).margin
     index = pd.MultiIndex.from_frame(table[keys]) if len(keys) > 1 else table[keys[0]]
-    return table.mean_width.to_numpy() / oracle.reindex(index).to_numpy()
+    return table.margin.to_numpy() / oracle.reindex(index).to_numpy()
 
 
 # ---------------------------------------------------------------------------------------------- Level 1
@@ -128,12 +131,12 @@ def level1_by_n():
     plt = _pyplot()
     table = pd.read_csv(RESULTS / 'coverage_level1.csv')
     table = table[table.method.isin(NAMES_L1)].assign(key=lambda d: d.method.map(NAMES_L1))
-    table['width_rel'] = relative_width(table, ('design', 'n'))
+    table['margin_rel'] = relative_width(table, ('design', 'n'))
     fig, axes = plt.subplots(2, 3, figsize=(WIDTH, 3.9), sharex=True, sharey='row')
     for col, (design, title) in enumerate(L1_DESIGNS):
         cell = table[table.design == design]
         top, bottom = axes[0, col], axes[1, col]
-        half = 1.96 * 100 * np.sqrt(0.95 * 0.05 / _reps(cell))
+        half = 1.96 * 100 * np.sqrt(LEVEL / 100 * (1 - LEVEL / 100) / _reps(cell))
         _target(top, half_band=half, label=col == 2)
         bottom.axhline(1, color=MUTED, lw=0.7, zorder=1)
         for key in Y_ONLY + ['oracle']:
@@ -145,14 +148,14 @@ def level1_by_n():
                 kw.update(lw=0.9)
             top.plot(line.n, 100 * line.coverage, **kw)
             if key != 'oracle':
-                bottom.plot(line.n, line.width_rel, **kw)
+                bottom.plot(line.n, line.margin_rel, **kw)
         top.set_title(title, loc='left')
         for ax in (top, bottom):
             _axes(ax)
         bottom.set_xticks(sorted(cell.n.unique()))
-        bottom.set_xlabel('evaluation months $n$')
+        bottom.set_xlabel('measured months $n$')
     axes[0, 0].set_ylabel('coverage (%)')
-    axes[1, 0].set_ylabel('width / true-variance width')
+    axes[1, 0].set_ylabel('margin / true-variance margin')
     _legend(fig, LEGEND_Y_ONLY, ncol=4, y=1.0)
     fig.tight_layout(h_pad=1.2, w_pad=1.0)
     _save(fig, 'level1_by_n')
@@ -168,7 +171,7 @@ def _reps(cell):
 
 def scenarios():
     """One row per scenario and method at n = 180, from Levels 1, 1.5 and 2, with the dependence ratio
-    Omega / gamma_0 of the scenario and the width relative to the true-variance interval."""
+    Omega / gamma_0 of the scenario and the margin relative to the true-variance bound."""
     from coverage import DESIGNS as L1
     rows = []
     level1 = pd.read_csv(RESULTS / 'coverage_level1.csv')
@@ -191,7 +194,7 @@ def scenarios():
         rows.append(cell.assign(level='Level 2', scenario=label, ratio=cell.omega_ratio.iloc[0]))
     table = pd.concat(rows, ignore_index=True)
     table = table[table.method.isin(NAMES_L1)].assign(key=lambda d: d.method.map(NAMES_L1))
-    table['width_rel'] = relative_width(table, ('level', 'scenario'))
+    table['margin_rel'] = relative_width(table, ('level', 'scenario'))
     return table
 
 
@@ -218,13 +221,13 @@ def dependence_ladder():
         top.errorbar(x, 100 * cell.coverage, yerr=196 * cell.mc_se, fmt=marker, color=colour, ms=size,
                      elinewidth=0.6, capsize=0, zorder=3 if key == 'ewc' else 2,
                      mec='white', mew=0.4)
-        bottom.plot(x, cell.width_rel, marker, color=colour, ms=size, mec='white', mew=0.4,
+        bottom.plot(x, cell.margin_rel, marker, color=colour, ms=size, mec='white', mew=0.4,
                     zorder=3 if key == 'ewc' else 2)
     for ax in (top, bottom):
         _axes(ax)
     top.set_ylabel('coverage (%)')
     top.set_ylim(top=100)
-    bottom.set_ylabel('width / true-variance width')
+    bottom.set_ylabel('margin / true-variance margin')
     ticks = [f'{s}\n\n{r:.1f}' if '\n' in s else f'{s}\n\n\n{r:.1f}' for s, r in zip(order.scenario, order.ratio)]
     bottom.set_xticks(range(len(order)), ticks, fontsize=6.3, linespacing=1.15)
     bottom.set_xlim(-0.6, len(order) - 0.4)
@@ -242,7 +245,7 @@ def dependence_ladder():
 # ---------------------------------------------------------------------------------------------- tradeoff
 
 def _scatter(ax, cells, keys, xmax=None):
-    """Coverage (with a 95% Monte Carlo bar) against relative width, one marker per method."""
+    """Coverage (with a 95% Monte Carlo bar) against relative margin, one marker per method."""
     _target(ax, label=False)
     ax.axvline(1, color=AXIS, lw=0.7, zorder=1)
     for key in keys:
@@ -252,7 +255,7 @@ def _scatter(ax, cells, keys, xmax=None):
         row = row.iloc[0]
         _, colour, marker = STYLE[key]
         size = 8 if marker == '*' else (6 if key in ('ewc', 'ppi_sn') else 5)
-        ax.errorbar(row.width_rel, 100 * row.coverage, yerr=196 * row.mc_se, fmt=marker, color=colour,
+        ax.errorbar(row.margin_rel, 100 * row.coverage, yerr=196 * row.mc_se, fmt=marker, color=colour,
                     ms=size, elinewidth=0.7, capsize=0, mec='white', mew=0.5,
                     zorder=4 if key in ('ewc', 'ppi_sn') else 3)
     _axes(ax, grid='both')
@@ -266,18 +269,18 @@ def tradeoff():
     panels = [('Level 1', 'AR 0.6\n+ regimes'), ('Level 1.5', 'strong,\npersistent'),
               ('Level 2', 'persistent\npayoff, s = 2')]
     fig, axes = plt.subplots(1, 3, figsize=(WIDTH, 2.6), sharey=True)
-    xmax = 1.05 * table[table.key.isin(Y_ONLY + ['oracle'])].width_rel.max()
+    xmax = 1.05 * table[table.key.isin(Y_ONLY + ['oracle'])].margin_rel.max()
     for ax, (level, scenario) in zip(axes, panels):
         cells = table[(table.level == level) & (table.scenario == scenario)]
         _scatter(ax, cells, Y_ONLY + ['oracle'], xmax=max(1.6, xmax))
         ratio = cells.ratio.iloc[0]
         name = scenario.replace('\n', ' ')
         ax.set_title(f'{level}: {name}\n$\\Omega/\\gamma_0 = {ratio:.1f}$', loc='left')
-        ax.set_xlabel('width / true-variance width')
+        ax.set_xlabel('margin / true-variance margin')
     axes[0].set_ylabel('coverage (%)')
     lo = 100 * (table[table.key.isin(Y_ONLY)].coverage - 1.96 * table.mc_se).min()
     axes[0].set_ylim(10 * np.floor(lo / 10), 100)
-    axes[-1].annotate('95%', (1, 95), xycoords=('axes fraction', 'data'), xytext=(2, 0),
+    axes[-1].annotate(f'{LEVEL:g}%', (1, LEVEL), xycoords=('axes fraction', 'data'), xytext=(2, 0),
                       textcoords='offset points', va='center', fontsize=6.5, color=MUTED)
     _legend(fig, LEGEND_Y_ONLY, ncol=4, y=1.0, lines=False)
     fig.tight_layout(w_pad=1.0)
@@ -299,8 +302,8 @@ def part4_level1(m=400):
     table = pd.concat([table, extra[extra.method.isin(['ewc', 'ppi++_ewc'])]], ignore_index=True)
     table = table[(table.n == N) & (table.m == m) & table.method.isin(NAMES_P4)]
     table = table.assign(key=table.method.map(NAMES_P4))
-    hac = table[table.key == 'hac'].set_index(['x_ar', 'design']).mean_width
-    table['width_rel'] = table.mean_width.to_numpy() / hac.reindex(
+    hac = table[table.key == 'hac'].set_index(['x_ar', 'design']).margin
+    table['margin_rel'] = table.margin.to_numpy() / hac.reindex(
         pd.MultiIndex.from_frame(table[['x_ar', 'design']])).to_numpy()
     keys = ['hac', 'sn', 'ewc', 'ppi', 'ppi_sn', 'ppi_ewc']
     offsets = dict(zip(keys, np.linspace(-0.3, 0.3, len(keys))))
@@ -318,14 +321,14 @@ def part4_level1(m=400):
             x = np.arange(len(P4_DESIGNS)) + offsets[key]
             top.errorbar(x, 100 * cell.coverage, yerr=196 * cell.mc_se, fmt=marker, color=colour, ms=5,
                          elinewidth=0.6, capsize=0, mec='white', mew=0.4)
-            bottom.plot(x, cell.width_rel, marker, color=colour, ms=5, mec='white', mew=0.4)
+            bottom.plot(x, cell.margin_rel, marker, color=colour, ms=5, mec='white', mew=0.4)
         top.set_title(title, loc='left')
         for ax in (top, bottom):
             _axes(ax)
         bottom.set_xticks(range(len(P4_DESIGNS)), [label for _, label in P4_DESIGNS])
         bottom.set_xlabel('link between $Y_t$ and the summaries', labelpad=3)
     axes[0, 0].set_ylabel('coverage (%)')
-    axes[1, 0].set_ylabel('width / HAC width')
+    axes[1, 0].set_ylabel('margin / HAC margin')
     axes[1, 0].set_ylim(0, None)
     _legend(fig, ['hac', 'ppi', 'sn', 'ppi_sn', 'ewc', 'ppi_ewc'], ncol=3, y=1.0, lines=False)
     fig.tight_layout(h_pad=0.8, w_pad=1.0)
@@ -341,18 +344,19 @@ NAMES_P4L2 = {'hac': 'hac', 'ewc': 'ewc', 'sn': 'sn', 'ppi++': 'ppi', 'ppi++_sn'
 
 
 def ewc_from_timelines(design, settings=None):
-    """EWC on the preview Y_t saved by level2_outside.py, which predates EWC: coverage, its Monte Carlo
-    se and the mean width, scored against the study's own theta*."""
+    """EWC on the preview Y_t saved by level2_outside.py (for timelines saved before it had EWC): coverage
+    of the one-sided Part 0 bound, its Monte Carlo se and the mean margin, against the study's theta*."""
     settings = settings or Settings()
     with np.load(RESULTS / 'level2_outside.npz') as saved:
         y = saved[f'{design}_y'][:, -N:]
     if np.isnan(y).any():
         raise ValueError('the last n months of a timeline must all have Y_t')
     theta = pd.read_csv(RESULTS / 'level2_outside_oracle.csv').set_index('design').theta[design]
-    bounds = np.array([ewc_ci(series, df=settings.ewc_terms)[2:] for series in y])
-    rate = ((bounds[:, 0] <= theta) & (theta <= bounds[:, 1])).mean()
+    bounds = np.array([tuple(ewc_ci(series, df=settings.ewc_terms, level=settings.confidence,
+                                    sided=settings.sided))[::2] for series in y])
+    rate = (bounds[:, 1] <= theta).mean()
     return {'method': 'ewc', 'coverage': rate, 'mc_se': np.sqrt(rate * (1 - rate) / len(y)),
-            'mean_width': (bounds[:, 1] - bounds[:, 0]).mean()}
+            'margin': (bounds[:, 0] - bounds[:, 1]).mean()}
 
 
 def part4_level2():
@@ -372,13 +376,13 @@ def part4_level2():
     for ax, (table, design, title) in zip(axes, panels):
         cells = table[(table.design == design) & table.method.isin(NAMES_P4L2)].copy()
         cells['key'] = cells.method.map(NAMES_P4L2)
-        cells['width_rel'] = cells.mean_width / cells.loc[cells.key == 'oracle', 'mean_width'].iloc[0]
+        cells['margin_rel'] = cells.margin / cells.loc[cells.key == 'oracle', 'margin'].iloc[0]
         _scatter(ax, cells, keys, xmax=1.3)
         ax.set_title(title, loc='left')
-        ax.set_xlabel('width / true-variance width')
+        ax.set_xlabel('margin / true-variance margin')
     axes[0].set_ylabel('coverage (%)')
     axes[0].set_ylim(50, 100)
-    axes[-1].annotate('95%', (1, 95), xycoords=('axes fraction', 'data'), xytext=(2, 0),
+    axes[-1].annotate(f'{LEVEL:g}%', (1, LEVEL), xycoords=('axes fraction', 'data'), xytext=(2, 0),
                       textcoords='offset points', va='center', fontsize=6.5, color=MUTED)
     # Two legend rows: intervals from Y_t only, then those that also use the outside months.
     _legend(fig, ['hac', 'ppi', 'sn', 'ppi_sn', 'ewc', 'ppi_ewc', 'oracle', 'ppi_oracle'], ncol=4, y=1.0,

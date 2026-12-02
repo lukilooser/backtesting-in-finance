@@ -36,10 +36,11 @@ lam = 0 it is exactly ewc_ci on the preview.
 import numpy as np
 from inference import (
     SELF_NORMALISED_CRITICAL,
-    Interval,
+    _interval,
     _normal_interval,
     newey_west_lag,
     t_critical_value,
+    two_sided_level,
 )
 
 # Cross-fitting folds for the self-normalised intervals. With a few long folds, the differences between
@@ -116,17 +117,17 @@ def _aligned_bridge_integral(psi, preview):
     return float(lengths @ partial ** 2) / (n * m)
 
 
-def _self_normalised_interval(estimate, psi, preview, level):
+def _self_normalised_interval(estimate, psi, preview, level, sided='two'):
     """estimate +/- sqrt(c int S^2) / N, c the `level` quantile of U; `se` holds sqrt(int S^2) / N,
-    the self-normaliser, as in inference.self_normalised_ci."""
-    if level not in SELF_NORMALISED_CRITICAL:
-        raise ValueError(f'level must be one of {sorted(SELF_NORMALISED_CRITICAL)}, got {level}')
+    the self-normaliser, as in inference.self_normalised_ci. sided='lower': [low, +inf) at `level`."""
+    two = round(two_sided_level(level, sided), 10)
+    if two not in SELF_NORMALISED_CRITICAL:
+        raise ValueError(f'level must be one of {sorted(SELF_NORMALISED_CRITICAL)}, got {two}')
     scale = np.sqrt(_aligned_bridge_integral(psi, preview)) / len(psi)
-    half = np.sqrt(SELF_NORMALISED_CRITICAL[level]) * scale
-    return Interval(float(estimate), float(scale), float(estimate - half), float(estimate + half))
+    return _interval(estimate, scale, np.sqrt(SELF_NORMALISED_CRITICAL[two]) * scale, sided)
 
 
-def _ewc_interval(estimate, psi, preview, df, level):
+def _ewc_interval(estimate, psi, preview, df, level, sided='two'):
     """estimate +/- t_df sqrt(mean_j Lambda_j^2) / N with the aligned cosine components of the module
     docstring; `se` holds sqrt(mean_j Lambda_j^2) / N."""
     inside, outside = psi[preview], psi[~preview]
@@ -137,11 +138,10 @@ def _ewc_interval(estimate, psi, preview, df, level):
     components = np.sqrt(2) * (np.cos(np.pi * j * (np.arange(1, n + 1) - 0.5) / n) @ inside
                                + np.cos(np.pi * j * (np.arange(1, m + 1) - 0.5) / m) @ outside)
     se = np.sqrt(np.mean(components ** 2)) / len(psi)
-    half = t_critical_value(level, df) * se
-    return Interval(float(estimate), float(se), float(estimate - half), float(estimate + half))
+    return _interval(estimate, se, t_critical_value(two_sided_level(level, sided), df) * se, sided)
 
 
-def ppi_ci(y, f, lam=1.0, k=None, level=0.95, self_normalised=False, ewc_terms=None):
+def ppi_ci(y, f, lam=1.0, k=None, level=0.95, self_normalised=False, ewc_terms=None, sided='two'):
     """Prediction-powered interval: theta_lam = Y_bar_in + lam (f_bar_out - f_bar_in) (statement 3.2.1).
 
     lam = 1 is PPI, lam = 0 gives back Y_bar and exactly hac_ci on the preview. The predictions f must
@@ -149,7 +149,8 @@ def ppi_ci(y, f, lam=1.0, k=None, level=0.95, self_normalised=False, ewc_terms=N
     f_bar_in absorbs the noise of Y_bar. self_normalised=True replaces the Newey-West variance by the
     self-normaliser of the module docstring (k is then unused; lam = 0 gives self_normalised_ci).
     ewc_terms=df uses the EWC variance with df cosine terms and a Student-t critical value instead
-    (lam = 0 gives ewc_ci with df); it cannot be combined with self_normalised.
+    (lam = 0 gives ewc_ci with df); it cannot be combined with self_normalised. sided='lower' gives the
+    one-sided lower bound [low, +inf) at `level`, as in inference.
     """
     if self_normalised and ewc_terms is not None:
         raise ValueError('choose either self_normalised or ewc_terms, not both')
@@ -157,10 +158,10 @@ def ppi_ci(y, f, lam=1.0, k=None, level=0.95, self_normalised=False, ewc_terms=N
     psi = a + lam * d
     estimate = y_bar + lam * diff
     if ewc_terms is not None:
-        return _ewc_interval(estimate, psi, np.isfinite(np.asarray(y, dtype=float)), ewc_terms, level)
+        return _ewc_interval(estimate, psi, np.isfinite(np.asarray(y, dtype=float)), ewc_terms, level, sided)
     if self_normalised:
-        return _self_normalised_interval(estimate, psi, np.isfinite(np.asarray(y, dtype=float)), level)
-    return _normal_interval(estimate, np.sqrt(_hac_sum(psi, psi, k)) / len(psi), level)
+        return _self_normalised_interval(estimate, psi, np.isfinite(np.asarray(y, dtype=float)), level, sided)
+    return _normal_interval(estimate, np.sqrt(_hac_sum(psi, psi, k)) / len(psi), level, sided)
 
 
 def ppi_lambda(y, f, k=None, clip=True):
@@ -178,7 +179,7 @@ def ppi_lambda(y, f, k=None, clip=True):
     return float(np.clip(lam, 0.0, 1.0)) if clip else lam
 
 
-def ppi_plus_ci(y, f, k=None, level=0.95, self_normalised=False, ewc_terms=None):
+def ppi_plus_ci(y, f, k=None, level=0.95, self_normalised=False, ewc_terms=None, sided='two'):
     """PPI++ interval: ppi_ci with the tuned lam of ppi_lambda (statement 3.2.1; PPI++ Example 6.1).
 
     The error in estimating lam is ignored, as in PPI++. lam is clipped to [0, 1] (see ppi_lambda):
@@ -186,10 +187,10 @@ def ppi_plus_ci(y, f, k=None, level=0.95, self_normalised=False, ewc_terms=None)
     preview-only self-normalised interval). lam is always tuned with Newey-West bandwidth k.
     """
     return ppi_ci(y, f, lam=ppi_lambda(y, f, k), k=k, level=level, self_normalised=self_normalised,
-                  ewc_terms=ewc_terms)
+                  ewc_terms=ewc_terms, sided=sided)
 
 
-def lynch_wachter_ci(y, x, k=None, level=0.95):
+def lynch_wachter_ci(y, x, k=None, level=0.95, sided='two'):
     """Unequal-history estimator of Lynch and Wachter (statement 3.2.2) with linear summaries X_t:
 
         theta_LW = Y_bar_in - beta' (X_bar_in - X_bar_all),
@@ -215,7 +216,7 @@ def lynch_wachter_ci(y, x, k=None, level=0.95):
     estimate = y[preview].mean() - beta @ (x[preview].mean(axis=0) - x_bar_all)
     psi = (x - x_bar_all) @ beta
     psi[preview] += total / n * (y[preview] - design @ coef)
-    return _normal_interval(estimate, np.sqrt(_hac_sum(psi, psi, k)) / total, level)
+    return _normal_interval(estimate, np.sqrt(_hac_sum(psi, psi, k)) / total, level, sided)
 
 
 def linear_fit(x, y):

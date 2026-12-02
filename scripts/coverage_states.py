@@ -5,7 +5,7 @@ Run: pixi run python scripts/coverage_states.py [--reps 2000] [--seed 0]
 In code: coverage_states(XYParams(r2=0.3), n=180, n_rep=500)
 
 Series come from simulate_xy (Part 4): Y_t = theta + c x_t + e_t with x_t a stationary AR(1) market state
-with N(0, 1) margin, c = sigma sqrt(r2), and e_t the Level 1 noise (AR(1), regimes, t_5 shocks by default).
+with N(0, 1) mean_width, c = sigma sqrt(r2), and e_t the Level 1 noise (AR(1), regimes, t_5 shocks by default).
 The state is S_t = 'high' if x_t > 0, a threshold fixed in advance (the median of x_t). Then
     theta(high) = theta + c E[x | x > 0] = theta + c sqrt(2 / pi),   theta(low) = theta - c sqrt(2 / pi),
 and the difference is 2 c sqrt(2 / pi), zero when r2 = 0. Every method sees the same series.
@@ -16,10 +16,12 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from config import Settings
 from simulate_xy import XYParams, simulate_xy
 from states import state_intervals
 
 ROOT = Path(__file__).resolve().parents[1]
+TWO_SIDED = Settings().two_sided_level   # Part 0: two-sided level (lower end = one-sided 90%)
 LABELS = ('low', 'high')
 DIFFERENCE = 'high - low'
 
@@ -40,7 +42,7 @@ def true_values(params):
     return {'low': params.theta - shift, 'high': params.theta + shift, DIFFERENCE: 2 * shift}
 
 
-def coverage_states(params, n, n_rep=2000, seed=0, level=0.95):
+def coverage_states(params, n, n_rep=2000, seed=0, level=TWO_SIDED):
     """One row per method and target: coverage, mean width, share of series where the target is not
     estimable (a state with fewer than 2 dates; counted as not covered), and the share of intervals
     excluding 0 (for the difference: how often a state effect is declared)."""

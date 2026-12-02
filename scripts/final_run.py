@@ -17,6 +17,8 @@ Steps (all choices from Settings(), nothing tuned here):
      one-sided 90% lower bounds (Part 0 as amended on 30 November);
      3b. diagnostics of points 19-20: dependence of Y_t and overlap of Z with B (diagnostics.py);
      3c. point 21: shorter previews ending at the same date, with reliability flags (preview_length.py);
+     3d. point 22: power, the smallest improvement detected with probability 80% (also per preview length)
+         and the measured months needed for improvements of 0.1 to 0.5 sd(Y_t) (preview_length.power_report);
   4. market states and earlier vs later halves (states.py), self-normalised and HAC (Andrews);
   5. influential dates: block deletion, block jackknife, extreme dates (sensitivity.py);
   6. Part 4 secondary analysis (point 16): f_t from Z imputed from B (impute_z), the network for the
@@ -24,7 +26,7 @@ Steps (all choices from Settings(), nothing tuned here):
      both feature groups, impute_z needing one training window first) and on the preview; self-normalised
      PPI++ with lambda clipped to [0, 1]; plus the plain PPI++ interval with the HAC variance, for reference.
 Outputs (in the output folder): y_series.csv, intervals.csv, conclusion.txt, dependence.csv, overlap.csv,
-preview_lengths.csv, states.csv, sensitivity.csv, sensitivity_summary.csv, extreme_dates.csv, sensitivity.pdf,
+preview_lengths.csv, power.csv, states.csv, sensitivity.csv, sensitivity_summary.csv, extreme_dates.csv, sensitivity.pdf,
 outside_predictor.csv, outside.csv, run.json.
 """
 import argparse
@@ -42,7 +44,7 @@ from impute_z import MLP, LinearImputer, imputed_predictor
 from level2 import add_months
 from outside_data import ppi_lambda, ppi_plus_ci
 from pipeline import by_month, load_data, run, select_features
-from preview_length import preview_table
+from preview_length import power_report, preview_table
 from sensitivity import METHODS as SENSITIVITY_METHODS
 from sensitivity import block_deletion, extreme_dates, plot, summary
 from states import halves, market_volatility, state_means, volatility_states
@@ -165,6 +167,11 @@ def final_run(panel, baseline, additional, settings, out_dir, source):
     # run), flagged reliable from the synthetic minimum months for the dependence estimated in 3b.
     previews = preview_table(y.to_numpy(), out.yyyymm.to_numpy(), settings, dependence['ratio_ewc'])
     previews.to_csv(out_dir / 'preview_lengths.csv', index=False)
+    # 3d. Part 0 point 22: power. The smallest improvement the main bound detects with probability 80% (also
+    # per preview length, in preview_lengths.csv) and the months needed for given improvements.
+    power = power_report(y.to_numpy(), settings)
+    pd.Series({k: v for k, v in power.items() if k != 'months_needed'} | {f'months for {k}': v for k, v in
+              power['months_needed'].items()}).to_csv(out_dir / 'power.csv', header=['value'])
 
     # 4. Market states (threshold from the months before the preview) and halves of the preview.
     labels, threshold = volatility_states(market_volatility(panel), settings.preview_start)
@@ -199,10 +206,10 @@ def final_run(panel, baseline, additional, settings, out_dir, source):
             'baseline': baseline, 'additional': additional, 'dropped_features': dropped,
             'outside_start': start, 'volatility_threshold': threshold, 'conclusion': conclusion,
             'dependence': dependence, 'overlap': overlap_reading,
-            'preview_lengths': previews.to_dict(orient='records'),
+            'preview_lengths': previews.to_dict(orient='records'), 'power': power,
             'outside': details, 'seconds': round(time.time() - started, 1)}
     (out_dir / 'run.json').write_text(json.dumps(meta, indent=2, default=_json_default))
-    _print(report, conclusion, outside, details, settings, out_dir, dependence, overlap_reading, previews)
+    _print(report, conclusion, outside, details, settings, out_dir, dependence, overlap_reading, previews, power)
     return meta
 
 
@@ -211,7 +218,7 @@ def _json_default(value):
     return value.item() if isinstance(value, np.generic) else str(value)
 
 
-def _print(report, conclusion, outside, details, settings, out_dir, dependence, overlap, previews):
+def _print(report, conclusion, outside, details, settings, out_dir, dependence, overlap, previews, power):
     kind = 'one-sided lower bounds' if settings.sided == 'lower' else 'two-sided intervals'
     print(f'\n{settings.confidence:.0%} {kind} for theta* = E[Y_t], n = {details["n"]} preview dates '
           f'(Part 4 and diagnostics: two-sided {settings.two_sided_level:.0%})')
@@ -226,8 +233,12 @@ def _print(report, conclusion, outside, details, settings, out_dir, dependence, 
     print('Shorter previews (point 21), same end date, one-sided bounds:')
     for row in previews.itertuples():
         status = 'reliable' if row.reliable else 'not reliable'
-        print(f'  {row.preview_years:4.1f} years ({row.measured_months:3d} measured months): EWC {row.ewc_low:.5f}, '
-              f'self-normalised {row.self_norm_low:.5f}: {row.decision} ({status})')
+        print(f'  {row.measured_months:3d} measured months ({row.preview_years:4.1f}-year preview): EWC {row.ewc_low:.5f}, '
+              f'self-normalised {row.self_norm_low:.5f}: {row.decision} ({status}); '
+              f'detects {row.mde80:.5f} ({row.mde80_sd:.2f} sd) 80% of the time')
+    needed = ', '.join(f'{k}: {v:.0f}' for k, v in power['months_needed'].items())
+    print(f'Power (point 22): with {power["n"]} months the main bound detects an improvement of {power["mde80"]:.5f} '
+          f'({power["mde80_sd"]:.2f} sd(Y_t)) with probability 80%; measured months needed for 80% power: {needed}')
     print(f'\nPart 4 (secondary), m = {details["m"]} outside dates from {details["first_outside_date"]}')
     for row in outside.itertuples():
         print(f'  {row.method:47s} ({row.role:10s}) [{row.low:.5f}, {row.high:.5f}]  width {row.width:.5f}  '

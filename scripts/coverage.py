@@ -1,23 +1,31 @@
-"""Level 1 coverage study: how often does each interval contain the true theta? (notes, Section "Level 1")
+"""Level 1 coverage study: how often does each lower bound stay below the true theta? (notes, "Level 1")
 
-Run: pixi run python scripts/coverage.py [--reps 2000] [--seed 0] [--no-bootstrap]
-     -> data/results/coverage_level1.csv (+ .json with the designs) and report/figures/coverage_level1.pdf
-        (+ report/figures/bootstrap_level1.pdf: bootstrap coverage and width by mean block length)
+Run: pixi run python scripts/coverage.py [--no-bootstrap]      (after `scripts/stock.py build`)
+     -> data/results/coverage_level1.csv and report/figures/coverage_level1.pdf
+        (+ report/figures/bootstrap_level1.pdf: bootstrap coverage and margin by mean block length)
 In code: coverage(YParams(phi=0.6), n=100, n_rep=500)   ->  one row per interval method
          coverage(YParams(), n=100, block_lengths=(2, 5))   ->  adds the block bootstrap (Part 3)
          score(y, theta, methods)   ->  the same table for any series y with known mean (Level 2)
 
-For every design and sample size n, simulate n_rep series with simulate_y, compute every interval
-on each series and report the share of intervals containing theta (coverage, target 95%), its
-Monte Carlo standard error and the mean width. All methods see the same simulated series.
+Every study scores the Part 0 rule (amended 30 November 2026): the one-sided 90% lower bound of each
+method, Z bought when it is above 0. For every design and number n of measured months, the series are
+the first n months of the stored Level 1 series (scripts/stock.py), so all methods and all n see the
+same simulated months. Reported: coverage (share of lower bounds at most theta, target 90%), its Monte
+Carlo se, the margin (estimate minus lower bound, the one-sided counterpart of the half-width), the buy
+rate and the smallest improvement bought with probability 80% (mde, from location-equivariance).
 """
 import argparse
 import json
+import os
+import pickle
+import time
+from concurrent.futures import ProcessPoolExecutor
 from functools import partial
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
+from config import Settings
 from inference import (
     andrews_lag,
     bootstrap_ci,
@@ -34,6 +42,42 @@ from inference import (
 from simulate_y import YParams, simulate_y
 
 ROOT = Path(__file__).resolve().parents[1]
+FINAL = Settings()                   # Part 0: one-sided (sided='lower') 90% lower bound, buy if above 0
+POWER = 0.80                         # the mde is the improvement bought with this probability
+# Processes for the slow methods (block bootstrap: about 0.1 s a series): set SCORE_WORKERS=16 to use 16.
+WORKERS = int(os.environ.get('SCORE_WORKERS', '1'))
+SLOW = 0.005                         # seconds a series above which a method is spread over WORKERS
+_POOL = None
+
+
+def _call(job):
+    method, series, level, sided = job
+    return tuple(method(series, level=level, sided=sided))
+
+
+def evaluate(method, y, level=FINAL.confidence, sided=FINAL.sided):
+    """Array (n_rep, 4) of (estimate, se, low, high) of `method` on every series of y. A method slower than
+    SLOW seconds on the first series runs on WORKERS processes (results do not depend on WORKERS)."""
+    global _POOL
+    start = time.perf_counter()
+    out = [_call((method, y[0], level, sided))]
+    rest = [(method, series, level, sided) for series in y[1:]]
+    slow = time.perf_counter() - start > SLOW and len(rest) > 50
+    if slow and WORKERS > 1:
+        try:
+            pickle.dumps(method)
+        except (pickle.PicklingError, AttributeError, TypeError):
+            slow = False
+    if slow and WORKERS > 1:
+        if _POOL is None:
+            # One BLAS thread per worker process (read when the workers start).
+            os.environ.update({k: '1' for k in ('OPENBLAS_NUM_THREADS', 'OMP_NUM_THREADS', 'MKL_NUM_THREADS',
+                                                'VECLIB_MAXIMUM_THREADS')})
+            _POOL = ProcessPoolExecutor(WORKERS)
+        out += list(_POOL.map(_call, rest, chunksize=max(1, len(rest) // (4 * WORKERS))))
+    else:
+        out += [_call(job) for job in rest]
+    return np.array(out, dtype=float)
 
 # Dependence designs, from the easy i.i.d. case to the full Level 1 simulator (notes, Section "Level 1").
 # Each one switches on one more ingredient, so a drop in coverage can be traced to its cause.
@@ -44,7 +88,7 @@ DESIGNS = {
     'full': YParams(),                                      # + persistent volatility regimes (default)
     'strong_ar': YParams(phi=0.6),                          # full design with stronger dependence
 }
-SAMPLE_SIZES = (50, 100, 180, 200)   # 180 = our real preview (240 months minus a 60-month window)
+SAMPLE_SIZES = (60, 120, 180, 240)   # measured months; 180 = our real preview (240 months minus 60 of window)
 LAGS = (1, 2, 4, 8)                  # fixed HAC bandwidths k, next to the rule of thumb
 BLOCK_LENGTHS = (2, 5, 10, 20)       # mean block lengths of the bootstrap, next to the rule of thumb
 EWC_DFS = (4, 8)                     # degrees of freedom of the EWC interval, next to the rule of thumb
@@ -80,32 +124,42 @@ def methods(params, n, lags=LAGS, block_lengths=(), ewc_dfs=EWC_DFS):
     out['self_norm'] = (None, self_normalised_ci)
     if block_lengths:
         for length in block_lengths:
-            out[f'boot_L{length}'] = (rule, partial(bootstrap_ci, block_length=length, k=rule))
+            if length != 'rule':    # ('rule',) adds only the bootstrap with the rule-of-thumb block length
+                out[f'boot_L{length}'] = (rule, partial(bootstrap_ci, block_length=length, k=rule))
         out['boot_rule'] = (rule, partial(bootstrap_ci, block_length=rule_block_length(n), k=rule))
     # Benchmark with the true long-run variance: the best HAC could do if it estimated Omega exactly.
     out['oracle'] = (None, partial(known_variance_ci, omega=params.long_run_variance))
     return out
 
 
-def score(y, theta, methods, level=0.95):
-    """Score every interval method on the series y (array n_rep x n) whose true mean is theta.
+def score(y, theta, methods, level=FINAL.confidence, sided=FINAL.sided, power=POWER):
+    """Score every interval method on the series y (n_rep series, e.g. an array n_rep x n) whose true
+    mean is theta, at the Part 0 rule by default (one-sided 90% lower bound).
 
-    Works for any source of series: the Level 1 simulator here, the pipeline run on fresh synthetic
-    panels in Level 2. `methods` is {name: (k, function y -> Interval)} as returned by methods().
-    Besides coverage, its Monte Carlo se and the mean width, it reports the decision each interval
-    implies: buy (interval above 0), don't buy (below 0), and wrong call (a decision whose sign
-    contradicts theta). Undecided intervals are neither.
+    Works for any source of series: the Level 1 simulator, the pipeline run on fresh synthetic panels
+    in Level 2, the Part 4 timelines. `methods` is {name: (k, function (series, level, sided) ->
+    Interval)} as returned by methods(). Columns:
+      coverage    share of series whose lower bound is at most theta (sided='two': whose interval
+                  contains theta), and mc_se its Monte Carlo se
+      margin      mean of estimate - lower bound (the half-width of a two-sided interval)
+      buy         share of lower bounds above 0 ("Z has value")
+      false_buy   share of buys when theta <= 0 (0 when theta > 0)
+      mde         smallest improvement bought with probability `power`: the methods are location-
+                  equivariant, so on the same noise with mean d instead of theta every bound moves by
+                  d - theta and Z is bought iff d > theta - low; mde is the `power` quantile of theta - low
     """
     rows = []
     for name, (k, method) in methods.items():
-        low, high = np.array([method(series, level=level)[2:] for series in y]).T
-        rate = ((low <= theta) & (theta <= high)).mean()
-        buy, dont_buy = low > 0, high < 0
-        wrong = (buy & (theta <= 0)) | (dont_buy & (theta >= 0))
+        values = evaluate(method, y, level, sided)
+        estimate, low, high = values[:, 0], values[:, 2], values[:, 3]
+        covered = low <= theta if sided == 'lower' else (low <= theta) & (theta <= high)
+        rate = covered.mean()
+        buy = low > 0
         rows.append({'method': name, 'k': k, 'coverage': rate,
-                     'mc_se': np.sqrt(rate * (1 - rate) / len(y)),
-                     'mean_width': (high - low).mean(),
-                     'buy': buy.mean(), 'dont_buy': dont_buy.mean(), 'wrong_call': wrong.mean()})
+                     'mc_se': np.sqrt(rate * (1 - rate) / len(low)),
+                     'margin': (estimate - low).mean(), 'buy': buy.mean(),
+                     'false_buy': buy.mean() if theta <= 0 else 0.0,
+                     'mde': float(np.quantile(theta - low, power))})
     return pd.DataFrame(rows)
 
 
@@ -118,23 +172,32 @@ def with_andrews_k(table, y):
     return table
 
 
-def coverage(params, n, n_rep=2000, seed=0, level=0.95, lags=LAGS, block_lengths=()):
-    """score() on n_rep series from the Level 1 simulator, with every method of methods()."""
-    y = simulate_y(params, n, n_rep, seed)
+COLUMNS = ['design', 'n', 'method', 'k', 'coverage', 'mc_se', 'margin', 'buy', 'false_buy', 'mde']
+
+
+def coverage(params, n, n_rep=2000, seed=0, level=FINAL.confidence, lags=LAGS, block_lengths=(), y=None):
+    """score() on n_rep series from the Level 1 simulator (or on the given series y), with every method
+    of methods()."""
+    y = simulate_y(params, n, n_rep, seed) if y is None else y
     return with_andrews_k(score(y, params.theta, methods(params, n, lags, block_lengths), level), y)
 
 
-def run_study(designs=None, sample_sizes=SAMPLE_SIZES, n_rep=2000, seed=0, block_lengths=()):
-    """coverage() for every design and n. The same seed everywhere gives common random numbers."""
+def run_study(designs=None, sample_sizes=SAMPLE_SIZES, block_lengths=(), n_rep=None):
+    """coverage() for every design and n on the stored Level 1 series ('L1 <design>' in the stock): the
+    first n months of the same series for every n. n_rep limits the number of series used."""
+    from stock import load
     designs = DESIGNS if designs is None else designs
-    tables = [coverage(params, n, n_rep, seed, block_lengths=block_lengths).assign(design=name, n=n)
-              for name, params in designs.items() for n in sample_sizes]
-    columns = ['design', 'n', 'method', 'k', 'coverage', 'mc_se', 'mean_width', 'buy', 'dont_buy', 'wrong_call']
-    return pd.concat(tables, ignore_index=True)[columns]
+    tables = []
+    for name, params in designs.items():
+        stored = load(f'L1 {name}')
+        for n in sample_sizes:
+            y = stored.first(n)[:n_rep]
+            tables.append(coverage(params, n, block_lengths=block_lengths, y=y).assign(design=name, n=n))
+    return pd.concat(tables, ignore_index=True)[COLUMNS]
 
 
-def plot(results, path, level=0.95):
-    """Small multiples, one panel per design: coverage of each method, one line per n."""
+def plot(results, path, level=FINAL.confidence):
+    """Small multiples, one panel per design: coverage of each lower bound, one line per n."""
     import matplotlib
     matplotlib.use('Agg')
     import matplotlib.pyplot as plt
@@ -177,17 +240,18 @@ def plot(results, path, level=0.95):
     for ax in axes[len(designs):]:
         ax.axis('off')
     axes[len(designs)].legend(handles, names, fontsize=8, frameon=False, loc='center',
-                              title='dashed: nominal 95%', title_fontsize=7)
+                              title=f'one-sided {100 * level:g}% lower bounds\ndashed: nominal {100 * level:g}%',
+                              title_fontsize=7)
     fig.tight_layout()
     path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(path)
     plt.close(fig)
 
 
-def plot_bootstrap(results, path, level=0.95):
-    """Effect of the mean block length L: coverage (top) and mean width relative to the oracle
-    interval (bottom), one column per design, one line per n. The unconnected point on the left
-    is the rule-of-thumb HAC interval, which the bootstrap studentises with."""
+def plot_bootstrap(results, path, level=FINAL.confidence):
+    """Effect of the mean block length L: coverage (top) and margin relative to the oracle bound
+    (bottom), one column per design, one line per n. The unconnected point on the left is the
+    rule-of-thumb HAC bound, which the bootstrap studentises with."""
     import matplotlib
     matplotlib.use('Agg')
     import matplotlib.pyplot as plt
@@ -206,7 +270,7 @@ def plot_bootstrap(results, path, level=0.95):
         axes[1, col].axhline(1, color=muted, lw=1, ls='--', zorder=1)
         for n, colour, marker in zip(sorted(results.n.unique()), colours, markers):
             cell = results[(results.design == design) & (results.n == n)].set_index('method')
-            rows = [100 * cell.coverage, cell.mean_width / cell.mean_width['oracle']]
+            rows = [100 * cell.coverage, cell.margin / cell.margin['oracle']]
             for ax, values in zip(axes[:, col], rows):
                 style = {'color': colour, 'marker': marker, 'ms': 4, 'mec': 'white', 'mew': 1, 'zorder': 2}
                 ax.plot(range(1, len(boots) + 1), values[boots], lw=2, label=f'n = {n}', **style)
@@ -223,10 +287,11 @@ def plot_bootstrap(results, path, level=0.95):
             for side in ('left', 'bottom'):
                 ax.spines[side].set_color(grid)
     axes[0, 0].set_ylabel('coverage (%)', fontsize=8, color=ink)
-    axes[1, 0].set_ylabel('width / oracle width', fontsize=8, color=ink)
+    axes[1, 0].set_ylabel('margin / oracle margin', fontsize=8, color=ink)
     handles, names = axes[0, 0].get_legend_handles_labels()
     fig.legend(handles, names, fontsize=8, frameon=False, loc='lower center', ncol=len(names),
-               title='dashed: nominal 95% (top), oracle width (bottom)', title_fontsize=7)
+               title=f'one-sided {100 * level:g}% lower bounds; dashed: nominal {100 * level:g}% (top), '
+                     'oracle margin (bottom)', title_fontsize=7)
     fig.tight_layout(rect=(0, 0.1, 1, 1))
     path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(path)
@@ -235,28 +300,31 @@ def plot_bootstrap(results, path, level=0.95):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument('--reps', type=int, default=2000, help='replications per design and n')
-    parser.add_argument('--seed', type=int, default=0)
+    parser.add_argument('--reps', type=int, default=None, help='use only the first REPS stored series')
     parser.add_argument('--no-bootstrap', action='store_true', help='skip the (slower) block bootstrap')
+    parser.add_argument('--block-lengths', action='store_true',
+                        help='also every mean block length of BLOCK_LENGTHS (slow: about 0.1 s a series each)')
     args = parser.parse_args()
-    block_lengths = () if args.no_bootstrap else BLOCK_LENGTHS
+    block_lengths = () if args.no_bootstrap else BLOCK_LENGTHS if args.block_lengths else ('rule',)
 
-    results = run_study(n_rep=args.reps, seed=args.seed, block_lengths=block_lengths)
+    results = run_study(block_lengths=block_lengths, n_rep=args.reps)
     out = ROOT / 'data' / 'results' / 'coverage_level1.csv'
     out.parent.mkdir(parents=True, exist_ok=True)
     results.to_csv(out, index=False)
-    meta = {'reps': args.reps, 'seed': args.seed, 'block_lengths': list(block_lengths),
+    meta = {'reps': args.reps or 'all stored', 'stock': 'L1 <design>', 'level': FINAL.confidence,
+            'sided': FINAL.sided, 'block_lengths': list(block_lengths),
             'designs': {k: v.to_dict() for k, v in DESIGNS.items()}}
     out.with_suffix('.json').write_text(json.dumps(meta, indent=2))
     figures = ROOT / 'report' / 'figures'
     plot(results, figures / 'coverage_level1.pdf')
-    if block_lengths:
+    if args.block_lengths and not args.no_bootstrap:
         plot_bootstrap(results, figures / 'bootstrap_level1.pdf')
 
     table = results.pivot_table(index=['design', 'n'], columns='method', values='coverage', sort=False)
     print((100 * table).round(1).to_string())
+    reps = args.reps or 2000
     print(f'Saved {out.relative_to(ROOT)} and the figures in report/figures/ '
-          f'(Monte Carlo se of a 95% coverage: {100 * np.sqrt(0.95 * 0.05 / args.reps):.1f} points)')
+          f'(Monte Carlo se of a 90% coverage with {reps} series: {100 * np.sqrt(0.9 * 0.1 / reps):.2f} points)')
 
 
 if __name__ == '__main__':

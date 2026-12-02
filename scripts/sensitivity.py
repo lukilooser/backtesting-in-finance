@@ -25,10 +25,11 @@ from config import Settings
 from inference import ewc_ci, hac_ci, naive_ci, self_normalised_ci
 
 ROOT = Path(__file__).resolve().parents[1]
+TWO_SIDED = Settings().two_sided_level   # Part 0: two-sided level (lower end = one-sided 90%)
 # The Part 0 main interval (EWC with the agreed number of terms) first, then two robustness intervals.
-METHODS = {'ewc': lambda y, level=0.95: ewc_ci(y, df=Settings().ewc_terms, level=level),
+METHODS = {'ewc': lambda y, level=TWO_SIDED: ewc_ci(y, df=Settings().ewc_terms, level=level),
            'self_norm': self_normalised_ci,
-           'hac_andrews': lambda y, level=0.95: hac_ci(y, 'andrews', level)}
+           'hac_andrews': lambda y, level=TWO_SIDED: hac_ci(y, 'andrews', level)}
 
 
 def decision(ci):
@@ -43,7 +44,7 @@ def blocks(n, block):
     return [(start, min(start + block, n)) for start in range(0, n, block)]
 
 
-def block_deletion(y, block=12, method='self_norm', level=0.95, dates=None):
+def block_deletion(y, block=12, method='self_norm', level=TWO_SIDED, dates=None):
     """One row per block: its dates, the estimate and interval without it, the change in the estimate
     (also relative to the half-width of the full interval), and whether the decision changes."""
     y = np.asarray(y, dtype=float)
@@ -96,7 +97,7 @@ def extreme_dates(y, dates=None, top=5):
     return pd.DataFrame({'date': dates[order], 'y': y[order], 'shift': deviation[order] / (len(y) - 1)})
 
 
-def summary(y, block=12, level=0.95):
+def summary(y, block=12, level=TWO_SIDED):
     """Headline diagnostics: full intervals, the largest block effect, flips, the three se's, trimmed mean."""
     y = np.asarray(y, dtype=float)
     out = {'n': len(y), 'mean': float(y.mean()), 'trimmed_mean_5pct': trimmed_mean(y, 0.05),

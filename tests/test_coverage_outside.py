@@ -22,8 +22,8 @@ IID = YParams(phi=0.0, vol_ratio=1.0, tail_df=None)
 def test_methods_and_output_columns():
     table = coverage_outside(XYParams(), n=50, m=100, n_rep=10)
     assert list(table.method) == METHODS == list(methods(50))
-    assert list(table.columns) == ['method', 'k', 'coverage', 'mc_se', 'mean_width', 'buy', 'dont_buy',
-                                   'wrong_call', 'mean_lambda']
+    assert list(table.columns) == ['method', 'k', 'coverage', 'mc_se', 'margin', 'buy', 'false_buy', 'mde',
+                                   'mean_lambda']
     bandwidths = table.set_index('method').k
     assert (bandwidths.drop('sn') == 3).all() and np.isnan(bandwidths['sn'])  # HAC rule for n = 50; SN has none
     lambdas = table.set_index('method').mean_lambda
@@ -67,15 +67,15 @@ def test_design_names_survive_a_csv_round_trip(tmp_path):
 
 
 def test_outside_data_narrows_when_x_predicts_linearly():
-    """i.i.d. design with R^2 = 0.6, m = 1000: theory width ratio sqrt(0.4 + 0.6 * 180 / 1180) = 0.70."""
+    """i.i.d. design with R^2 = 0.6, m = 1000: theory margin ratio sqrt(0.4 + 0.6 * 180 / 1180) = 0.70."""
     p = XYParams(r2=0.6, x_ar=0.0, noise=IID)
     table = coverage_outside(p, n=180, m=1000, n_rep=300, seed=3).set_index('method')
-    hac = table.mean_width['hac']
-    assert table.mean_width['lw'] / hac == pytest.approx(0.70, abs=0.04)
-    assert table.mean_width['ppi++'] / hac == pytest.approx(0.70, abs=0.05)
+    hac = table.margin['hac']
+    assert table.margin['lw'] / hac == pytest.approx(0.70, abs=0.04)
+    assert table.margin['ppi++'] / hac == pytest.approx(0.70, abs=0.05)
     assert table.mean_lambda['ppi++'] == pytest.approx(1000 / 1180, abs=0.1)
     for method in ('hac', 'lw', 'ppi++'):
-        assert table.coverage[method] == pytest.approx(0.95, abs=0.04)
+        assert table.coverage[method] == pytest.approx(0.90, abs=0.05)   # one-sided 90% bounds
 
 
 def test_tuned_lambda_shrinks_towards_zero_without_signal():

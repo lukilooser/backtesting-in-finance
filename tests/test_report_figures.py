@@ -30,6 +30,6 @@ def test_colours_and_markers_are_distinct():
 
 def test_relative_width_divides_by_the_oracle_of_the_same_cell():
     table = pd.DataFrame({'design': ['a', 'a', 'b', 'b'], 'n': [50, 50, 50, 50],
-                          'method': ['hac', 'oracle', 'oracle', 'hac'], 'mean_width': [2.0, 4.0, 1.0, 3.0]})
+                          'method': ['hac', 'oracle', 'oracle', 'hac'], 'margin': [2.0, 4.0, 1.0, 3.0]})
     assert relative_width(table) == pytest.approx([0.5, 1.0, 1.0, 3.0])
     assert relative_width(table, ('design', 'n')) == pytest.approx([0.5, 1.0, 1.0, 3.0])

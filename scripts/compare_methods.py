@@ -5,16 +5,18 @@ Run: pixi run python scripts/compare_methods.py      (after coverage.py and cove
         and data/results/methods_scorecard.csv
 In code: ladder_table(level1, level2, ratios)   ->  one row per scenario and method, n = 180
 
-Reads the Level 1 and Level 2 coverage studies and puts every method on one scale of dependence: the
-true long-run variance ratio Omega / gamma_0 of each scenario, (1 + phi) / (1 - phi) at Level 1 and
-n Var(Y_bar) / Var(Y_t) across the saved pipeline series at Level 2. Widths are relative to the oracle
-interval of the same scenario, so 1 is the width a calibrated interval needs.
+Reads the Level 1 and Level 2 coverage studies (Part 0 rule: one-sided 90% lower bounds) and puts every
+method on one scale of dependence: the true long-run variance ratio Omega / gamma_0 of each scenario,
+(1 + phi) / (1 - phi) at Level 1 and n Var(Y_bar) / Var(Y_t) across the saved pipeline series at Level 2.
+Margins (estimate minus lower bound) are relative to the oracle bound of the same scenario, so 1 is the
+margin a calibrated bound needs.
 """
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 from coverage import DESIGNS as LEVEL1_DESIGNS
+from coverage import FINAL
 
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / 'data' / 'results'
@@ -72,12 +74,12 @@ def ladder_table(level1, level2, level2_ratios, n=N):
         missing = [k for k in keys if k not in cell.index]
         if missing:
             raise ValueError(f'{label}: methods missing from the results: {missing}')
-        oracle_width = cell.mean_width['oracle']
+        oracle_margin = cell.margin['oracle']
         for key in keys:
             row = cell.loc[key]
             rows.append({'scenario': label, 'level': level, 'design': design, 'ratio': ratio, 'method': key,
-                         'coverage': row.coverage, 'width_rel': row.mean_width / oracle_width,
-                         'buy': row.get('buy', np.nan), 'wrong_call': row.get('wrong_call', np.nan)})
+                         'coverage': row.coverage, 'margin_rel': row.margin / oracle_margin,
+                         'buy': row.get('buy', np.nan), 'false_buy': row.get('false_buy', np.nan)})
     table = pd.DataFrame(rows)
     order = table.drop_duplicates('scenario').sort_values('ratio', kind='stable').scenario.tolist()
     table['position'] = table.scenario.map({s: i for i, s in enumerate(order)})
@@ -85,12 +87,12 @@ def ladder_table(level1, level2, level2_ratios, n=N):
 
 
 def scorecard(level1, level2):
-    """Per method: coverage and relative width over all Level 1 cells (4 sizes x 5 designs), and at
+    """Per method: coverage and relative margin over all Level 1 cells (4 sizes x 5 designs), and at
     Level 2 under short (iid, iid_market) and long memory (signal_1, signal_2)."""
     def rel(table, keys):
-        oracle = table[table.method == 'oracle'].set_index(keys).mean_width
+        oracle = table[table.method == 'oracle'].set_index(keys).margin
         out = table.set_index(keys)
-        return out.assign(width_rel=out.mean_width / oracle.reindex(out.index).to_numpy()).reset_index()
+        return out.assign(margin_rel=out.margin / oracle.reindex(out.index).to_numpy()).reset_index()
 
     l1 = rel(level1, ['design', 'n'])
     l2 = rel(level2, ['design'])
@@ -101,10 +103,10 @@ def scorecard(level1, level2):
         long = l2[(l2.method == key) & l2.design.isin(LONG_MEMORY)]
         rows.append({'method': label, 'family': family,
                      'L1 coverage min': 100 * a.coverage.min(), 'L1 coverage max': 100 * a.coverage.max(),
-                     'L1 width min': a.width_rel.min(), 'L1 width max': a.width_rel.max(),
-                     'L2 short coverage': 100 * short.coverage.mean(), 'L2 short width': short.width_rel.mean(),
+                     'L1 margin min': a.margin_rel.min(), 'L1 margin max': a.margin_rel.max(),
+                     'L2 short coverage': 100 * short.coverage.mean(), 'L2 short margin': short.margin_rel.mean(),
                      'L2 long coverage min': 100 * long.coverage.min(), 'L2 long coverage max': 100 * long.coverage.max(),
-                     'L2 long width': long.width_rel.mean()})
+                     'L2 long margin': long.margin_rel.mean()})
     return pd.DataFrame(rows)
 
 
@@ -125,21 +127,21 @@ def _pyplot():
     return plt
 
 
-def plot_ladder(table, path, band=0.015):
-    """Coverage (top) and width relative to the oracle (bottom) of each method, scenarios ordered by the
-    true dependence Omega / gamma_0. The grey band is 95% +/- 1.5 points (about 3 Monte Carlo se at L1)."""
+def plot_ladder(table, path, band=0.015, level=FINAL.confidence):
+    """Coverage (top) and margin relative to the oracle (bottom) of each method, scenarios ordered by the
+    true dependence Omega / gamma_0. The grey band is the level +/- 1.5 points (about 2 Monte Carlo se)."""
     plt = _pyplot()
     scenarios = table.drop_duplicates('position').sort_values('position')
     x = scenarios.position.to_numpy()
     fig, (top, bottom) = plt.subplots(2, 1, figsize=(7.0, 5.6), sharex=True, gridspec_kw={'height_ratios': [1.25, 1]})
-    top.axhspan(100 * (0.95 - band), 100 * (0.95 + band), color=GRID, zorder=0)
-    top.axhline(95, color=MUTED, lw=1, ls='--', zorder=1)
+    top.axhspan(100 * (level - band), 100 * (level + band), color=GRID, zorder=0)
+    top.axhline(100 * level, color=MUTED, lw=1, ls='--', zorder=1)
     bottom.axhline(1, color=MUTED, lw=1, ls='--', zorder=1)
     for key, label, _, colour, marker in METHODS:
         rows = table[table.method == key].sort_values('position')
         style = {'color': colour, 'marker': marker, 'ms': 5, 'mec': 'white', 'mew': 0.8, 'lw': 1.6, 'zorder': 3}
         top.plot(rows.position, 100 * rows.coverage, label=label, **style)
-        bottom.plot(rows.position, rows.width_rel, **style)
+        bottom.plot(rows.position, rows.margin_rel, **style)
     oracle = table[table.method == 'oracle'].sort_values('position')
     top.plot(oracle.position, 100 * oracle.coverage, color=INK, ls=':', marker='o', mfc='none', ms=5, lw=1,
              label=ORACLE[1], zorder=2)
@@ -148,8 +150,8 @@ def plot_ladder(table, path, band=0.015):
         for p in level2:
             ax.axvspan(p - 0.45, p + 0.45, color='#f4f2ee', zorder=0)
         _style(ax)
-    top.set_ylabel('coverage of a nominal 95% interval (%)', fontsize=8, color=INK)
-    bottom.set_ylabel('width / oracle width', fontsize=8, color=INK)
+    top.set_ylabel(f'coverage of the one-sided {100 * level:g}% bound (%)', fontsize=8, color=INK)
+    bottom.set_ylabel('margin / oracle margin', fontsize=8, color=INK)
     labels = [s.replace(' ', '\n', 1).replace(' (', '\n(') + f'\n{r:.1f}' for s, r in zip(scenarios.scenario, scenarios.ratio)]
     bottom.set_xticks(x, labels, fontsize=6.5, color=INK, rotation=0)
     bottom.set_xlabel('scenarios ordered by the true dependence $\\Omega/\\gamma_0$ (last line); '
@@ -160,28 +162,28 @@ def plot_ladder(table, path, band=0.015):
     _save(fig, path)
 
 
-def plot_tradeoff(table, path, designs=('full', 'strong_ar', 'signal_1'), band=0.015):
-    """Coverage against width relative to the oracle, one panel per scenario: the target is the oracle
-    point (width 1, coverage 95%); low-left is over-confident, right is wider than needed."""
+def plot_tradeoff(table, path, designs=('full', 'strong_ar', 'signal_1'), band=0.015, level=FINAL.confidence):
+    """Coverage against margin relative to the oracle, one panel per scenario: the target is the oracle
+    point (margin 1, coverage 90%); low-left is over-confident, right is more cautious than needed."""
     plt = _pyplot()
     fig, axes = plt.subplots(1, len(designs), figsize=(7.2, 2.9), sharex=True)
     for ax, design in zip(np.atleast_1d(axes), designs):
         cell = table[table.design == design]
-        ax.axhspan(100 * (0.95 - band), 100 * (0.95 + band), color=GRID, zorder=0)
-        ax.axhline(95, color=MUTED, lw=1, ls='--', zorder=1)
+        ax.axhspan(100 * (level - band), 100 * (level + band), color=GRID, zorder=0)
+        ax.axhline(100 * level, color=MUTED, lw=1, ls='--', zorder=1)
         ax.axvline(1, color=MUTED, lw=1, ls='--', zorder=1)
         for key, label, _, colour, marker in METHODS:
             row = cell[cell.method == key].iloc[0]
-            ax.plot(row.width_rel, 100 * row.coverage, marker=marker, color=colour, ms=7, mec='white', mew=0.8,
+            ax.plot(row.margin_rel, 100 * row.coverage, marker=marker, color=colour, ms=7, mec='white', mew=0.8,
                     ls='none', label=label, zorder=3)
         oracle = cell[cell.method == 'oracle'].iloc[0]
-        ax.plot(oracle.width_rel, 100 * oracle.coverage, marker='o', mfc='none', mec=INK, ms=9, mew=1.4, ls='none',
+        ax.plot(oracle.margin_rel, 100 * oracle.coverage, marker='o', mfc='none', mec=INK, ms=9, mew=1.4, ls='none',
                 label=ORACLE[1], zorder=4)
-        low = min(100 * cell.coverage.min(), 85) - 3
+        low = min(100 * cell.coverage.min(), 80) - 3
         ax.set_ylim(low, 99)
-        ax.set_xlim(0.2, 1.45)
+        ax.set_xlim(0.2, 1.6)
         ax.set_title(f'{cell.scenario.iloc[0]}  ($\\Omega/\\gamma_0$ = {cell.ratio.iloc[0]:.1f})', fontsize=7.5, color=INK)
-        ax.set_xlabel('width / oracle width', fontsize=7.5, color=INK)
+        ax.set_xlabel('margin / oracle margin', fontsize=7.5, color=INK)
         _style(ax)
     np.atleast_1d(axes)[0].set_ylabel('coverage (%)', fontsize=8, color=INK)
     handles, names = np.atleast_1d(axes)[0].get_legend_handles_labels()
@@ -213,13 +215,13 @@ def interval_functions(n, omega):
 
 
 def false_claims(ys, theta):
-    """{method: share of series whose interval lies above 0} after shifting the series so that the true
-    mean is 0 ("Z is worthless"). The methods are location-equivariant, so the dependence is unchanged
-    and only the decision changes; a calibrated two-sided 95% interval wrongly claims value about 2.5%
-    of the time."""
+    """{method: share of series whose one-sided lower bound (Part 0 level) is above 0} after shifting the
+    series so that the true mean is 0 ("Z is worthless"). The methods are location-equivariant, so the
+    dependence is unchanged and only the decision changes; a calibrated one-sided 90% bound wrongly claims
+    value 10% of the time."""
     ys = np.asarray(ys, dtype=float) - theta
     omega = ys.shape[1] * ys.mean(axis=1).var(ddof=1)
-    return {key: float(np.mean([method(y).low > 0 for y in ys]))
+    return {key: float(np.mean([method(y, level=FINAL.confidence, sided=FINAL.sided).low > 0 for y in ys]))
             for key, method in interval_functions(ys.shape[1], omega).items()}
 
 

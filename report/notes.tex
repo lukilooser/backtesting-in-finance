@@ -101,11 +101,13 @@ was not used for any of these choices.
 \multicolumn{4}{@{}l}{\emph{Diagnostics of the final run (added 30 Nov.)}} \\
 19 & Dependence of $Y_t$ & $R = \hat\Omega_{\text{EWC}}/\hat\gamma_0$: weak if $R \le 2$, moderate if $\le 7$, strong above (then more weight to the self-normalised bound) & \code{diagnostics.py} \\
 20 & Overlap of $Z$ with $B$ & multiple correlation of each $Z$ with all $B$ (preview, features only); median above 0.8 means $Z$ largely duplicates $B$ & \code{diagnostics.py} \\
-21 & Shorter previews & 6, 7, 10, 15 years (last 12, 24, 60, 120 measured months, same end); reliable from 48, 90 or 180 months for $R \le 2$, 4 or 7, never above & \code{preview\_length.py} \\
+21 & Shorter previews & last 12, 24, 60, 120 measured months (previews of 6, 7, 10, 15 years), same end; reliable from 48, 90 or 180 months for $R \le 2$, 4 or 7, never above & \code{preview\_length.py} \\
+22 & Power & smallest improvement the main bound detects with probability 80\%, $(t_{0.90,8} + t_{0.80,8})\sqrt{\hat\Omega_{\text{EWC}}/n}$, for the full and each shorter preview; measured months needed for improvements of 0.1--0.5 sd($Y_t$) & \code{power.py} \\
 \bottomrule
 \end{tabular}
 \caption{Part~0 choices, confirmed on 18 November 2026; point 16 fixed by Victor on 23 November 2026;
-points 10--11 amended by the group on 30 November 2026 (below).}
+points 10--11 amended by the group on 30 November 2026 (below); point 22 added on 1 December 2026, before
+the final run.}
 \label{tab:config}
 \end{table}
 
@@ -167,28 +169,35 @@ months before it, so the final run recomputes the Part~0 bounds on the last 12, 
 months of the main run (previews of 6, 7, 10 and 15 years), with the features of the main run. The main
 conclusion stays the one of the full 20-year preview; the shorter previews show from when it would hold.
 \emph{Reliability, from the synthetic study} (\code{scripts/preview\_length.py}, Level~1, AR(1) with
-volatility regimes and $t_5$ shocks, 2000 series per cell, all with the one-sided 90\% rule): a length is
+volatility regimes and $t_5$ shocks, all with the one-sided 90\% rule): a length is
 reliable if the main bound keeps a coverage of at least 88.5\% (false buys at most 11.5\% for a 10\% target)
 from that many measured months on, in the design whose $\Omega/\gamma_0$ is the smallest at least as large
-as the $R$ estimated on the real data (point 19).
+as the $R$ estimated on the real data (point 19). Rerun on 1 December from the stock with 20000 series per
+design (Monte Carlo se 0.2 points instead of 0.7), every length a cut of the same series:
 \begin{center}
 \small
-\begin{tabular}{@{}lrrrrrrrrr@{}}
-\toprule
- & \multicolumn{9}{c}{coverage (\%) of the one-sided 90\% EWC bound, by measured months} \\
-$\Omega/\gamma_0$ & 12 & 24 & 36 & 48 & 60 & 90 & 120 & 180 & 240 \\
-\midrule
-2 & 82.2 & 85.9 & 88.4 & 88.6 & 88.8 & 89.9 & 89.6 & 89.8 & 89.8 \\
-4 & 73.7 & 81.2 & 85.0 & 86.1 & 86.6 & 88.6 & 89.1 & 89.5 & 89.6 \\
-7 & 68.3 & 75.6 & 80.0 & 82.4 & 84.0 & 87.2 & 88.0 & 88.8 & 89.4 \\
-\bottomrule
-\end{tabular}
+\input{tables/preview_length.tex}
+
+\smallskip
+coverage (\%) of the one-sided 90\% EWC bound, by measured months
 \end{center}
 Minimum measured months: 48 (preview of 9 years) if $R \le 2$, 90 (12.5 years) if $R \le 4$, 180 (20 years,
-our preview) if $R \le 7$, none above. The self-normalised bound needs about as many months, the naive and
+our preview) if $R \le 7$, none above. The rerun confirms 90 and 180; for $R \le 2$ it gives 36 months, but
+at 88.6\%, within one Monte Carlo se of the threshold, so the registered 48 (89.6\% there) is kept. The self-normalised bound needs about as many months, the naive and
 HAC bounds never reach 88.5\% once $\Omega/\gamma_0 \ge 4$. On the dry-run panel ($R = 0.72$) the table already
 shows why the flag matters: the 6-year preview says ``$Z$ has value'' but is flagged not reliable, and the
 7- and 10-year previews do not confirm it.
+
+\paragraph{Point 22: power (added 1 December 2026, before the final run).}
+The tutors asked for the type~II side: a bound that covers but never buys is useless. With $n$ measured
+months the main bound buys a $Z$ of true improvement $d$ with probability $P(\bar Y - t_{0.90,8}\,\widehat{se} > 0)$;
+the smallest $d$ bought 80\% of the time (mde) is about $(t_{0.90,8} + t_{0.80,8})\,\sqrt{\Omega/n} = 2.29\sqrt{\Omega/n}$.
+The final run reports it with $\hat\Omega$ the EWC long-run variance of all the measured months, for the full
+preview and each shorter one (\code{preview\_lengths.csv}, columns \code{mde80} and \code{mde80\_sd}), and the
+measured months needed for improvements of 0.1, 0.2, 0.3 and 0.5 sd($Y_t$), $n(d) = 2.29^2\,\hat\Omega/d^2$
+(\code{power.csv}). Reading: a ``no evidence of value'' with an mde above the improvement that would matter
+to the fund is inconclusive by design, not evidence that $Z$ is worthless. The plug-in formula is checked
+on the stored series in Section~\ref{sec:rerun} (column \code{mde\_plugin} of \code{power\_mde.csv}).
 
 \paragraph{Why these choices.}
 \begin{itemize}[nosep]
@@ -1059,6 +1068,14 @@ changes the decision.}
 The real data give a single interval and its true coverage is unobservable (statement, Section 4).
 Synthetic data let us repeat the experiment many times with a \emph{known} target and measure how
 often each interval contains it. We test at three levels, plus an intermediate one (Level~1.5).
+
+\paragraph{Reading this section after 1 December 2026.} The studies below were first run with two-sided
+95\% intervals; their tables in the text keep those numbers as the record of how the choices were made.
+Since 1 December every study has been rerun at the final rule (one-sided 90\% lower bound, Part~0 as
+amended), from one stock of stored series: \textbf{the figures in this section and in the following ones
+are the one-sided reruns} (coverage = share of lower bounds at most the truth, target 90\%; margin =
+estimate minus lower bound, relative to the bound with the true variance), and
+Section~\ref{sec:rerun} gives their tables and the power study.
 
 \subsection{Level 1: interval methods on a simulated $Y_t$ series}
 Parts 2--3 only need a series $Y_1, \dots, Y_n$. We simulate it directly with a known mean $\theta$,
@@ -2771,6 +2788,68 @@ Each question names what the synthetic studies predict, how we read the answer, 
 S3's trade-off: a Part~0 change, possible only now. (ii) Add R3, R7 and R8 to \code{final\_run.py}
 (Victor's script), or leave them as descriptive checks afterwards. (iii) Run the real data before or
 after S1--S8; S1--S3 bear on (i) and (ii).
+
+%======================================================================
+\section{Rerun at the final rule: stored series, one-sided results and power (1 December 2026)}
+\label{sec:rerun}
+%======================================================================
+
+The tutors asked (1 December) to rerun every study with the final rule, to talk in samples (measured
+months) rather than years, to add the type~II side (how many months are needed to detect a given
+improvement with probability 80\%), and to simulate once, store the $Y_t$ and analyse from storage. This
+section gives the setup and the tables; the figures of the earlier sections are the reruns.
+
+\paragraph{Simulate once, analyse from storage (\code{scripts/stock.py}).} Every scenario of every study
+is simulated once and stored in \code{data/results/stock/} (one \code{.npz} per scenario: the series,
+the true $\theta$ or the oracle $\theta^*$ with its se, and the exact $\Omega$ and $\gamma_0$ when known).
+A preview with $n$ measured months is the first $n$ months of the stored series (every simulator starts
+from its stationary law), so all lengths and all methods use the same simulated months. Series $r$ of a
+scenario uses seed $r$, as before. \code{pixi run python scripts/stock.py list} shows the 44 scenarios.
+Every analysis then reads the stock: \code{coverage.score} (all studies) and \code{boundaries.summarise}
+score the one-sided 90\% lower bound of each method (Part~0 as amended) and report its coverage (share of
+lower bounds at most the truth, target 90\%), its margin (estimate minus lower bound, the one-sided
+counterpart of the half-width, relative to the bound with the true variance), the buy rate and the mde.
+
+\paragraph{Power from one simulation.} The bounds are location-equivariant: on the same noise with true
+mean $d$ instead of $\theta$, every bound moves by $d - \theta$. So $D = \theta - \text{low}$, computed once
+per series, gives everything: false buys at $d = 0$ are $P(D < 0) = 1 - $ coverage, the power at $d$ is
+$P(D < d)$, the mde (smallest improvement bought 80\% of the time) is the 80\% quantile of $D$, and the
+measured months needed for an improvement $d$ are the smallest $n$ with mde$(n) \le d$
+(\code{scripts/power.py}, log-linear interpolation between grid points).
+
+\paragraph{What changed in each run, and why.} Table~\ref{tab:rerun} is the exact register; each
+figure caption repeats its own line. The Level~2 pipeline costs about 20~s of CPU per panel, so the
+Level~2 sizes were kept at those of the original studies or reduced where noted.
+\begin{table}[ht]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}p{2.6cm}p{4.3cm}p{4.6cm}p{3.6cm}@{}}
+\toprule
+Study (script) & Original run & Rerun (1 Dec.) & Why \\
+\midrule
+All & two-sided 95\% intervals; fresh series per cell & one-sided 90\% lower bounds; stored series (first $n$ months) & Part~0 amendment; tutors \\
+Level 1 (\code{coverage.py}) & 2000 series per cell, $n = 50, 100, 180, 200$; bootstrap with $L = 2, 5, 10, 20$ and the rule & 2000 stored series of 360 months, $n = 60, 120, 180, 240$; bootstrap with the rule only & block lengths cost 5$\times$ and were settled; the block-length figure is not rerun \\
+Level 1.5 (\code{coverage\_var.py}) & 2000 series, $n = 180$ & same, stored & --- \\
+Level 2 (\code{coverage\_level2.py}) & 500 panels per design, $n = 180$ & 500 stored panels (\emph{iid\_market}, \emph{iid}, \emph{signal\_1}), 300 (\emph{signal\_2}, \emph{null}), $n = 180$; $\theta^*$ from 40 long panels, reused from the oracle run of 17 Nov.\ (same seeds and settings: identical, checked) & CPU time (about 20 s per panel and core) \\
+Point 21 (\code{preview\_length.py}) & 2000 fresh series per $n$ & 20000 stored series of 240 months for EWC and the oracle (Monte Carlo se 0.2 points), the first 2000 for the other methods & the reliability threshold is close to 90\% \\
+S1, S4 (\code{boundaries preview}) & 2000 series, $n = 36$--360 & stored, $n = 12$--360 & tutors: 1-year previews \\
+S6 (dependence) & 2000 series, $n = 180$ & stored & --- \\
+S3 (levels) & two-sided 80, 90, 95, 99\%; L2: 500 panels & one-sided 80, 90, 95, 97.5, 99.5\%; L2: the stored panels of the Level~2 row & one-sided rule \\
+S2 (window) & windows 24, 36, 60, 120; 300 panels; $\theta^*$ from 40 long panels & windows 24, 60, 120; 100 panels, $\theta^*$ from 10 long panels; at 60 the stored main panels (default: \emph{iid}, drift: \emph{signal\_1}) & CPU time \\
+S7 (stress) & 300 panels (default 500); 40 long panels & 100 panels (default: the 500 stored); 10 long panels & CPU time \\
+S5 (redundancy) & power of a two-sided 95\% interval; L2 $\theta^*$ from 40 long panels & power of a one-sided 90\% bound; L2 $\theta^*$ from 10 long panels & rule; CPU time \\
+Power (\code{power.py}) & --- & stored L1, L1.5 (2000 series of 360 months) and L2 (500 or 300 panels of 180 months) & tutors (type II) \\
+Part 4, Level 1 & 1000 series per cell & same (same seeds) & --- \\
+Part 4, Level 2 & 500 / 200 / 50 panels (outside / imputation / real dimensions) & not rerun yet: to rescore from Victor's stored timelines (\code{--reuse}, a few minutes) & the timelines are on his machine; simulating them again here would take hours \\
+States, sensitivity & two-sided 95\% & two-sided 80\% (its lower end is the rule) & rule \\
+\bottomrule
+\end{tabular}
+\caption{Register of the rerun at the final rule.}
+\label{tab:rerun}
+\end{table}
+
+%RERUN-RESULTS%
 
 %======================================================================
 \section{The final run on real data}

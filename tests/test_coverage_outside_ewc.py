@@ -17,4 +17,4 @@ def test_same_series_as_coverage_outside():
     ours = coverage_outside_ewc(XYParams(r2=0.3), n=50, m=100, n_rep=10, seed=4).set_index('method')
     main = coverage_outside(XYParams(r2=0.3), n=50, m=100, n_rep=10, seed=4).set_index('method')
     for name in ('hac', 'sn', 'ppi++_sn'):
-        assert np.isclose(ours.mean_width[name], main.mean_width[name])
+        assert np.isclose(ours.margin[name], main.margin[name])

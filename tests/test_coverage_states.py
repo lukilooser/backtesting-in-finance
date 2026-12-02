@@ -34,8 +34,8 @@ def test_output_format():
 def test_self_normalised_difference_is_calibrated_and_declares_effects():
     # State redrawn every month, n = 180: the self-normalised interval for theta(high) - theta(low)
     # covers about 95%; with no effect it declares one about 5% of the time, with an effect almost always.
-    effect = coverage_states(DESIGNS['effect_fast_state'], n=180, n_rep=1000, seed=2).set_index(['method', 'target'])
-    null = coverage_states(DESIGNS['no_effect'], n=180, n_rep=1000, seed=2).set_index(['method', 'target'])
+    effect = coverage_states(DESIGNS['effect_fast_state'], n=180, n_rep=1000, seed=2, level=0.95).set_index(['method', 'target'])
+    null = coverage_states(DESIGNS['no_effect'], n=180, n_rep=1000, seed=2, level=0.95).set_index(['method', 'target'])
     assert effect.coverage['self_norm', DIFFERENCE] == pytest.approx(0.95, abs=0.025)
     assert effect.excludes_zero['self_norm', DIFFERENCE] > 0.9
     assert null.excludes_zero['self_norm', DIFFERENCE] == pytest.approx(0.05, abs=0.025)
@@ -44,5 +44,5 @@ def test_self_normalised_difference_is_calibrated_and_declares_effects():
 def test_persistent_state_makes_hac_overconfident():
     # x_ar = 0.9: theta(s) is estimated from few long spells; HAC with the rule k under-covers more
     # than self-normalisation.
-    table = coverage_states(DESIGNS['effect'], n=100, n_rep=1000, seed=3).set_index(['method', 'target'])
+    table = coverage_states(DESIGNS['effect'], n=100, n_rep=1000, seed=3, level=0.95).set_index(['method', 'target'])
     assert table.coverage['self_norm', DIFFERENCE] > table.coverage['hac_rule', DIFFERENCE] + 0.03

@@ -24,7 +24,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from config import Settings
-from coverage import score
+from coverage import FINAL, score
 from inference import (
     _normal_interval,
     bootstrap_ci,
@@ -106,23 +106,23 @@ def methods(n, sd_ybar, sd_ppi):
         return s[0][np.isfinite(s[0])]
 
     return {
-        'naive': (None, lambda s, level: naive_ci(preview(s), level=level)),
-        'hac': (k, lambda s, level: hac_ci(preview(s), k=k, level=level)),
-        'boot': (k, lambda s, level: bootstrap_ci(preview(s), k=k, level=level)),
-        'ewc': (EWC_TERMS, lambda s, level: ewc_ci(preview(s), df=EWC_TERMS, level=level)),
-        'sn': (None, lambda s, level: self_normalised_ci(preview(s), level=level)),
-        'lw': (k, lambda s, level: lynch_wachter_ci(s[0], s[1], k=k, level=level)),
-        'ppi++': (k, lambda s, level: ppi_plus_ci(s[0], s[2], k=k, level=level)),
-        'ppi++_poly': (k, lambda s, level: ppi_plus_ci(s[0], s[3], k=k, level=level)),
-        'ppi++_sn': (k, lambda s, level: ppi_plus_ci(s[0], s[4], k=k, level=level, self_normalised=True)),
-        'ppi++_ewc': (EWC_TERMS, lambda s, level: ppi_plus_ci(s[0], s[4], k=k, level=level, ewc_terms=EWC_TERMS)),
-        'oracle': (None, lambda s, level: known_variance_ci(preview(s), n * sd_ybar ** 2, level=level)),
-        'ppi++_oracle': (k, lambda s, level: _normal_interval(ppi_plus_ci(s[0], s[2], k=k).estimate, sd_ppi,
-                                                               level)),
+        'naive': (None, lambda s, level, sided: naive_ci(preview(s), level=level, sided=sided)),
+        'hac': (k, lambda s, level, sided: hac_ci(preview(s), k=k, level=level, sided=sided)),
+        'boot': (k, lambda s, level, sided: bootstrap_ci(preview(s), k=k, level=level, sided=sided)),
+        'ewc': (EWC_TERMS, lambda s, level, sided: ewc_ci(preview(s), df=EWC_TERMS, level=level, sided=sided)),
+        'sn': (None, lambda s, level, sided: self_normalised_ci(preview(s), level=level, sided=sided)),
+        'lw': (k, lambda s, level, sided: lynch_wachter_ci(s[0], s[1], k=k, level=level, sided=sided)),
+        'ppi++': (k, lambda s, level, sided: ppi_plus_ci(s[0], s[2], k=k, level=level, sided=sided)),
+        'ppi++_poly': (k, lambda s, level, sided: ppi_plus_ci(s[0], s[3], k=k, level=level, sided=sided)),
+        'ppi++_sn': (k, lambda s, level, sided: ppi_plus_ci(s[0], s[4], k=k, level=level, sided=sided, self_normalised=True)),
+        'ppi++_ewc': (EWC_TERMS, lambda s, level, sided: ppi_plus_ci(s[0], s[4], k=k, level=level, sided=sided, ewc_terms=EWC_TERMS)),
+        'oracle': (None, lambda s, level, sided: known_variance_ci(preview(s), n * sd_ybar ** 2, level=level, sided=sided)),
+        'ppi++_oracle': (k, lambda s, level, sided: _normal_interval(ppi_plus_ci(s[0], s[2], k=k).estimate, sd_ppi,
+                                                               level, sided)),
     }
 
 
-def score_design(ys, xs, theta, level=0.95):
+def score_design(ys, xs, theta, level=FINAL.confidence):
     """Cross-fit both predictors on every replication and score all methods against theta."""
     poly = polynomial_fit(degree=3)
     n = int(np.isfinite(ys[0]).sum())
@@ -147,8 +147,8 @@ def run_study(designs, settings, thetas, n_rep=500, outside=OUTSIDE, workers=Non
         if name not in stored:
             stored[name] = replications(params, settings, outside, range(n_rep), workers)
         tables.append(score_design(*stored[name], thetas[name]).assign(design=name))
-    columns = ['design', 'n', 'm', 'method', 'coverage', 'mc_se', 'mean_width', 'mean_lambda', 'sd_ybar',
-               'buy', 'dont_buy', 'wrong_call']
+    columns = ['design', 'n', 'm', 'method', 'coverage', 'mc_se', 'margin', 'mean_lambda', 'sd_ybar',
+               'buy', 'false_buy', 'mde']
     return pd.concat(tables, ignore_index=True)[columns], stored
 
 
@@ -166,7 +166,7 @@ def oracle_thetas(designs, settings, workers=None, path=RESULTS / 'level2_outsid
     return dict(zip(table.design, table.theta, strict=True))
 
 
-def plot(results, path, level=0.95):
+def plot(results, path, level=FINAL.confidence):
     """Coverage (top) and width relative to the oracle (bottom) per method, one column per design."""
     import matplotlib
     matplotlib.use('Agg')
@@ -181,7 +181,7 @@ def plot(results, path, level=0.95):
     fig, axes = plt.subplots(2, len(designs), figsize=(7.5, 4.6), sharey='row', squeeze=False)
     for col, design in enumerate(designs):
         cell = results[results.design == design].set_index('method').reindex(METHODS)
-        ratio = cell.mean_width / cell.mean_width['oracle']
+        ratio = cell.margin / cell.margin['oracle']
         for ax, values, reference in ((axes[0, col], 100 * cell.coverage, 100 * level), (axes[1, col], ratio, 1)):
             ax.bar(range(len(METHODS)), values, color=[colours[m] for m in METHODS], width=0.7)
             ax.axhline(reference, color=muted, lw=1, ls='--')
@@ -195,9 +195,9 @@ def plot(results, path, level=0.95):
                 ax.spines[side].set_color(grid)
         axes[0, col].set_title(design.replace('_', ' '), fontsize=9, color=ink)
     axes[0, 0].set_ylabel('coverage (%)', fontsize=8, color=ink)
-    axes[1, 0].set_ylabel('width / oracle width', fontsize=8, color=ink)
+    axes[1, 0].set_ylabel('margin / oracle margin', fontsize=8, color=ink)
     fig.text(0.5, 0.005, 'grey: Y_t only; blue, orange, purple, green: outside data; black and navy: true sd (oracles). '
-             'Dashed: nominal 95% (top), oracle width (bottom)', ha='center', fontsize=7, color=muted)
+             'One-sided 90% lower bounds. Dashed: nominal 90% (top), oracle margin (bottom)', ha='center', fontsize=7, color=muted)
     fig.tight_layout(rect=(0, 0.03, 1, 1))
     path.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(path)

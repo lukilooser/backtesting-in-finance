@@ -1,14 +1,14 @@
 """Calibration of the one-sided lower bounds (sided='lower') of every interval method.
 
-Run: pixi run python scripts/coverage_one_sided.py [--reps 2000]
+Run: SCORE_WORKERS=16 pixi run python scripts/coverage_one_sided.py   (after `scripts/stock.py build`)
      -> data/results/coverage_one_sided.csv and report/figures/one_sided_calibration.pdf
 In code: one_sided_coverage(ys, theta, n, omega)   ->  one row per method and level
 
 For a one-sided lower bound at level L, the target is P(lower bound <= theta) = L. Because every method
 is location-equivariant, 1 - that coverage is also the false-buy rate of the rule "buy if the lower
 bound is above 0" when Z is worthless (theta = 0): 20%, 10% and 5% at L = 80, 90 and 95%.
-Level 1 series come from simulate_y; Level 2 series are the pipeline series saved by coverage_level2.py
-(skipped if absent), scored against the oracle theta* of level2.py.
+Level 1 and Level 2 series are the stored series of scripts/stock.py (first n months), the Level 2 ones
+scored against the theta* stored with them.
 """
 import argparse
 from pathlib import Path
@@ -16,8 +16,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from compare_methods import METHODS, ORACLE, interval_functions
-from coverage import DESIGNS
-from simulate_y import simulate_y
+from coverage import DESIGNS, evaluate
 
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / 'data' / 'results'
@@ -37,7 +36,7 @@ def one_sided_coverage(ys, theta, omega, levels=LEVELS):
     for level in levels:
         oracle_margin = None
         for key in [m[0] for m in METHODS] + [ORACLE[0]]:
-            bounds = np.array([methods[key](y, level=level, sided='lower')[:3] for y in ys])
+            bounds = evaluate(methods[key], ys, level, 'lower')
             estimate, low = bounds[:, 0], bounds[:, 2]
             covered = (low <= theta).mean()
             margin = (estimate - low).mean()
@@ -50,24 +49,21 @@ def one_sided_coverage(ys, theta, omega, levels=LEVELS):
     return pd.DataFrame(rows)
 
 
-def run_study(n_rep=2000, seed=0):
-    """Level 1 cells of LEVEL1 and, when their series are saved, the Level 2 designs of LEVEL2."""
+def run_study(n_rep=None, seed=0):
+    """Level 1 cells of LEVEL1 and the Level 2 designs of LEVEL2 (n = 180), from the stored series of
+    scripts/stock.py (the first n months); n_rep limits the number of Level 1 series used."""
+    from stock import load
     tables = []
     for design, n in LEVEL1:
         params = DESIGNS[design]
-        ys = simulate_y(params, n, n_rep, seed)
+        ys = load(f'L1 {design}').first(n)[:n_rep]
         tables.append(one_sided_coverage(ys, params.theta, params.long_run_variance)
                       .assign(scenario=LABELS[design], level_of_study=1, n=n))
-    stored, oracle = RESULTS / 'level2_ys.npz', RESULTS / 'level2_oracle.csv'
-    if stored.exists() and oracle.exists():
-        theta = pd.read_csv(oracle).set_index('design').theta
-        with np.load(stored) as saved:
-            for design in LEVEL2:
-                if design in saved.files:
-                    ys = saved[design]
-                    omega = ys.shape[1] * ys.mean(axis=1).var(ddof=1)   # as the Level 2 oracle interval
-                    tables.append(one_sided_coverage(ys, theta[design], omega)
-                                  .assign(scenario=LABELS[design], level_of_study=2, n=ys.shape[1]))
+    for design in LEVEL2:
+        s = load(f'L2 {design}')
+        ys = s.first(180)
+        tables.append(one_sided_coverage(ys, s.theta, s.omega_at(180))   # as the Level 2 oracle bound
+                      .assign(scenario=LABELS[design], level_of_study=2, n=180))
     columns = ['scenario', 'level_of_study', 'n', 'level', 'method', 'coverage', 'mc_se', 'margin_rel']
     return pd.concat(tables, ignore_index=True)[columns]
 
@@ -121,7 +117,7 @@ def plot(results, path):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument('--reps', type=int, default=2000)
+    parser.add_argument('--reps', type=int, default=None, help='use only the first REPS stored series')
     args = parser.parse_args()
     results = run_study(args.reps)
     RESULTS.mkdir(parents=True, exist_ok=True)

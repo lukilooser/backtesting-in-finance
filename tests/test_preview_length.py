@@ -57,3 +57,26 @@ def test_preview_table_recomputes_the_bounds_on_the_last_months():
     assert not strong.reliable.any()
     short = preview_table(y[:84], dates[:84], Settings(), ratio=1.5)
     assert list(short.measured_months) == [12, 24, 60]                       # lengths above n are skipped
+
+
+def test_preview_table_reports_the_mde_of_each_length_from_the_whole_series():
+    """Point 22: mde80(n) = (t_0.90 + t_0.80) sqrt(Omega_hat / n) with Omega_hat from all the months, so it
+    falls like 1 / sqrt(n) across the table."""
+    y = simulate_y(YParams(phi=0.3), n=180, n_series=1, seed=4)[0]
+    table = preview_table(y, 200501 + np.arange(180), Settings(), ratio=1.5).set_index('measured_months')
+    assert table.mde80[12] == pytest.approx(table.mde80[180] * np.sqrt(180 / 12))
+    assert table.mde80_sd[180] == pytest.approx(table.mde80[180] / y.std(ddof=1))
+    omega = 180 * ewc_ci(y, df=8).se ** 2
+    assert table.mde80[180] == pytest.approx((1.397 + 0.889) * np.sqrt(omega / 180), rel=2e-3)
+
+
+def test_power_report_gives_the_months_needed_for_each_improvement():
+    from preview_length import power_report
+    y = simulate_y(YParams(phi=0.3), n=180, n_series=1, seed=4)[0]
+    report = power_report(y, Settings())
+    assert report['n'] == 180 and report['mde80'] > 0
+    needed = report['months_needed']
+    assert needed['0.1 sd'] == pytest.approx(4 * needed['0.2 sd'])            # n scales like 1 / d^2
+    # At the mde of the whole series, exactly the 180 measured months are needed.
+    d = report['mde80_sd']
+    assert (report['factor'] * np.sqrt(report['omega_ewc']) / (d * report['sd_y'])) ** 2 == pytest.approx(180)
