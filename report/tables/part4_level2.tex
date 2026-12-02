@@ -1,0 +1,14 @@
+\begin{tabular}{@{}lp{11cm}@{}}
+\toprule
+design & coverage (margin / oracle) per method \\
+\midrule
+hidden state & naive 65.8 (0.30), hac 72.6 (0.45), boot 77.8 (0.58), ewc 83.2 (0.76), sn 85.6 (0.92), lw 71.8 (0.44), ppi++ 72.8 (0.45), ppi++ poly 72.6 (0.45), ppi++ sn 85.8 (0.91), ppi++ ewc 83.6 (0.75), ppi++ oracle 87.4 (1.00) \\
+regime iid & naive 90.0 (0.91), hac 90.0 (0.90), boot 89.4 (0.88), ewc 91.8 (0.97), sn 91.2 (1.08), lw 88.4 (0.87), ppi++ 89.2 (0.88), ppi++ poly 88.2 (0.88), ppi++ sn 91.2 (1.06), ppi++ ewc 90.8 (0.96), ppi++ oracle 90.4 (0.99) \\
+regime persistent & naive 68.8 (0.25), hac 76.2 (0.38), boot 82.4 (0.49), ewc 90.2 (0.71), sn 94.6 (0.93), lw 78.6 (0.32), ppi++ 82.0 (0.35), ppi++ poly 83.2 (0.35), ppi++ sn 93.4 (0.66), ppi++ ewc 91.4 (0.56), ppi++ oracle 90.4 (0.81) \\
+no link & naive 67.0 (0.32), hac 76.0 (0.48), ewc 86.0 (0.81), sn 88.5 (0.98), ppi++ summary 76.0 (0.48), ppi++ linear 76.0 (0.48), ppi++ mlp 76.5 (0.47), ppi++ mlp sn 88.5 (0.97), ppi++ mlp ewc 86.0 (0.80), ppi++ mlp oracle 90.5 (1.00) \\
+linear link & naive 74.0 (0.45), hac 79.5 (0.55), ewc 87.0 (0.81), sn 88.5 (0.95), ppi++ summary 79.5 (0.55), ppi++ linear 79.5 (0.55), ppi++ mlp 79.0 (0.55), ppi++ mlp sn 88.5 (0.95), ppi++ mlp ewc 87.0 (0.80), ppi++ mlp oracle 89.0 (1.00) \\
+nonlinear link & naive 70.5 (0.33), hac 74.0 (0.49), ewc 86.0 (0.81), sn 88.5 (0.97), ppi++ summary 74.0 (0.48), ppi++ linear 73.0 (0.48), ppi++ mlp 78.5 (0.36), ppi++ mlp sn 88.5 (0.64), ppi++ mlp ewc 88.0 (0.55), ppi++ mlp oracle 92.5 (0.68) \\
+realistic no link & naive 62.0 (0.36), hac 64.0 (0.46), ewc 82.0 (0.72), sn 88.0 (0.90), ppi++ summary 64.0 (0.46), ppi++ linear 64.0 (0.45), ppi++ mlp 62.0 (0.45), ppi++ mlp sn 86.0 (0.89), ppi++ mlp ewc 82.0 (0.71), ppi++ mlp oracle 88.0 (1.00) \\
+realistic link & naive 64.0 (0.41), hac 66.0 (0.50), ewc 78.0 (0.72), sn 84.0 (0.85), ppi++ summary 66.0 (0.50), ppi++ linear 68.0 (0.49), ppi++ mlp 72.0 (0.46), ppi++ mlp sn 84.0 (0.73), ppi++ mlp ewc 78.0 (0.63), ppi++ mlp oracle 90.0 (0.90) \\
+\bottomrule
+\end{tabular}
