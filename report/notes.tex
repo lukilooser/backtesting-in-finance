@@ -99,15 +99,16 @@ was not used for any of these choices.
 17 & Pre-registration & these choices committed to \code{main} before any new real-data run & git history \\
 18 & Final run & once; anything else is labelled robustness & --- \\
 \multicolumn{4}{@{}l}{\emph{Diagnostics of the final run (added 30 Nov.)}} \\
-19 & Dependence of $Y_t$ & $R = \hat\Omega_{\text{EWC}}/\hat\gamma_0$: weak if $R \le 2$, moderate if $\le 7$, strong above (then more weight to the self-normalised bound) & \code{diagnostics.py} \\
+19 & Dependence of $Y_t$ & $R = \hat\Omega_{\text{EWC}}/\hat\gamma_0$: weak if $R \le 2$, moderate if $\le 4$ (7 until 2 Dec.), strong above (then more weight to the self-normalised bound) & \code{diagnostics.py} \\
 20 & Overlap of $Z$ with $B$ & multiple correlation of each $Z$ with all $B$ (preview, features only); median above 0.8 means $Z$ largely duplicates $B$ & \code{diagnostics.py} \\
 21 & Shorter previews & last 12, 24, 60, 120 measured months (previews of 6, 7, 10, 15 years), same end; reliable from 48, 90 or 180 months for $R \le 2$, 4 or 7, never above & \code{preview\_length.py} \\
 22 & Power & smallest improvement the main bound detects with probability 80\%, $(t_{0.90,8} + t_{0.80,8})\sqrt{\hat\Omega_{\text{EWC}}/n}$, for the full and each shorter preview; measured months needed for improvements of 0.1--0.5 sd($Y_t$) & \code{power.py} \\
 \bottomrule
 \end{tabular}
 \caption{Part~0 choices, confirmed on 18 November 2026; point 16 fixed by Victor on 23 November 2026;
-points 10--11 amended by the group on 30 November 2026 (below); point 22 added on 1 December 2026, before
-the final run.}
+points 10--11 amended by the group on 30 November 2026 (below); point 22 added on 1 December 2026 and the
+threshold of point 19 lowered from 7 to 4 on 2 December 2026 (Section~\ref{sec:rerun}), both before the final
+run.}
 \label{tab:config}
 \end{table}
 
@@ -150,8 +151,8 @@ $Y_t$ decides which interval holds (naive and HAC fail from $\Omega/\gamma_0 \ap
 long memory). The final run reports the autocorrelations at lags 1--6 and $R = \hat\Omega_{\text{EWC}}/\hat\gamma_0$ with
 $\nu = 8$ (and the HAC Andrews ratio for comparison). EWC sees long memory better than HAC but, with 8 terms,
 $R$ is only known within about $\pm 50\%$; on simulated AR(1) series its median is $0.95$, $1.76$, $3.64$ and $7.56$ for
-true values $1$, $1.86$, $4$ and $9$. Reading: $R \le 2$, every robust interval is reliable; $2 < R \le 7$, EWC is
-reliable and positive naive, HAC or bootstrap bounds alone are not evidence; $R > 7$, EWC may be too narrow
+true values $1$, $1.86$, $4$ and $9$. Reading: $R \le 2$, every robust interval is reliable; $2 < R \le 4$, EWC is
+reliable and positive naive, HAC or bootstrap bounds alone are not evidence; $R > 4$, EWC may be too narrow
 and the self-normalised bound gets more weight (a positive EWC bound with a self-normalised bound below 0
 is then read as ``probable value'', rule 4 of the grid). \emph{Overlap} (\code{diagnostics.overlap\_report}):
 study S5 shows that the value of $Z$ falls quickly when $Z$ duplicates $B$ (half gone at a correlation of
@@ -1258,10 +1259,10 @@ $\approx 0.5$ points). All sample sizes are in the CSV and in Figure~\ref{fig:bo
 \begin{figure}[ht]
 \centering
 \includegraphics[width=\textwidth]{figures/bootstrap_level1.pdf}
-\caption{\emph{Not rerun on 1 December} (two-sided 95\%, study of November): the block-length variants
-cost five times the rest of the study and the choice was settled. Effect of the mean block length $L$. Top: coverage; bottom: mean width divided by the oracle
-width. One column per design, one line per $n$; the unconnected point on the left is HAC with the
-rule-of-thumb $k$. Dashed: nominal 95\% (top) and the oracle width (bottom).}
+\caption{Effect of the mean block length $L$ on the one-sided 90\% bootstrap bound (rerun on 2 December:
+2000 stored series of 360 months, cut to $n$ = 60, 120, 180, 240). Top: coverage; bottom: margin divided by
+the oracle margin. One column per design, one line per $n$; the unconnected point on the left is HAC with
+the rule-of-thumb $k$. Dashed: nominal 90\% (top) and the oracle margin (bottom).}
 \label{fig:bootstrap}
 \end{figure}
 
@@ -2846,7 +2847,7 @@ Level~2 sizes were kept at those of the original studies or reduced where noted.
 Study (script) & Original run & Rerun (1 Dec.) & Why \\
 \midrule
 All & two-sided 95\% intervals; fresh series per cell & one-sided 90\% lower bounds; stored series (first $n$ months) & Part~0 amendment; tutors \\
-Level 1 (\code{coverage.py}) & 2000 series per cell, $n = 50, 100, 180, 200$; bootstrap with $L = 2, 5, 10, 20$ and the rule & 2000 stored series of 360 months, $n = 60, 120, 180, 240$; bootstrap with the rule only & block lengths cost 5$\times$ and were settled; the block-length figure is not rerun \\
+Level 1 (\code{coverage.py}) & 2000 series per cell, $n = 50, 100, 180, 200$; bootstrap with $L = 2, 5, 10, 20$ and the rule & 2000 stored series of 360 months, $n = 60, 120, 180, 240$; bootstrap with $L = 2, 5, 10, 20$ and the rule (the block lengths rerun on 2 Dec., \code{--block-lengths}) & --- \\
 Level 1.5 (\code{coverage\_var.py}) & 2000 series, $n = 180$ & same, stored & --- \\
 Level 2 (\code{coverage\_level2.py}) & 500 panels per design, $n = 180$ & 500 stored panels (\emph{iid\_market}, \emph{iid}, \emph{signal\_1}), 300 (\emph{signal\_2}, \emph{null}), $n = 180$; $\theta^*$ from 40 long panels, reused from the oracle run of 17 Nov.\ (same seeds and settings: identical, checked) & CPU time (about 20 s per panel and core) \\
 Point 21 (\code{preview\_length.py}) & 2000 fresh series per $n$ & 20000 stored series of 240 months for EWC and the oracle (Monte Carlo se 0.2 points), the first 2000 for the other methods & the reliability threshold is close to 90\% \\
@@ -2919,8 +2920,12 @@ On the real data the reported mde is therefore a lower bound unless the dependen
 $\Omega/\gamma_0 \approx 7$ with short memory but only up to about 4 with long memory (86\% at 7, 81\% at 11),
 where the self-normalised bound holds better (87\% at 7, 85\% at 11). The thresholds of point 19 (weak
 $\le 2$, moderate $\le 7$) were set from the two-sided study; under long memory the one-sided EWC bound is
-already 4 points short at 7. \emph{To decide as a group before the final run}: keep 7, or lower the moderate
-threshold to 4.
+already 4 points short at 7. \emph{Amended on 2 December 2026, before the final run (Clement; to be confirmed
+by the group):} the moderate regime now ends at $R = 4$ (\code{diagnostics.STRONG}). The threshold never
+changes the conclusion of the grid; it only says from which estimated dependence a positive EWC bound is
+read with caution and more weight goes to the self-normalised bound, now where the one-sided study shows
+that EWC can fall below 88\%, not only beyond 7. Point 21 is unchanged: its designs have short memory,
+where EWC holds up to about 7.
 
 \paragraph{Part~4.} At Level~1 ($n = 180$, $m = 400$) the conclusions of Section~\ref{sec:ppi-ewc} hold
 one-sided: with persistent summaries ($\rho_x = 0.9$) HAC-based bounds fall to 75--87\% and plain PPI++ to
@@ -3303,7 +3308,9 @@ and analyse from storage. Done on branch \code{clement/one-sided-studies} (Secti
 intervals with \code{sided=}, \code{scripts/notes\_tables.py} (the tables of Section~\ref{sec:rerun}). Point 21
 confirmed on 20000 stored series. Victor rescored his Part~4 Level~2 timelines with \code{--reuse}. Exact
 changes of sizes in Table~\ref{tab:rerun}. Tests never read the local stock (reported by Victor); 454 tests
-pass. To decide before the final run: the moderate-dependence threshold of point 19 (7 or 4).
+pass. On 2 December: the moderate-dependence threshold of point 19 lowered from 7 to 4 (one-sided S6 result;
+to be confirmed by the group), and the Level~1 block-length study rerun at the final rule, so every figure
+of the notes is now one-sided.
 
 \subsection*{Next tasks}
 \label{sec:next}

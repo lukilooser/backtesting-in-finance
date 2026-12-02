@@ -15,8 +15,8 @@ from simulate_y import YParams, simulate_y
 
 def test_dependence_regimes():
     assert dependence_regime(1.0) == 'weak' and dependence_regime(2.0) == 'weak'
-    assert dependence_regime(2.1) == 'moderate' and dependence_regime(7.0) == 'moderate'
-    assert dependence_regime(7.1) == 'strong'
+    assert dependence_regime(2.1) == 'moderate' and dependence_regime(4.0) == 'moderate'
+    assert dependence_regime(4.1) == 'strong' and dependence_regime(7.0) == 'strong'   # 7 was moderate before 2 Dec.
 
 
 @pytest.mark.parametrize(('phi', 'regime'), [(0.0, 'weak'), (0.5, 'moderate'), (0.85, 'strong')])

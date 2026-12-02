@@ -8,12 +8,14 @@ Neither changes the conclusion of the reading grid (decision.read_grid); they sa
 Dependence of Y_t (Brandon's boundary study S2, notes): how much the months depend on each other decides
 which interval can be trusted. The estimate is the EWC ratio R = Omega_hat_EWC / gamma_0_hat with the
 Part 0 number of cosine terms: EWC uses the lowest frequencies, so it under-states long memory less than a
-HAC ratio, but with 8 terms it is only known within about +/- 50%. Rule (thresholds from study S2):
+HAC ratio, but with 8 terms it is only known within about +/- 50%. Rule (thresholds from study S6):
     R <= 2      weak dependence: every robust interval is reliable;
-    2 < R <= 7  moderate: EWC reliable; naive, HAC and bootstrap may be too narrow, so their positive
+    2 < R <= 4  moderate: EWC reliable; naive, HAC and bootstrap may be too narrow, so their positive
                 bounds alone are not evidence;
-    R > 7       strong: EWC itself may be too narrow (it holds up to about 7 with long memory); give more
-                weight to the self-normalised bound.
+    R > 4       strong: EWC itself may be too narrow (its one-sided 90% bound holds up to about 4 with long
+                memory: 86% at 7); give more weight to the self-normalised bound.
+The strong threshold was 7 until 2 December 2026, from the two-sided 95% study; the one-sided rerun moved it
+to 4 (Part 0 point 19, amended before the final run).
 
 Overlap of Z with B (study S5): the value of Z falls quickly when it duplicates the baseline features
 (half gone at a correlation of 0.6, almost all at 0.9). For each additional feature, the multiple
@@ -32,7 +34,7 @@ from inference import (
 )
 from pipeline import rank_normalise
 
-WEAK, STRONG = 2.0, 7.0          # thresholds of the dependence rule, on R = Omega_hat_EWC / gamma_0_hat
+WEAK, STRONG = 2.0, 4.0          # thresholds of the dependence rule, on R = Omega_hat_EWC / gamma_0_hat (7 before 2 Dec.)
 REDUNDANT = 0.8                  # threshold of the overlap rule, on the median multiple correlation
 LAGS = 6
 
