@@ -2775,9 +2775,12 @@ Below each design: its oracle $\theta^*$ and the dependence $\Omega/\gamma_0$ of
 Each question names what the synthetic studies predict, how we read the answer, and the output of
 \code{final\_run.py} that answers it (Section~\ref{sec:final-run}).
 \begin{enumerate}[label=R\arabic*., leftmargin=*, itemsep=0.3em]
-  \item \emph{Does $Z$ add value?} Main answer: the EWC interval and the decision ($\nu = 8$, 95\%).
-    The synthetic studies give it 83--95\% coverage in every scenario, so a lower bound above 0 is
-    evidence (\code{intervals.csv}, \code{conclusion.txt}).
+  \item \emph{Does $Z$ add value?} Main answer: the one-sided 90\% EWC lower bound ($\nu = 8$) and the
+    decision, as amended on 30 November (points 10--11). Its calibration is 89.5\% under AR 0.6 at
+    Level~1 ($n = 180$), so about 10\% false buys, but 84.8\% on the persistent Level~2 series, where a
+    worthless $Z$ would be bought about 15\% of the time (Section~\ref{sec:one-sided}). A bound above 0
+    is evidence; with strong dependence (point 19) the self-normalised bound is read alongside it
+    (\code{intervals.csv}, \code{conclusion.txt}).
   \item \emph{Does the answer depend on the method?} The reading grid (Section~\ref{sec:synthesis}).
     Under dependence naive and HAC are too narrow, so ``only naive or HAC say yes'' is not evidence.
   \item \emph{How dependent is the real $Y_t$, and which synthetic scenario does it resemble?}
@@ -2983,8 +2986,119 @@ and the conclusion.
 features, 30\% of $Z$ missing, $Z$ linked to $B$), 120 outside dates: every step runs end to end in
 under two minutes. The tests (\code{tests/test\_final\_run.py}) check the outputs, the dates of $Y_t$ and
 of the outside period, the point 16 methods and the two guards on small panels; they never read the real
-data. The real run has not been launched.
+data.
 
+\paragraph{The real run} was made once, on 2 December 2026, from commit \code{186cf81} of \code{main}
+with no uncommitted change (6 minutes; 342\,286 stock-months from 1963; 42 baseline and 22 additional
+features kept, 7 dropped by the coverage rule). Its outputs are committed in \code{report/results/final/}
+(Section~\ref{sec:real-results}).
+
+%======================================================================
+\section{Results on real data}
+\label{sec:real-results}
+Every number and figure of this section is an output of the single final run (point 18), read from
+\code{report/results/final/} by \code{scripts/real\_figures.py}; nothing is re-estimated. $Y_t$ is shown
+in basis points (bp) of log utility per month: 1 bp $= 0.0001$, about one basis point of net return.
+
+\paragraph{Decision.} No evidence that $Z$ adds value. The mean gain is $\bar Y = -2.2$ bp per month
+($Y_t > 0$ in 48\% of the months) and the one-sided 90\% EWC lower bound is $-7.6$ bp, below 0, so by the
+Part~0 rule $Z$ is not bought (Table~\ref{tab:real-bounds}, Figure~\ref{fig:real-bounds}). Every robustness
+bound agrees ($-6.3$ to $-7.7$ bp), as does the Part~4 secondary analysis: self-normalised PPI++ with the
+network $f$ uses $m = 444$ months from 1968 ($\hat\lambda = 0.15$, correlation of $f$ with $Y_t$ 0.33 on the
+preview) and gives $-10.5$ bp; with the linear $f$, $\hat\lambda = 0$. The upper end of the two-sided 80\%
+EWC interval is $+3.2$ bp per month, so a gain above about 0.4\% per year is implausible.
+
+\begin{table}[ht]
+\centering
+\small
+\input{tables/real_bounds.tex}
+\caption{Final run: estimate and one-sided 90\% lower bound of every method, in bp per month. Part~4 rows:
+the two-sided 80\% interval, whose lower end is the one-sided 90\% bound.}
+\label{tab:real-bounds}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{figures/final/real_bounds.pdf}
+\caption{One-sided 90\% lower bounds of the final run. Dashed: the smallest gain the main bound detects
+80\% of the time (point 22).}
+\label{fig:real-bounds}
+\end{figure}
+
+\paragraph{How far the evidence carries.} The diagnostics of points 19--22 (Table~\ref{tab:real-diag}):
+\begin{itemize}[nosep]
+  \item \emph{Dependence is weak} ($\hat\Omega_{\text{EWC}}/\hat\gamma_0 = 1.40$, lag-1 autocorrelation
+    $-0.06$): every robust interval is reliable, and the naive and HAC bounds are close to EWC's, as the
+    synthetic studies predict for this regime (Figure~\ref{fig:final-ladder}).
+  \item \emph{$Z$ is not a copy of $B$}: the median multiple correlation of an additional feature with the
+    baseline features is 0.21 (Figure~\ref{fig:real-overlap}); only one feature, FEPS, exceeds 0.8. The
+    absence of value is not explained by redundancy.
+  \item \emph{Power}: the main bound detects a gain of 8.9 bp (0.20 sd of $Y_t$) 80\% of the time. A smaller
+    gain could exist unseen; 0.1 sd would need about 730 measured months.
+  \item \emph{Shorter previews} ending in December 2019 give no bound above 0 either; those of 12 and 24
+    months are too short to be reliable (Figure~\ref{fig:real-previews}).
+\end{itemize}
+
+\begin{table}[ht]
+\centering
+\small
+\input{tables/real_diagnostics.tex}
+\caption{Final run: description of $Y_t$ and of the two books, and the readings of points 19--22.}
+\label{tab:real-diag}
+\end{table}
+
+\paragraph{Over time and across markets} (descriptive, Figures~\ref{fig:real-series} and
+\ref{fig:real-states}). $Z$ helped slightly in the earlier half of the preview ($+4.1$ bp, 2005--2012) and
+hurt in the later half ($-8.5$ bp); the difference, $-12.5$ bp, has a two-sided 80\% self-normalised
+interval of $[-20.6, -4.5]$, away from 0. The cumulative gain peaks near $+350$ bp in 2012 and falls to
+about $-500$ bp by 2018, mostly in 2014--2016: a signal that faded. $Z$ did a little better in volatile months
+($+3.1$ bp) than in calm ones ($-4.9$ bp), a difference at the edge of significance. Both books lose money
+net of costs ($-0.40$ and $-0.42\%$ per month), most of it in 2009. This does not bear on the value of $Z$,
+which is a difference, but it limits what $Z$ could add. In about half the months the ridge picks the
+largest penalty of the grid, for both books: the model is heavily shrunk, and the grid may have been too
+narrow; a wider grid is a robustness check, not a change of the result.
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{figures/final/real_series.pdf}
+\caption{Final run over the preview. Top: cumulative log net return of the two books. Middle: $Y_t$, its
+12-month mean and the mean of each half. Bottom: cumulative $Y_t$.}
+\label{fig:real-series}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{figures/final/real_states.pdf}
+\caption{Value of $Z$ by market state and by half of the preview, with two-sided 80\% intervals
+(self-normalised and HAC Andrews on the influence series). Shaded: the differences.}
+\label{fig:real-states}
+\end{figure}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{figures/final/real_previews.pdf}
+\caption{Previews of 6 to 20 years ending in December 2019 (point 21): estimate, one-sided 90\% lower
+bounds and the smallest gain detected 80\% of the time (point 22).}
+\label{fig:real-previews}
+\end{figure}
+
+\begin{table}[ht]
+\centering
+\small
+\input{tables/real_previews.tex}
+\caption{Previews ending in December 2019 (points 21--22), in bp per month.}
+\label{tab:real-previews}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{figures/final/real_overlap.pdf}
+\caption{Multiple correlation of each additional feature with the baseline features over the preview
+(point 20, features only).}
+\label{fig:real-overlap}
+\end{figure}
+
+\clearpage
 \section{Status and log}
 \label{sec:log}
 %======================================================================
@@ -3311,6 +3425,14 @@ changes of sizes in Table~\ref{tab:rerun}. Tests never read the local stock (rep
 pass. On 2 December: the moderate-dependence threshold of point 19 lowered from 7 to 4 (one-sided S6 result;
 confirmed by the group before the final run), and the Level~1 block-length study rerun at the final rule, so every figure
 of the notes is now one-sided.
+
+\paragraph{2 December 2026 (Victor).}
+Research question R1 updated to the amended buy rule (one-sided 90\% EWC bound instead of the two-sided
+95\% interval), with its calibration from Section~\ref{sec:one-sided}. \emph{Final run on real data}
+(point 18), once, from \code{main} at \code{186cf81}: no evidence that $Z$ adds value (one-sided 90\% EWC
+bound $-7.6$ bp per month). Its outputs, aggregated and monthly, are committed in
+\code{report/results/final/}; new \code{scripts/real\_figures.py} draws five figures and three tables from
+them (Section~\ref{sec:real-results}); 6 new tests in \code{tests/test\_real\_figures.py}.
 
 \subsection*{Next tasks}
 \label{sec:next}
