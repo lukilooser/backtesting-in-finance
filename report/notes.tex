@@ -3142,6 +3142,41 @@ exists or if \code{scripts/} has uncommitted changes, and records the commit. A 
 panel of the real shape runs the four splits end to end in a few minutes; \code{tests/test\_feature\_splits.py} checks
 the frozen splits, the $p$-value against the one-sided bound, Holm's procedure and the guards (6 tests).
 
+\paragraph{Results} (run once on 2 December 2026 from commit \code{df5bfb3}, 21 minutes; outputs in
+\code{report/results/feature\_splits/}). \emph{No split shows value}: Holm rejects none, and no one-sided
+90\% EWC bound is even above 0 (Table~\ref{tab:real-splits}, Figure~\ref{fig:real-splits}).
+\begin{itemize}[nosep]
+  \item \emph{Analyst alone does slightly worse} than the official split ($-3.0$ against $-2.2$ bp per month):
+    the Event predictors were not hiding a value of the Analyst ones.
+  \item \emph{Event alone hardly moves the books}: $\bar Y = +0.1$ bp with a tiny spread (bound $-0.2$ bp);
+    these seven rare-event predictors barely change the portfolio.
+  \item \emph{A conservative baseline does not help $Z$} ($-0.2$ and $+0.6$ bp, bounds $-7.3$ and $-6.4$ bp)
+    and makes the strategy itself worse: with eight signals both books lose 0.62\% per month instead of 0.40\%,
+    and the ridge picks its largest penalty in 59\% of the months.
+  \item Dependence stays weak in every split ($\hat\Omega_{\text{EWC}}/\hat\gamma_0$ from 0.29 to 1.28), and
+    the Part~4 bounds are all below 0.
+\end{itemize}
+The pre-registered conclusion therefore does not depend on how the features are split between $B$ and $Z$.
+
+\begin{table}[ht]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\input{tables/real_splits.tex}
+\caption{Exploratory feature splits next to the final run, in bp per month (number of features kept in
+brackets): mean of $Y_t$, one-sided 90\% EWC and self-normalised bounds, the Bonferroni bound (one-sided
+97.5\% EWC), the one-sided $p$-value and Holm's verdict at family level 10\%.}
+\label{tab:real-splits}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{figures/final/real_splits.pdf}
+\caption{Exploratory feature splits: estimate, one-sided 90\% EWC bound and Bonferroni bound, below the
+pre-registered final run.}
+\label{fig:real-splits}
+\end{figure}
+
 \clearpage
 \section{Status and log}
 \label{sec:log}
@@ -3478,7 +3513,10 @@ bound $-7.6$ bp per month). Its outputs, aggregated and monthly, are committed i
 \code{report/results/final/}; new \code{scripts/real\_figures.py} draws five figures and three tables from
 them (Section~\ref{sec:real-results}); 6 new tests in \code{tests/test\_real\_figures.py}. Tutors'
 suggestion of other feature splits: four exploratory splits and their multiple-testing rule fixed before
-running (Section~\ref{sec:feature-splits}, \code{scripts/feature\_splits.py}, 6 new tests).
+running (Section~\ref{sec:feature-splits}, \code{scripts/feature\_splits.py}, 6 new tests), committed as
+\code{df5bfb3}, then run once on the real data: no split shows value. Their outputs are in
+\code{report/results/feature\_splits/}; \code{real\_figures.py} adds a figure and a table of them (3 new
+tests in \code{tests/test\_real\_splits\_figures.py}).
 
 \subsection*{Next tasks}
 \label{sec:next}

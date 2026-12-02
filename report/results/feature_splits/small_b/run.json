@@ -1,0 +1,179 @@
+{
+  "source": "monthly, split small_b",
+  "settings": {
+    "preview_start": 200001,
+    "preview_end": 201912,
+    "window": 60,
+    "alphas": [
+      0.001,
+      0.0031622776601683794,
+      0.01,
+      0.03162277660168379,
+      0.1,
+      0.31622776601683794,
+      1.0,
+      3.1622776601683795,
+      10.0,
+      31.622776601683793,
+      100.0
+    ],
+    "validation_months": 12,
+    "cost_bps": 10.0,
+    "utility": "log",
+    "eta": null,
+    "min_feature_coverage": 0.1,
+    "ewc_terms": 8,
+    "confidence": 0.9,
+    "sided": "lower",
+    "outside_model": "mlp",
+    "outside_hidden": [
+      64,
+      64
+    ],
+    "outside_seed": 0,
+    "outside_robustness": "linear"
+  },
+  "commit": "df5bfb36ecc092d3850ad0c30d4a169b5b8a49a3",
+  "uncommitted_scripts": false,
+  "baseline": [
+    "Size",
+    "Mom12m",
+    "STreversal",
+    "LRreversal",
+    "IdioVol3F",
+    "Beta",
+    "MaxRet",
+    "High52"
+  ],
+  "additional": [
+    "AOP",
+    "AnalystRevision",
+    "AnalystValue",
+    "ChForecastAccrual",
+    "ChangeInRecommendation",
+    "ConsRecomm",
+    "CredRatDG",
+    "DownRecomm",
+    "EarningsForecastDisparity",
+    "ExclExp",
+    "FEPS",
+    "ForecastDispersion",
+    "REV6",
+    "UpRecomm",
+    "fgr5yrLag"
+  ],
+  "dropped_features": {
+    "ChNAnalyst": 0.0,
+    "Recomm_ShortInterest": 0.04400309260352324,
+    "sfe": 0.028623209490634897
+  },
+  "outside_start": 196301,
+  "volatility_threshold": 0.04372777806314637,
+  "conclusion": "no evidence of value; largest plausible value inf",
+  "dependence": {
+    "acf_1": -0.17973191621113233,
+    "acf_2": -0.1315299175173715,
+    "acf_3": 0.0555989148424474,
+    "acf_4": -0.050114643816011,
+    "acf_5": -0.04233678515094228,
+    "acf_6": 0.01191150874997947,
+    "ratio_ewc": 0.30710131108477234,
+    "ratio_hac_andrews": 0.6726708333735758,
+    "regime": "weak",
+    "reading": "every robust interval is reliable"
+  },
+  "overlap": {
+    "median_multiple_corr": 0.27175700795297875,
+    "max_multiple_corr": 0.47717330549379694,
+    "share_above_threshold": 0.0,
+    "redundant": false,
+    "reading": "Z mostly adds features that B does not contain"
+  },
+  "preview_lengths": [
+    {
+      "measured_months": 12,
+      "preview_years": 6.0,
+      "first_month": 201901,
+      "last_month": 201912,
+      "mean_y": -0.0030481898214060124,
+      "ewc_low": -0.005262780187974641,
+      "self_norm_low": -0.004692986884338696,
+      "decision": "no evidence of value",
+      "reliable": false,
+      "mde80": 0.004512818148874111,
+      "mde80_sd": 0.36565402452428664
+    },
+    {
+      "measured_months": 24,
+      "preview_years": 7.0,
+      "first_month": 201801,
+      "last_month": 201912,
+      "mean_y": -0.0021003338776736644,
+      "ewc_low": -0.0035335229567971475,
+      "self_norm_low": -0.0036964366318810605,
+      "decision": "no evidence of value",
+      "reliable": false,
+      "mde80": 0.003191044315330607,
+      "mde80_sd": 0.25855644030927527
+    },
+    {
+      "measured_months": 60,
+      "preview_years": 10.0,
+      "first_month": 201501,
+      "last_month": 201912,
+      "mean_y": -0.0011157028886256692,
+      "ewc_low": -0.0019175899430543752,
+      "self_norm_low": -0.0021788364666442527,
+      "decision": "no evidence of value",
+      "reliable": true,
+      "mde80": 0.002018193630195456,
+      "mde80_sd": 0.16352545101653604
+    },
+    {
+      "measured_months": 120,
+      "preview_years": 15.0,
+      "first_month": 201001,
+      "last_month": 201912,
+      "mean_y": -0.000751263538089128,
+      "ewc_low": -0.0016064412921159789,
+      "self_norm_low": -0.0016548349356902577,
+      "decision": "no evidence of value",
+      "reliable": true,
+      "mde80": 0.0014270784016587024,
+      "mde80_sd": 0.11562995531038125
+    },
+    {
+      "measured_months": 180,
+      "preview_years": 20.0,
+      "first_month": 200501,
+      "last_month": 201912,
+      "mean_y": -1.5375472790098617e-05,
+      "ewc_low": -0.0007274427767127069,
+      "self_norm_low": -0.0014005009372475403,
+      "decision": "no evidence of value",
+      "reliable": true,
+      "mde80": 0.0011652046356701346,
+      "mde80_sd": 0.09441146316375205
+    }
+  ],
+  "power": {
+    "omega_ewc": 4.677745843524334e-05,
+    "sd_y": 0.01234177076197987,
+    "n": 180,
+    "factor": 2.285704827510884,
+    "mde80": 0.0011652046356701346,
+    "mde80_sd": 0.09441146316375205,
+    "months_needed": {
+      "0.1 sd": 160.4434387809692,
+      "0.2 sd": 40.1108596952423,
+      "0.3 sd": 17.827048753441026,
+      "0.5 sd": 6.417737551238769
+    }
+  },
+  "outside": {
+    "n": 180,
+    "m": 444,
+    "first_outside_date": 196801
+  },
+  "seconds": 111.7
+}

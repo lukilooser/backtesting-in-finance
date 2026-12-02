@@ -31,6 +31,7 @@ from report_figures import (
 
 ROOT = Path(__file__).resolve().parents[1]
 FINAL = ROOT / 'report' / 'results' / 'final'
+SPLITS = ROOT / 'report' / 'results' / 'feature_splits'   # exploratory splits, after the final run
 TABLES = ROOT / 'report' / 'tables'
 BP = 1e4                       # Y_t in basis points per month
 # Y_t-only bounds of intervals.csv, mapped to the style keys, in the order of the figure.
@@ -54,6 +55,7 @@ def load(final=FINAL):
         numeric = pd.to_numeric(values, errors='coerce')                # text readings stay as text
         tables[name] = numeric.astype(object).where(numeric.notna(), values)
     tables['run'] = json.loads((final / 'run.json').read_text())
+    tables['splits'] = pd.read_csv(SPLITS / 'splits.csv')
     return tables
 
 
@@ -314,8 +316,80 @@ def table_previews(data):
     _write('previews', lines)
 
 
+# Labels of the exploratory splits (rows of the splits figure and table), the official run first.
+SPLIT_LABELS = {'final': ('Price', 'Analyst + Event'), 'analyst': ('Price', 'Analyst'), 'event': ('Price', 'Event'),
+                'small_b': ('8 classic signals', 'Analyst'), 'small_b_all': ('8 classic signals', 'Analyst + Event')}
+
+
+def split_rows(data):
+    """The official run and the four exploratory splits: one row each, with the same columns."""
+    y, bounds = data['y_series'], data['intervals'].set_index('method').low
+    official = {'split': 'final', 'n_baseline': len(data['run']['baseline']),
+                'n_additional': len(data['run']['additional']), 'mean_y': y.y.mean(), 'ewc_low': bounds['EWC'],
+                'self_norm_low': bounds['self-normalised'], 'ewc_low_bonferroni': np.nan, 'p_value': np.nan,
+                'holm_value': np.nan, 'part4_low': data['outside'].set_index('role').low['secondary'],
+                'q0': y.q0.mean(), 'q1': y.q1.mean()}
+    return pd.concat([pd.DataFrame([official]), data['splits']], ignore_index=True)
+
+
+def splits(data):
+    """Exploratory splits: estimate, one-sided 90% EWC bound and the Bonferroni bound, next to the final run."""
+    plt = _pyplot()
+    rows = split_rows(data)
+    fig, ax = plt.subplots(figsize=(WIDTH, 2.7))
+    _axes(ax, grid='x')
+    positions = np.arange(len(rows))[::-1].astype(float)
+    positions[1:] -= 0.5                                            # a gap after the official run
+    right = max(4.0, BP * rows.mean_y.max() + 4)
+    colour, marker = STYLE['ewc'][1], STYLE['ewc'][2]
+    for pos, r in zip(positions, rows.itertuples()):
+        ax.annotate('', xy=(right, pos), xytext=(BP * r.ewc_low, pos),
+                    arrowprops={'arrowstyle': '-|>', 'color': colour, 'lw': 1.2, 'shrinkA': 0, 'shrinkB': 0,
+                                'mutation_scale': 7})
+        ax.plot(BP * r.ewc_low, pos, '|', color=colour, ms=9, mew=1.6)
+        if np.isfinite(r.ewc_low_bonferroni):
+            ax.plot(BP * r.ewc_low_bonferroni, pos, '|', color=MUTED, ms=7, mew=1.2)
+        ax.plot(BP * r.mean_y, pos, marker, color=colour if r.split != 'final' else INK, ms=5, mec='white',
+                mew=0.5, zorder=3)
+        ax.annotate(f'{BP * r.ewc_low:.1f}', (BP * r.ewc_low, pos), xytext=(-3, 5), textcoords='offset points',
+                    ha='right', fontsize=6.5, color=INK_2)
+    labels = []
+    for r in rows.itertuples():
+        b, z = SPLIT_LABELS[r.split]
+        head = 'Final run (pre-registered)' if r.split == 'final' else f'Split {r.split.replace("_", " ")}'
+        labels.append(f'{head}\nB: {b} ({r.n_baseline}), Z: {z} ({r.n_additional})')
+    ax.set_yticks(positions, labels, fontsize=6.5)
+    ax.tick_params(axis='y', length=0)
+    ax.axvline(0, color=INK, lw=0.8)
+    ax.set_ylim(positions[-1] - 0.6, positions[0] + 0.7)
+    ax.set_xlim(None, right + 0.5)
+    ax.set_xlabel('bp per month   (dot: estimate; blue bar and arrow: one-sided 90% EWC bound; grey bar: '
+                  'Bonferroni 97.5%)')
+    ax.set_title('Other feature splits (exploratory): no one-sided 90% bound is above 0', loc='left')
+    fig.tight_layout()
+    _save(fig, 'real_splits')
+
+
+def table_splits(data):
+    """The official run and the four exploratory splits, in bp per month."""
+    lines = ['\\begin{tabular}{@{}lllrrrrrl@{}}', '\\toprule',
+             'split & $B$ & $Z$ & mean & EWC 90\\% & SN 90\\% & EWC 97.5\\% & $p$ & Holm \\\\', '\\midrule']
+    for r in split_rows(data).itertuples():
+        b, z = SPLIT_LABELS[r.split]
+        name = 'final run' if r.split == 'final' else r.split.replace('_', '\\_')
+        extra = ('--- & --- & ---' if r.split == 'final' else
+                 f'{_bp(r.ewc_low_bonferroni)} & {r.p_value:.2f} & {"value" if r.holm_value else "no"}')
+        lines.append(f'{name} & {b} ({r.n_baseline}) & {z} ({r.n_additional}) & {_bp(r.mean_y)} & '
+                     f'{_bp(r.ewc_low)} & {_bp(r.self_norm_low)} & {extra} \\\\')
+        if r.split == 'final':
+            lines.append('\\midrule')
+    lines += ['\\bottomrule', '\\end{tabular}']
+    _write('splits', lines)
+
+
 FIGURES = {'series': series, 'bounds': bounds, 'previews': previews, 'states': states, 'overlap': overlap,
-           'table_bounds': table_bounds, 'table_diagnostics': table_diagnostics, 'table_previews': table_previews}
+           'table_bounds': table_bounds, 'table_diagnostics': table_diagnostics, 'table_previews': table_previews,
+           'splits': splits, 'table_splits': table_splits}
 
 
 def main():
