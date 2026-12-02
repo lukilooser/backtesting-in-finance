@@ -3098,6 +3098,50 @@ bounds and the smallest gain detected 80\% of the time (point 22).}
 \label{fig:real-overlap}
 \end{figure}
 
+\subsection{Exploratory feature splits (fixed before running)}
+\label{sec:feature-splits}
+After the final run the tutors suggested trying other choices of baseline and additional features: ours
+followed the data's own categories (B = every \emph{Price} predictor, Z = every \emph{Analyst} and
+\emph{Event} predictor), and a more conservative split might help. The plan below is written and committed
+\emph{before} any split is run on the real data (\code{scripts/feature\_splits.py}). These runs are
+exploratory: they never replace the pre-registered conclusion above, and all four are reported, whatever
+they give.
+
+\begin{center}
+\small
+\begin{tabular}{@{}lll@{}}
+\toprule
+split & baseline $B$ & additional $Z$ \\
+\midrule
+\code{analyst} & every \emph{Price} predictor (as in the final run) & \emph{Analyst} only \\
+\code{event} & every \emph{Price} predictor & \emph{Event} only \\
+\code{small\_b} & 8 classic signals (below) & \emph{Analyst} only \\
+\code{small\_b\_all} & 8 classic signals & \emph{Analyst} and \emph{Event} (as in the final run) \\
+\bottomrule
+\end{tabular}
+\end{center}
+The conservative baseline is eight classic price-based signals: Size, Mom12m, STreversal, LRreversal,
+IdioVol3F, Beta, MaxRet and High52. \emph{Why these splits}: the Event predictors are rare events (IPOs,
+spin-offs, dividend changes) that may only add noise to the Analyst ones, and the 42 Price predictors
+include many close variants (17 of momentum), which may crowd the ridge: it picks the largest penalty of its
+grid in about half the months. Each split goes through the whole final-run pipeline
+(\code{final\_run.final\_run}) with \code{Settings()} unchanged: the Part~0 coverage rule on its features,
+$Y_t$ on the preview 2000--2019, the one-sided 90\% bounds and the reading grid, the diagnostics of points
+19--22, market states, influential dates and Part~4. Each writes to its own folder,
+\code{data/results/feature\_splits/<split>/}; the official result in \code{data/results/final/} is never
+touched.
+
+\emph{Multiple testing.} Four splits are four chances to find value by luck. Each split gets the one-sided
+EWC $p$-value of $H_0\colon \theta^* \le 0$ ($t_8$), and Holm's step-down procedure at family level 10\%
+decides which splits show value: the smallest $p$-value must be below 2.5\%, the next below 3.3\%, then 5\%
+and 10\%. The Bonferroni bound (one-sided 97.5\% EWC) is reported as well. A split ``shows value'' only if
+Holm rejects its $H_0$; a one-sided 90\% bound above 0 alone is not enough.
+
+\emph{Guards and checks.} With \code{--real} the script stops if \code{data/results/feature\_splits/}
+exists or if \code{scripts/} has uncommitted changes, and records the commit. A dry run on a synthetic
+panel of the real shape runs the four splits end to end in a few minutes; \code{tests/test\_feature\_splits.py} checks
+the frozen splits, the $p$-value against the one-sided bound, Holm's procedure and the guards (6 tests).
+
 \clearpage
 \section{Status and log}
 \label{sec:log}
@@ -3432,7 +3476,9 @@ Research question R1 updated to the amended buy rule (one-sided 90\% EWC bound i
 (point 18), once, from \code{main} at \code{186cf81}: no evidence that $Z$ adds value (one-sided 90\% EWC
 bound $-7.6$ bp per month). Its outputs, aggregated and monthly, are committed in
 \code{report/results/final/}; new \code{scripts/real\_figures.py} draws five figures and three tables from
-them (Section~\ref{sec:real-results}); 6 new tests in \code{tests/test\_real\_figures.py}.
+them (Section~\ref{sec:real-results}); 6 new tests in \code{tests/test\_real\_figures.py}. Tutors'
+suggestion of other feature splits: four exploratory splits and their multiple-testing rule fixed before
+running (Section~\ref{sec:feature-splits}, \code{scripts/feature\_splits.py}, 6 new tests).
 
 \subsection*{Next tasks}
 \label{sec:next}
