@@ -3259,6 +3259,52 @@ and missing values of \code{data/monthly/panel.parquet} exactly on the 367{,}978
 tests in \code{tests/test\_download\_universe.py}). Running the pipeline on that panel will be another
 exploratory run, to be fixed in writing before it is made.\par}
 
+\paragraph{Results} (run once on 4 December 2026 from commit \code{01eb4ac}). The outputs are in
+\code{report/results/ta\_variants/}. The reference check passed first: the default settings reproduced
+the $Y_t$ of the final run to $10^{-16}$. \emph{No variant shows value}: Holm rejects none (the smallest $p$-value
+is 0.53), and no one-sided 90\% EWC bound is above 0 (Table~\ref{tab:real-variants},
+Figure~\ref{fig:real-variants}).
+\begin{itemize}[nosep]
+  \item \emph{Raw target: no change}, as the algebra predicted ($-2.3$ against $-2.2$ bp per month, bound
+    $-7.7$ against $-7.6$); the small differences come from the stocks without a next-month return.
+  \item \emph{More shrinkage does not help.} With the features on $[-0.5, 0.5]$ (a penalty about 12 times
+    larger) $\bar Y = -3.6$ bp; with penalties up to $10^4$, $-2.1$ bp. Even then the ridge picks the
+    largest penalty in 47--48\% of the months: in the validation months a nearly constant prediction is
+    as good as any, so B and Z hardly predict next-month returns of S\&P 500 stocks over 2000--2019.
+  \item \emph{Top/bottom 20\% book}: $\bar Y$ is closer to 0 ($-0.6$ bp), but the less diversified book
+    makes $Y_t$ noisier (bound $-11.4$ bp), both books lose more (0.54\% per month instead of 0.40\%) and
+    trade more (turnover 1.76 instead of 1.43).
+  \item \emph{Exponential utility} ($\eta = 5$): same books, same conclusion ($-2.4$ bp, bound $-8.0$ bp);
+    the verdict does not depend on the investor's risk aversion.
+  \item \emph{All five changes together} do worst ($-8.8$ bp, bound $-23.4$ bp).
+  \item In every variant both books lose money (annualised Sharpe ratio $-0.35$ to $-0.38$): on the S\&P 500
+    after 2005 the price-based strategy itself does not work, so there is little for Z to improve, in line
+    with the documented decay of these anomalies after 2010.
+\end{itemize}
+The pre-registered conclusion therefore does not depend on these pipeline choices either. The one
+suggestion left, the whole universe, is the one most likely to change the strategy itself (the anomalies
+are stronger among smaller stocks); it waits for the CRSP returns of every stock.
+
+\begin{table}[ht]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\input{tables/real_variants.tex}
+\caption{Exploratory pipeline variants next to the final run: mean of $Y_t$, one-sided 90\% EWC and
+self-normalised bounds, the Bonferroni bound (one-sided 98.3\% EWC), in bp per month (divided by
+$\eta$ under the exponential utility); the one-sided $p$-value and Holm's verdict at family level 10\%;
+mean net return of each book (\% per month) and its annualised Sharpe ratio.}
+\label{tab:real-variants}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{figures/final/real_variants.pdf}
+\caption{Exploratory pipeline variants. Left: estimate, one-sided 90\% EWC bound and Bonferroni bound of
+the value of Z, below the pre-registered final run. Right: annualised Sharpe ratio of the two books.}
+\label{fig:real-variants}
+\end{figure}
+
 \clearpage
 \section{Status and log}
 \label{sec:log}
@@ -3607,7 +3653,10 @@ pipeline as default (\code{feature\_scale}, \code{target}, \code{book}, \code{bo
 \code{by\_month}, which leaves the Part~0 run unchanged. Six exploratory pipeline variants and their
 multiple-testing rule fixed before running (Section~\ref{sec:ta-variants}, \code{scripts/ta\_variants.py});
 new \code{scripts/download\_universe.py} for the whole-universe panel, which needs a WRDS login. 24 new
-tests in three new files.
+tests in three new files. Committed as \code{01eb4ac}, then run once on the real data after the reference
+check: no variant shows value. Outputs in \code{report/results/ta\_variants/}; new
+\code{scripts/real\_variants\_figures.py} draws their figure and table (3 new tests in
+\code{tests/test\_real\_variants\_figures.py}).
 
 \subsection*{Next tasks}
 \label{sec:next}

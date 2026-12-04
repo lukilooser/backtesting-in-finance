@@ -1,0 +1,6 @@
+method,role,estimate,low,high,width,sign
+EWC,main,-0.00022601223258681972,-0.0007680184782991415,inf,inf,contains 0
+self-normalised,robustness,-0.00022601223258681972,-0.0007746383612571346,inf,inf,contains 0
+HAC (Andrews),robustness,-0.00022601223258681972,-0.0006313364227512727,inf,inf,contains 0
+block bootstrap,robustness,-0.00022601223258681972,-0.0006643584405827412,inf,inf,contains 0
+naive,robustness,-0.00022601223258681972,-0.0006475100610472704,inf,inf,contains 0

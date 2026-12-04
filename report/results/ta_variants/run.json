@@ -1,0 +1,105 @@
+{
+  "source": "monthly",
+  "base_settings": {
+    "preview_start": 200001,
+    "preview_end": 201912,
+    "window": 60,
+    "alphas": [
+      0.001,
+      0.0031622776601683794,
+      0.01,
+      0.03162277660168379,
+      0.1,
+      0.31622776601683794,
+      1.0,
+      3.1622776601683795,
+      10.0,
+      31.622776601683793,
+      100.0
+    ],
+    "validation_months": 12,
+    "cost_bps": 10.0,
+    "utility": "log",
+    "eta": null,
+    "min_feature_coverage": 0.1,
+    "ewc_terms": 8,
+    "confidence": 0.9,
+    "sided": "lower",
+    "outside_model": "mlp",
+    "outside_hidden": [
+      64,
+      64
+    ],
+    "outside_seed": 0,
+    "outside_robustness": "linear",
+    "feature_scale": "unit_variance",
+    "target": "excess",
+    "book": "rank",
+    "book_fraction": 0.2
+  },
+  "commit": "01eb4ac3fd52dc3327eb580532f5eeb78f2455e7",
+  "uncommitted_scripts": false,
+  "family_level": 0.1,
+  "eta": 5.0,
+  "variants": {
+    "half_scale": {
+      "feature_scale": "half"
+    },
+    "raw_target": {
+      "target": "raw"
+    },
+    "top_bottom_20": {
+      "book": "top_bottom",
+      "book_fraction": 0.2
+    },
+    "exp_utility": {
+      "utility": "exp",
+      "eta": 5.0
+    },
+    "wide_alphas": {
+      "alphas": [
+        0.001,
+        0.0031622776601683794,
+        0.01,
+        0.03162277660168379,
+        0.1,
+        0.31622776601683794,
+        1.0,
+        3.1622776601683795,
+        10.0,
+        31.622776601683793,
+        100.0,
+        316.22776601683796,
+        1000.0,
+        3162.2776601683795,
+        10000.0
+      ]
+    },
+    "combined": {
+      "feature_scale": "half",
+      "target": "raw",
+      "book": "top_bottom",
+      "book_fraction": 0.2,
+      "utility": "exp",
+      "eta": 5.0,
+      "alphas": [
+        0.001,
+        0.0031622776601683794,
+        0.01,
+        0.03162277660168379,
+        0.1,
+        0.31622776601683794,
+        1.0,
+        3.1622776601683795,
+        10.0,
+        31.622776601683793,
+        100.0,
+        316.22776601683796,
+        1000.0,
+        3162.2776601683795,
+        10000.0
+      ]
+    }
+  },
+  "seconds": 3788.9
+}

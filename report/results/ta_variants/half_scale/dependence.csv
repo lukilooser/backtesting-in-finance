@@ -1,0 +1,11 @@
+,value
+acf_1,0.024797068222444738
+acf_2,0.025928744786123
+acf_3,0.040582449670042604
+acf_4,0.011524468285791635
+acf_5,0.0002959174919597833
+acf_6,0.0982161890151352
+ratio_ewc,2.036999407510487
+ratio_hac_andrews,1.0
+regime,moderate
+reading,"EWC reliable; positive naive, HAC or bootstrap bounds alone are not evidence"
