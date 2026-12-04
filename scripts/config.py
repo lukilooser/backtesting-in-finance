@@ -13,6 +13,9 @@ UTILITIES = ('log', 'exp')
 CONFIDENCE_LEVELS = (0.90, 0.95, 0.99)   # the levels tabulated for the self-normalised interval
 ONE_SIDED_LEVELS = (0.80, 0.90, 0.95, 0.975, 0.995)   # the same, for one-sided lower bounds
 IMPUTERS = ('mlp', 'linear')             # impute_z.MLP and impute_z.LinearImputer
+FEATURE_SCALES = ('unit_variance', 'half')   # pipeline.rank_normalise
+TARGETS = ('excess', 'raw')                  # training target of pipeline.by_month
+BOOKS = ('rank', 'top_bottom')               # pipeline.portfolio
 
 
 def _months_between(start, end):
@@ -70,6 +73,17 @@ class Settings:
     outside_seed: int = 0
     outside_robustness: str = 'linear'
 
+    # Pipeline variants, added on 4 December 2026 for the exploratory variants suggested by the tutors after
+    # the final run (scripts/ta_variants.py). The defaults ARE the Part 0 pipeline of the final run; never
+    # change them. feature_scale: 'unit_variance' (centred ranks times sqrt(12)) or 'half' (ranks mapped
+    # onto [-0.5, 0.5], the largest value at +0.5). target: 'excess' (next-month return minus the month's
+    # cross-sectional mean) or 'raw'. book: 'rank' (rank-weighted long-short on every stock) or
+    # 'top_bottom' (equal weights, long the top book_fraction of predictions, short the bottom one).
+    feature_scale: str = 'unit_variance'
+    target: str = 'excess'
+    book: str = 'rank'
+    book_fraction: float = 0.2
+
     def __post_init__(self):
         for name in ('preview_start', 'preview_end'):
             month = getattr(self, name) % 100
@@ -107,6 +121,11 @@ class Settings:
                 raise ValueError(f'{name} must be one of {IMPUTERS}, got {getattr(self, name)!r}')
         if not self.outside_hidden or any(int(h) != h or h < 1 for h in self.outside_hidden):
             raise ValueError(f'outside_hidden must be positive layer sizes, got {self.outside_hidden}')
+        for name, allowed_values in [('feature_scale', FEATURE_SCALES), ('target', TARGETS), ('book', BOOKS)]:
+            if getattr(self, name) not in allowed_values:
+                raise ValueError(f'{name} must be one of {allowed_values}, got {getattr(self, name)!r}')
+        if not 0 < self.book_fraction <= 0.5:
+            raise ValueError(f'book_fraction must lie in (0, 0.5], got {self.book_fraction}')
         # Store alphas as plain floats (and layer sizes as a tuple of ints) so the settings serialise
         # cleanly to JSON and round-trip.
         object.__setattr__(self, 'alphas', tuple(float(a) for a in self.alphas))

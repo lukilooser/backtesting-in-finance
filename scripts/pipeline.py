@@ -32,17 +32,26 @@ def load_data(data_dir):
     return panel, baseline, additional
 
 
-def rank_normalise(panel, features):
-    """Cross-sectional ranks per month, scaled to mean 0 and variance about 1; missing -> 0.
+def rank_normalise(panel, features, scale='unit_variance'):
+    """Cross-sectional ranks per month, centred on 0; missing -> 0.
 
-    Puts all features on the same scale before ridge. Uses only stocks of the same month,
+    scale='unit_variance' (Part 0): centred ranks times sqrt(12), variance about 1.
+    scale='half': ranks mapped exactly onto [-0.5, 0.5], (rank - 1) / (N - 1) - 0.5, the largest value at +0.5.
+    The two differ by a factor sqrt(12) N / (N - 1) only, so for ridge the change acts like a penalty about
+    12 times larger. Puts all features on the same scale before ridge. Uses only stocks of the same month,
     so it needs no fitting and cannot leak future information.
     """
     # Month by month, rank each feature in percent: 1/N for the smallest, 1 for the largest.
     ranks = panel.groupby('yyyymm')[features].rank(pct=True)
     counts = panel.groupby('yyyymm')[features].transform('count')  # non-missing values per month
-    # Map ranks 1/N..1 onto a centred uniform, then scale by sqrt(12) for unit variance.
-    centred = (ranks - 0.5 * (1 + 1 / counts)) * np.sqrt(12)
+    # Map ranks 1/N..1 onto a centred uniform on [-(1 - 1/N)/2, (1 - 1/N)/2].
+    centred = ranks - 0.5 * (1 + 1 / counts)
+    if scale == 'unit_variance':
+        centred = centred * np.sqrt(12)
+    elif scale == 'half':
+        centred = (centred * counts / (counts - 1)).where(counts > 1, 0.0)
+    else:
+        raise ValueError(f'Unknown feature scale {scale!r}')
     return centred.fillna(0.0)
 
 
@@ -69,9 +78,14 @@ def select_features(panel, baseline, additional, settings):
     return kept_baseline, kept_additional, dropped
 
 
-def by_month(panel, baseline, additional):
-    """Split the panel into per-month arrays: X^(0) = B_t and X^(1) = (B_t, Z_t)."""
-    x = rank_normalise(panel, baseline + additional)
+def by_month(panel, baseline, additional, settings=None):
+    """Split the panel into per-month arrays: X^(0) = B_t and X^(1) = (B_t, Z_t).
+
+    settings.feature_scale and settings.target (defaults: the Part 0 pipeline) set the feature scale and
+    the training target: the return minus the month's cross-sectional mean ('excess') or the return ('raw').
+    """
+    settings = Settings() if settings is None else settings
+    x = rank_normalise(panel, baseline + additional, settings.feature_scale)
     months = {}
     for month, rows in panel.groupby('yyyymm').groups.items():
         ret = panel.loc[rows, 'target_ret_1m'].to_numpy()
@@ -81,8 +95,8 @@ def by_month(panel, baseline, additional):
             'x0': x.loc[rows, baseline].to_numpy(),
             'x1': x.loc[rows, baseline + additional].to_numpy(),
             'ret': ret,
-            # Training target: return in excess of the month's cross-sectional mean.
-            'y': ret - np.nanmean(ret) if np.isfinite(ret).any() else ret,
+            # Training target: return in excess of the month's cross-sectional mean (Part 0), or the raw return.
+            'y': ret - np.nanmean(ret) if settings.target == 'excess' and np.isfinite(ret).any() else ret,
         }
     return months
 
@@ -125,16 +139,29 @@ def fit(train, key, settings):
     return intercept[0], coef[:, 0], alpha
 
 
-def portfolio(prediction, permno):
-    """Rank-weighted long-short weights on every stock of the month.
+def portfolio(prediction, permno, settings=None):
+    """Long-short weights of the month; the long side sums to +1 and the short side to -1.
 
-    Highest predicted return gets the largest positive weight, lowest the largest negative one.
-    Centred ranks are scaled so the long side sums to +1 and the short side to -1.
+    settings.book 'rank' (Part 0): rank weights on every stock, the highest predicted return gets the
+    largest positive weight, the lowest the largest negative one.
+    settings.book 'top_bottom': equal weights 1/k on the k = floor(book_fraction N) highest predictions and
+    -1/k on the k lowest (at least one stock on each side); the other stocks get 0.
     """
+    settings = Settings() if settings is None else settings
     order = np.argsort(prediction)
     weights = pd.Series(0.0, index=permno)
-    centred = np.argsort(order) - (len(prediction) - 1) / 2
-    weights[:] = 2 * centred / np.abs(centred).sum()
+    if settings.book == 'rank':
+        centred = np.argsort(order) - (len(prediction) - 1) / 2
+        weights[:] = 2 * centred / np.abs(centred).sum()
+    elif settings.book == 'top_bottom':
+        if len(prediction) < 2:
+            raise ValueError('a top-bottom book needs at least two stocks')
+        k = max(1, int(np.floor(settings.book_fraction * len(prediction))))
+        values = np.zeros(len(prediction))
+        values[order[-k:]], values[order[:k]] = 1 / k, -1 / k
+        weights[:] = values
+    else:
+        raise ValueError(f'Unknown book {settings.book!r}')
     return weights
 
 
@@ -170,7 +197,7 @@ def run(months, settings):
                'n_stocks': len(realised), 'n_missing_ret': int(np.isnan(now['ret']).sum())}
         for j, key in enumerate(['x0', 'x1']):
             intercept, coef, alpha = fit(train, key, settings)
-            w = portfolio(intercept + now[key] @ coef, now['permno'])
+            w = portfolio(intercept + now[key] @ coef, now['permno'], settings)
             # Trading cost on the change in holdings (previous weights, not drifted).
             turnover = w.sub(previous[key], fill_value=0.0).abs().sum()
             q = w.to_numpy() @ realised - settings.cost_bps / 1e4 * turnover
@@ -197,7 +224,7 @@ def main():
     if dropped:
         print(f'Dropped (coverage below {settings.min_feature_coverage:.0%} over the preview): '
               + ', '.join(f'{f} {c:.0%}' for f, c in dropped.items()))
-    out = run(by_month(panel, baseline, additional), settings)
+    out = run(by_month(panel, baseline, additional, settings), settings)
 
     (ROOT / 'results').mkdir(exist_ok=True)
     path = ROOT / 'results' / f'y_series_{source}.csv'

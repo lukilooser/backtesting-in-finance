@@ -146,7 +146,7 @@ def final_run(panel, baseline, additional, settings, out_dir, source):
           flush=True)
 
     # 2. Y_t on the preview.
-    out = run(by_month(panel, baseline, additional), settings)
+    out = run(by_month(panel, baseline, additional, settings), settings)
     out.to_csv(out_dir / 'y_series.csv', index=False)
     y = pd.Series(out.y.to_numpy(), index=out.yyyymm.to_numpy())
 

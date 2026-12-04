@@ -146,5 +146,5 @@ def imputed_predictor(panel, baseline, additional, settings, model):
     surrogate = panel.copy()
     surrogate[additional] = model.predict(x_b)
     history = replace(settings, preview_start=int(panel.yyyymm.min()))
-    out = run(by_month(surrogate, baseline, additional), history)
+    out = run(by_month(surrogate, baseline, additional, history), history)
     return pd.Series(out.y.to_numpy(), index=out.yyyymm.to_numpy(), name='f')

@@ -3177,6 +3177,88 @@ pre-registered final run.}
 \label{fig:real-splits}
 \end{figure}
 
+\subsection{Exploratory pipeline variants (fixed before running)}
+\label{sec:ta-variants}
+After the feature splits the tutors suggested five changes to the pipeline: rank-normalise the features
+inside each month onto $[-0.5, 0.5]$ (the largest value at $+0.5$); train the ridge on the raw return
+instead of the return minus the month's cross-sectional mean; an equal-weighted book, long the 20\% best
+predictions and short the 20\% worst; an exponential utility; and the whole stock universe instead of the
+S\&P 500. The first four are run here as one family of exploratory variants, fixed and committed
+\emph{before} any of them is run (\code{scripts/ta\_variants.py}); the fifth needs new data (below). As for
+the splits, these runs never replace the pre-registered conclusion, and all of them are reported whatever
+they give.
+
+\begin{center}
+\small
+\begin{tabular}{@{}lp{0.76\textwidth}@{}}
+\toprule
+variant & change to the final run (everything else as in \code{Settings()}) \\
+\midrule
+\code{half\_scale} & features ranked onto $[-0.5, 0.5]$: $(r - 1)/(N - 1) - 0.5$ instead of $\sqrt{12}$ times the centred rank \\
+\code{raw\_target} & the ridge learns $r_{i,t+1}$ instead of $r_{i,t+1} - \bar r_{t+1}$ \\
+\code{top\_bottom\_20} & weights $+1/k$ on the $k = \lfloor 0.2 N\rfloor$ best predictions, $-1/k$ on the $k$ worst, 0 otherwise \\
+\code{exp\_utility} & $u(q) = -e^{-\eta q}$ with $\eta = 5$ instead of $\log(1 + q)$ \\
+\code{wide\_alphas} & ridge penalties $10^{-3}, 10^{-2.5}, \dots, 10^{4}$ instead of up to $10^{2}$ \\
+\code{combined} & the five changes together \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\emph{What to expect, from the algebra.}
+\begin{itemize}[nosep]
+  \item \code{half\_scale}. Our ranks are already computed inside each month; the tutors' version differs
+    only by the factor $\sqrt{12}\,N/(N - 1) \approx 3.5$. The ranking of predictions is unchanged by a
+    common scale, so the change acts only through the ridge penalty: dividing the features by 3.5 is like a
+    penalty about 12 times larger. Since the final run picked the largest penalty of its grid in about half
+    of the months, this may help.
+  \item \code{raw\_target}. Every rank-normalised feature sums to 0 within a month (missing values are set
+    to 0), so the month mean of the target is orthogonal to the features: it cannot move the ridge slopes,
+    the validation choice of the penalty, or the books. Only the stocks without a next-month return, which
+    are dropped from the labels, break this. We therefore expect almost no change; on synthetic panels
+    without missing returns the books are identical to $10^{-12}$ (new test).
+  \item \code{top\_bottom\_20}. Ignoring the middle 60\% of stocks and weighting the rest equally makes
+    each book less diversified. In November the decile book gave a standard deviation of $Y_t$ 2.3 times
+    that of the rank book on the synthetic panel (log, 5 November), so the bounds should be wider.
+  \item \code{exp\_utility}. The books are those of the final run; only $Y_t$ changes. For small returns
+    $Y_t/\eta \approx (Q^{(1)}_t - Q^{(0)}_t) - \tfrac{\eta}{2}\{(Q^{(1)}_t)^2 - (Q^{(0)}_t)^2\}$, against
+    $\tfrac12$ instead of $\tfrac{\eta}{2}$ for the log utility: $\eta = 5$ is an investor five times more
+    averse to the variance of the book. Its means and bounds are divided by $\eta$ in the tables, so that
+    they read as returns; the sign and the $p$-value do not depend on this scale.
+  \item \code{wide\_alphas} is our own addition, asked as ``something that could improve the results''. It
+    is motivated by a diagnostic of the final run (the penalty at the top of the grid in 52--53\% of the
+    months), so it is data-informed, and it belongs to the family on the same footing as the others.
+\end{itemize}
+
+\emph{Multiple testing.} Six variants are six chances to find value by luck. As for the splits, each
+variant gets the one-sided EWC $p$-value of $H_0\colon\theta^* \le 0$ ($t_8$), and Holm's step-down
+procedure at family level 10\% decides which variants show value (thresholds $10\%/6, 10\%/5, \dots, 10\%$);
+the Bonferroni bound is the one-sided $1 - 0.10/6 = 98.3\%$ EWC bound. A variant ``shows value'' only if Holm
+rejects its $H_0$. The splits and the variants are separate families; a reader who wants one family of ten
+should divide by ten instead.
+
+\emph{Guards and checks.} With \code{--real} the script first recomputes $Y_t$ with \code{Settings()} and
+stops unless it matches the committed $Y_t$ of the final run to $10^{-12}$, so the new options cannot have
+changed the Part~0 pipeline. It also stops if \code{data/results/ta\_variants/} exists or if
+\code{scripts/} has uncommitted changes, and records the commit. The new options of \code{Settings}
+(\code{feature\_scale}, \code{target}, \code{book}, \code{book\_fraction}) default to the Part~0 pipeline;
+\code{tests/test\_pipeline\_variants.py} (15 tests) and \code{tests/test\_ta\_variants.py} (5 tests) check
+them; one test runs the six variants end to end on a small synthetic panel, and the dry run on a synthetic
+panel of the real shape completed the first variant (stopped there, as each variant takes about five minutes).
+
+{\sloppy
+\paragraph{The whole universe needs new data.} Our CRSP returns (\code{returns.parquet} in
+\code{data/monthly/raw/})
+cover only the 1{,}869 stocks that were ever in the S\&P 500, because the WRDS query filters on the index
+membership table; the public Chen--Zimmermann predictors already cover every US stock. New
+\code{scripts/download\_universe.py} queries the monthly CRSP returns of every stock once (a WRDS login is
+needed), keeps the common stocks that pass the authors' share and exchange screen with a price of at least
+5 dollars at the month end (penny stocks have quoted returns and costs far from our 10 bp;
+\code{--min-price 0} keeps them), and writes \code{data/universe/} with the same outcome and the same B and
+Z as the final run. Checked without WRDS: run on the S\&P 500 returns, it reproduces the features, outcomes
+and missing values of \code{data/monthly/panel.parquet} exactly on the 367{,}978 shared stock-months (4 new
+tests in \code{tests/test\_download\_universe.py}). Running the pipeline on that panel will be another
+exploratory run, to be fixed in writing before it is made.\par}
+
 \clearpage
 \section{Status and log}
 \label{sec:log}
@@ -3517,6 +3599,15 @@ running (Section~\ref{sec:feature-splits}, \code{scripts/feature\_splits.py}, 6 
 \code{df5bfb3}, then run once on the real data: no split shows value. Their outputs are in
 \code{report/results/feature\_splits/}; \code{real\_figures.py} adds a figure and a table of them (3 new
 tests in \code{tests/test\_real\_splits\_figures.py}).
+
+\paragraph{4 December 2026 (Victor).}
+Tutors' second round of suggestions after the final run. New options of \code{Settings} with the Part~0
+pipeline as default (\code{feature\_scale}, \code{target}, \code{book}, \code{book\_fraction}), used by
+\code{pipeline.py}; \code{final\_run.py} and \code{impute\_z.py} now pass the settings to
+\code{by\_month}, which leaves the Part~0 run unchanged. Six exploratory pipeline variants and their
+multiple-testing rule fixed before running (Section~\ref{sec:ta-variants}, \code{scripts/ta\_variants.py});
+new \code{scripts/download\_universe.py} for the whole-universe panel, which needs a WRDS login. 24 new
+tests in three new files.
 
 \subsection*{Next tasks}
 \label{sec:next}
