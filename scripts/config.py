@@ -16,6 +16,7 @@ IMPUTERS = ('mlp', 'linear')             # impute_z.MLP and impute_z.LinearImput
 FEATURE_SCALES = ('unit_variance', 'half')   # pipeline.rank_normalise
 TARGETS = ('excess', 'raw')                  # training target of pipeline.by_month
 BOOKS = ('rank', 'top_bottom')               # pipeline.portfolio
+TUNINGS = ('mse', 'book', 'rank_ic')         # how pipeline.fit picks the ridge penalty
 
 
 def _months_between(start, end):
@@ -84,6 +85,13 @@ class Settings:
     book: str = 'rank'
     book_fraction: float = 0.2
 
+    # How the ridge penalty is chosen on the validation months, added on 7 December 2026 for the exploratory
+    # tuning variants (scripts/tuning_variants.py). The default 'mse' IS the Part 0 pipeline of the final
+    # run; never change it. 'mse': smallest mean squared error of the predicted training target. 'book':
+    # largest mean gross return of the month's book (portfolio) built from the predictions. 'rank_ic':
+    # largest mean Spearman correlation between the predictions and the month's returns.
+    tuning: str = 'mse'
+
     def __post_init__(self):
         for name in ('preview_start', 'preview_end'):
             month = getattr(self, name) % 100
@@ -121,7 +129,8 @@ class Settings:
                 raise ValueError(f'{name} must be one of {IMPUTERS}, got {getattr(self, name)!r}')
         if not self.outside_hidden or any(int(h) != h or h < 1 for h in self.outside_hidden):
             raise ValueError(f'outside_hidden must be positive layer sizes, got {self.outside_hidden}')
-        for name, allowed_values in [('feature_scale', FEATURE_SCALES), ('target', TARGETS), ('book', BOOKS)]:
+        for name, allowed_values in [('feature_scale', FEATURE_SCALES), ('target', TARGETS), ('book', BOOKS),
+                                     ('tuning', TUNINGS)]:
             if getattr(self, name) not in allowed_values:
                 raise ValueError(f'{name} must be one of {allowed_values}, got {getattr(self, name)!r}')
         if not 0 < self.book_fraction <= 0.5:

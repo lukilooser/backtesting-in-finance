@@ -3383,6 +3383,78 @@ evaluation of the final run.}
 \label{fig:real-sanity}
 \end{figure}
 
+\subsection{Tuning the ridge penalty on what the book uses (fixed before running)}
+\label{sec:tuning-variants}
+The sanity checks point to one weak spot of the model (Section~\ref{sec:sanity}). The final run picks the
+ridge penalty with the smallest mean squared error (MSE) of the predicted return over the 12 validation
+months, but the book only uses the \emph{ranking} of the predictions. Returns are mostly noise, so the
+squared error prefers small predictions, hence a large penalty: it chose the top of the grid ($10^2$) in 52\%
+of the months for B and 53\% for B and Z. A very large penalty turns the ridge into the sum of the
+single-feature regressions (the $X^\top y$ direction), which leans on the 17 momentum variants among the 42
+Price features. In the sanity ladder plain least squares beat the tuned ridge in every period. This
+subsection fixes, \emph{before} any of them is run, a family of exploratory variants that choose the penalty
+from what the book uses (\code{scripts/tuning\_variants.py}). As for the splits and the tutors' variants,
+they never replace the pre-registered conclusion, and all of them are reported whatever they give.
+
+\emph{The criteria.} New option \code{Settings.tuning}, used by \code{pipeline.fit}; the default
+\code{'mse'} is the Part~0 pipeline. The ridge path is still fitted on the first 48 months of the window,
+the penalty is still chosen on the last 12, and the model is still refitted on all 60 months with that
+penalty. Only the score of a penalty on the validation months changes:
+\begin{itemize}[nosep]
+  \item \code{'book'}: the mean, over the 12 validation months, of the gross return of the month's book
+    built from the predictions with \code{pipeline.portfolio} (the rank book of the final run; a stock
+    without a return earns 0, as when trading). Costs are left out: they depend on the weights of the month
+    before, which the validation months do not have for every penalty.
+  \item \code{'rank\_ic'}: the mean, over the 12 validation months, of the Spearman correlation between the
+    predictions and the returns of the month (stocks with an observed return only).
+\end{itemize}
+The penalty with the largest score wins; ties go to the larger penalty (the more regularised model).
+
+\begin{center}
+\small
+\begin{tabular}{@{}lp{0.76\textwidth}@{}}
+\toprule
+variant & change to the final run (everything else as in \code{Settings()}) \\
+\midrule
+\code{tune\_book} & penalty with the best mean validation book return (grid $10^{-3}, \dots, 10^{2}$ as before) \\
+\code{tune\_rank\_ic} & penalty with the best mean validation rank correlation (same grid) \\
+\code{tune\_book\_wide} & as \code{tune\_book}, with penalties up to $10^{4}$ (the grid of \code{wide\_alphas}) \\
+\code{ols} & no tuning: least squares (a single penalty of $10^{-8}$) \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\emph{What to expect.} The sanity checks found that the price signals stopped working on S\&P 500 stocks
+after 2005 whatever the model, so we do not expect any book to earn money over 2005--2019; the question is
+whether the gain of Z, $Y_t$, changes when the model is tuned for its use. The book score is noisy: the
+standard deviation of a monthly book return was about 3.9\% in the final run, so a 12-month mean has a
+standard error near 1.1\%, far more than the gaps between penalties. The chosen penalty may then jump from month to month and add
+noise rather than remove it. The rank correlation uses every stock with the same weight and should be a
+steadier score. The \code{ols} variant is not a fresh test: its two books over 2005--2019 were already seen
+in the sanity ladder (B and Z below B by about 4.6 bp per month in log return). It is in the family so that
+it gets the same inference (EWC bound, Part~4) and the same multiple-testing correction as the others, and so
+that the family is not chosen after seeing it.
+
+\emph{Multiple testing and what counts as value.} Four variants, one family, separate from the splits and
+the tutors' variants. Each variant gets the one-sided EWC $p$-value of $H_0\colon\theta^* \le 0$ ($t_8$);
+Holm's step-down procedure at family level 10\% decides which variants show value (thresholds $10\%/4,
+10\%/3, 10\%/2, 10\%$), and the Bonferroni bound is the one-sided $1 - 0.10/4 = 97.5\%$ EWC bound. Z shows
+value under a variant only if Holm rejects its $H_0$. The Sharpe ratios of the two books are reported for
+every variant as a description of the model, without any test, with the share of months at the smallest
+and the largest penalty and the median penalty.
+
+\emph{Guards and checks.} With \code{--real} the script first recomputes $Y_t$ with \code{Settings()} and
+stops unless it matches the committed $Y_t$ of the final run to $10^{-12}$
+(\code{ta\_variants.check\_reference}). It also stops if \code{data/results/tuning\_variants/} exists or if
+\code{scripts/} has uncommitted changes, and records the commit. On a synthetic panel the \code{'mse'} path
+gives exactly the same $Q_t$, $Y_t$ and penalties as the committed pipeline (bit for bit). New tests:
+\code{tests/test\_pipeline\_tuning.py} (7 tests: the default and the validation of the option, the rank
+correlation, ties, the two scores on a hand-computed month, the refit with the chosen penalty, and a toy
+case where the squared error prefers predicting 0 while the book and the rank correlation pick least squares)
+and \code{tests/test\_tuning\_variants.py} (3 tests, one running the four variants end to end on a small
+synthetic panel). One fit at the real size (500 stocks, 64 features, 60 months) takes about 0.1 s with every
+criterion, so the real run should take about as long as the tutors' variants (about 10 minutes per variant).
+
 \clearpage
 \section{Status and log}
 \label{sec:log}
@@ -3743,6 +3815,11 @@ signals show their textbook signs before 2000 and none after 2005, the pipeline 
 features do better) and finds a leaked oracle; no bug. The books are momentum books, hit by the 2007 and 2009
 momentum crashes, and least squares beats the MSE-tuned ridge. New \code{scripts/real\_sanity\_figures.py}
 (a figure, two tables, 4 new tests in \code{tests/test\_real\_sanity\_figures.py}).
+New option \code{Settings.tuning} (default \code{'mse'}, the Part~0 pipeline): \code{pipeline.fit} can
+choose the ridge penalty on the validation book return or the validation rank correlation instead of the
+squared error. Four exploratory tuning variants and their multiple-testing rule fixed before running
+(Section~\ref{sec:tuning-variants}, \code{scripts/tuning\_variants.py}); 10 new tests in two new files.
+Not run yet: the real run waits for the group's go.
 
 \subsection*{Next tasks}
 \label{sec:next}

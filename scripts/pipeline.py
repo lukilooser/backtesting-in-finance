@@ -115,11 +115,63 @@ def ridge_path(x, y, alphas):
     return y_mean - x_mean @ coef, coef
 
 
+def spearman(prediction, ret):
+    """Spearman correlation of every column of `prediction` (stocks, penalties) with `ret` (stocks), with
+    average ranks for ties; NaN for a constant column or fewer than two stocks."""
+    if len(ret) < 2:
+        return np.full(prediction.shape[1], np.nan)
+    ranks = pd.DataFrame(prediction).rank().to_numpy()
+    ranks_ret = pd.Series(ret).rank().to_numpy()
+    ranks, ranks_ret = ranks - ranks.mean(axis=0), ranks_ret - ranks_ret.mean()
+    scale = np.sqrt((ranks ** 2).sum(axis=0) * (ranks_ret ** 2).sum())
+    with np.errstate(invalid='ignore', divide='ignore'):
+        return np.where(scale > 0, ranks.T @ ranks_ret / scale, np.nan)
+
+
+def validation_scores(validation, key, intercept, coef, settings):
+    """Score of every penalty on the validation months, from what the book uses (settings.tuning):
+
+    'book': mean over the validation months of the gross return of the month's book,
+            portfolio(prediction, permno, settings), a stock without an observed return earning 0 as in run();
+    'rank_ic': mean over the validation months of the Spearman correlation between the predictions and the
+            returns of the stocks with an observed return.
+    `intercept` (A,) and `coef` (p, A) are the ridge path fitted before the validation months. Returns one
+    score per penalty, larger is better; NaN where no validation month gives a score.
+    """
+    scores = []
+    for month in validation:
+        prediction = intercept + month[key] @ coef          # (stocks, penalties)
+        if settings.tuning == 'book':
+            realised = np.nan_to_num(month['ret'], nan=0.0)
+            scores.append([portfolio(prediction[:, a], month['permno'], settings).to_numpy() @ realised
+                           for a in range(prediction.shape[1])])
+        elif settings.tuning == 'rank_ic':
+            observed = np.isfinite(month['ret'])
+            scores.append(spearman(prediction[observed], month['ret'][observed]))
+        else:
+            raise ValueError(f'validation_scores has no score for tuning {settings.tuning!r}')
+    scores = np.asarray(scores, dtype=float)
+    counts = np.isfinite(scores).sum(axis=0)
+    return np.where(counts > 0, np.nansum(scores, axis=0) / np.maximum(counts, 1), np.nan)
+
+
+def best_penalty(alphas, scores):
+    """The penalty with the largest score; ties, and the case where no penalty has a score, go to the
+    largest penalty (the more regularised model)."""
+    alphas, scores = np.asarray(alphas, dtype=float), np.asarray(scores, dtype=float)
+    finite = np.isfinite(scores)
+    if not finite.any():
+        return alphas.max()
+    return alphas[finite & (scores == scores[finite].max())].max()
+
+
 def fit(train, key, settings):
     """Tune alpha on the last validation months of the window, then refit on the whole window.
 
     `train` is the list of per-month dicts for t-l, ..., t-1 in chronological order and
     `key` selects the features: 'x0' (baseline) or 'x1' (baseline + additional).
+    settings.tuning 'mse' (Part 0): alpha with the smallest validation mean squared error of the training
+    target. 'book' or 'rank_ic': alpha with the largest validation score of validation_scores.
     """
     def stack(part):
         x = np.vstack([m[key] for m in part])
@@ -128,11 +180,15 @@ def fit(train, key, settings):
         return x[keep], y[keep]
 
     alphas = np.asarray(settings.alphas)
+    validation = train[-settings.validation_months:]
     x_fit, y_fit = stack(train[:-settings.validation_months])
-    x_val, y_val = stack(train[-settings.validation_months:])
     intercept, coef = ridge_path(x_fit, y_fit, alphas)
-    mse = ((y_val[:, None] - intercept - x_val @ coef) ** 2).mean(axis=0)
-    alpha = alphas[np.argmin(mse)]
+    if settings.tuning == 'mse':
+        x_val, y_val = stack(validation)
+        mse = ((y_val[:, None] - intercept - x_val @ coef) ** 2).mean(axis=0)
+        alpha = alphas[np.argmin(mse)]
+    else:
+        alpha = best_penalty(alphas, validation_scores(validation, key, intercept, coef, settings))
 
     x_all, y_all = stack(train)
     intercept, coef = ridge_path(x_all, y_all, np.array([alpha]))
