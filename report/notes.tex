@@ -3305,6 +3305,57 @@ the value of Z, below the pre-registered final run. Right: annualised Sharpe rat
 \label{fig:real-variants}
 \end{figure}
 
+\paragraph{The $[-0.5, 0.5]$ scale with the penalty compensated (7 December 2026).} In a month of $N$ stocks
+the unit-variance feature is the half-scale feature times $k = \sqrt{12}\,(N-1)/N$, and ridge with penalty
+$\alpha$ on $x/k$ fits exactly as ridge with penalty $k^2\alpha$ on $x$. So \code{half\_scale} also made every
+penalty of the grid about 12 times stronger. \code{scripts/half\_scale\_fair.py} (committed as \code{7f047b0}
+before running, 4 new tests in \code{tests/test\_half\_scale\_fair.py}: the factor between the two scales, the
+ridge identity, the settings and an end-to-end run) divides the grid by 12 and runs the whole final-run
+pipeline once (6 minutes; outputs in \code{report/results/half\_scale\_fair/}). Result: $\bar Y = -3.1$ bp per
+month, one-sided 90\% EWC bound $-8.4$ bp (final run $-2.2$ and $-7.6$; uncompensated $-3.6$ and $-11.1$). The
+rescaled penalty is the final run's in 100\% (B) and 99\% (B and Z) of the months, and $Y_t$ correlates 0.96
+with the final run's; the gap in the mean comes from the one or two months where the B and Z model chose
+another penalty (164 bp in one month), because the factor $(N-1)/N$ differs a little across features and
+months. \emph{Reading}: the scale itself changes nothing; the earlier difference came from the grid.
+
+\paragraph{Equal-weighted top/bottom 10\% book (7 December 2026).} An analysis outside this repository (a
+claude.ai page, ``Why the extra data did not help'') tried 18 constructions and periods and found the largest
+mean gain of $Z$ with an equal-weighted book long the 10\% highest and short the 10\% lowest predictions,
+every 90\% bound below zero. Because this book was picked after seeing those results, it is exploratory twice
+over; next to the 90\% bound we report the Bonferroni bound over the 18 tries. \code{scripts/top\_bottom\_10.py}
+(committed as \code{583be4e} before running, 3 new tests) runs the whole final-run pipeline with this book
+(evaluation 2005--2019) and, with the final run's feature lists, the rank and 10\% books over 1968--2019 (10
+minutes; outputs in \code{report/results/top\_bottom\_10/}; the rank book reproduces the sanity ladder and the
+10\% book over 2005--2019 the variant, both to $10^{-16}$). Figures and table by
+\code{scripts/real\_book10\_figures.py}.
+\begin{table}[ht]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\input{tables/real_book10.tex}
+\caption{Rank book (final run) and equal-weighted top/bottom 10\% book, by period: mean of $Y_t$, one-sided
+90\% EWC bound and Bonferroni bound over 18 tries (bp per month), one-sided $p$-value, annualised Sharpe ratio
+of each book and turnover of the $B$ and $Z$ book.}
+\label{tab:real-book10}
+\end{table}
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{figures/final/real_book10.pdf}
+\caption{Rank book and top/bottom 10\% book. Left: mean value of $Z$ and its one-sided 90\% EWC bound by
+period. Right: cumulative $Y_t$, 1968--2019 (shaded: the evaluation period of the final run).}
+\label{fig:real-book10}
+\end{figure}
+\begin{itemize}[nosep]
+  \item \emph{The same numbers as the outside analysis}: $+4.8$, $+9.4$ and $+7.1$ bp per month over 1990--2004,
+    2005--2019 and 1990--2019, bounds $-9.6$, $-5.2$ and $-5.6$ bp.
+  \item \emph{No evidence of value over 2005--2019}: the mean is positive ($+9.4$ bp) but the bound is below 0
+    ($p = 0.20$; Bonferroni $-25.1$ bp). The 10\% book is more concentrated and trades more (turnover 2.1
+    against 1.4), so $Y_t$ is noisier: the gap between the mean and the bound is 14.6 bp against 5.4 bp for the
+    rank book. Both 10\% books lose more money than the rank books ($-0.77\%$ and $-0.68\%$ per month).
+  \item \emph{Before 2000} the 10\% book gives $Z$ a larger gain ($+18.3$ bp, bound $+8.9$ bp, $p = 0.014$), not
+    significant after the correction for the 18 tries ($-4.0$ bp).
+\end{itemize}
+
 \subsection{Sanity checks of the data and of the model}
 \label{sec:sanity}
 In every split and every variant both books lose money over 2005--2019 (annualised Sharpe ratio about
@@ -3871,6 +3922,14 @@ Check of the sign of the momentum bet (\code{scripts/momentum\_sign.py}, committ
 tests, run once on the real data; Section~\ref{sec:sanity}): after 2005 the one-feature model bets against
 momentum in 47\% of the months, at the wrong times, which costs about 0.38\% per month; the fixed momentum
 book loses less than the noise book.
+Two more exploratory variants, each committed before its single run: the $[-0.5, 0.5]$ scale with the
+penalty grid divided by 12 (\code{scripts/half\_scale\_fair.py}, \code{7f047b0}; bound $-8.4$ bp, the scale
+itself changes nothing) and the equal-weighted top/bottom 10\% book (\code{scripts/top\_bottom\_10.py},
+\code{583be4e}; mean $+9.4$ bp, bound $-5.2$ bp over 2005--2019; Section~\ref{sec:ta-variants}). Figures for
+the tutors' meeting from the committed results only: \code{scripts/real\_momentum\_figures.py} (the sign of
+the momentum bet), \code{scripts/real\_meeting\_figures.py} (signals by period, gains over a noise feature and
+over the momentum-only model with EWC intervals, costs, value of $Z$ by year, feature scale) and
+\code{scripts/real\_book10\_figures.py}; 13 new tests in five new files.
 First draft of the final report, \code{report/final\_report/report.tex} (IEEEtran conference format,
 compiled with tectonic): four pages of text with references, the figures in an appendix. Every number is
 taken from these notes or from the committed results in \code{report/results/}; numbers that exist only

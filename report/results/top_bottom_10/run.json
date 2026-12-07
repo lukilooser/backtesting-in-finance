@@ -1,0 +1,91 @@
+{
+  "source": "monthly",
+  "variant": {
+    "book": "top_bottom",
+    "book_fraction": 0.1
+  },
+  "tries": 18,
+  "settings": {
+    "preview_start": 200001,
+    "preview_end": 201912,
+    "window": 60,
+    "alphas": [
+      0.001,
+      0.0031622776601683794,
+      0.01,
+      0.03162277660168379,
+      0.1,
+      0.31622776601683794,
+      1.0,
+      3.1622776601683795,
+      10.0,
+      31.622776601683793,
+      100.0
+    ],
+    "validation_months": 12,
+    "cost_bps": 10.0,
+    "utility": "log",
+    "eta": null,
+    "min_feature_coverage": 0.1,
+    "ewc_terms": 8,
+    "confidence": 0.9,
+    "sided": "lower",
+    "outside_model": "mlp",
+    "outside_hidden": [
+      64,
+      64
+    ],
+    "outside_seed": 0,
+    "outside_robustness": "linear",
+    "feature_scale": "unit_variance",
+    "target": "excess",
+    "book": "top_bottom",
+    "book_fraction": 0.1,
+    "tuning": "mse"
+  },
+  "history_settings": {
+    "preview_start": 196301,
+    "preview_end": 201912,
+    "window": 60,
+    "alphas": [
+      0.001,
+      0.0031622776601683794,
+      0.01,
+      0.03162277660168379,
+      0.1,
+      0.31622776601683794,
+      1.0,
+      3.1622776601683795,
+      10.0,
+      31.622776601683793,
+      100.0
+    ],
+    "validation_months": 12,
+    "cost_bps": 10.0,
+    "utility": "log",
+    "eta": null,
+    "min_feature_coverage": 0.1,
+    "ewc_terms": 8,
+    "confidence": 0.9,
+    "sided": "lower",
+    "outside_model": "mlp",
+    "outside_hidden": [
+      64,
+      64
+    ],
+    "outside_seed": 0,
+    "outside_robustness": "linear",
+    "feature_scale": "unit_variance",
+    "target": "excess",
+    "book": "rank",
+    "book_fraction": 0.2,
+    "tuning": "mse"
+  },
+  "commit": "583be4ee42c872cbf58494fc8a1c385f703b59f8",
+  "uncommitted_scripts": false,
+  "reference_gaps": {
+    "rank_vs_ladder": 9.985502008591496e-17,
+    "ten_vs_official": 9.8879238130678e-17
+  },
+  "seconds": 616.0
+}

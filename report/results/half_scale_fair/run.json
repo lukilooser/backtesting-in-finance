@@ -1,0 +1,51 @@
+{
+  "source": "monthly",
+  "settings": {
+    "preview_start": 200001,
+    "preview_end": 201912,
+    "window": 60,
+    "alphas": [
+      8.333333333333333e-05,
+      0.00026352313834736497,
+      0.0008333333333333334,
+      0.002635231383473649,
+      0.008333333333333333,
+      0.026352313834736494,
+      0.08333333333333333,
+      0.26352313834736496,
+      0.8333333333333334,
+      2.6352313834736494,
+      8.333333333333334
+    ],
+    "validation_months": 12,
+    "cost_bps": 10.0,
+    "utility": "log",
+    "eta": null,
+    "min_feature_coverage": 0.1,
+    "ewc_terms": 8,
+    "confidence": 0.9,
+    "sided": "lower",
+    "outside_model": "mlp",
+    "outside_hidden": [
+      64,
+      64
+    ],
+    "outside_seed": 0,
+    "outside_robustness": "linear",
+    "feature_scale": "half",
+    "target": "excess",
+    "book": "rank",
+    "book_fraction": 0.2,
+    "tuning": "mse"
+  },
+  "factor": 12.0,
+  "commit": "7f047b0372399b956f4022a418b6f083add968cb",
+  "uncommitted_scripts": false,
+  "gap_to_final_run": {
+    "largest_gap_y": 0.0163778148806226,
+    "corr_y": 0.9629922811187279,
+    "mean_y": -0.0003100290389863159,
+    "mean_y_reference": -0.00022140940373930644
+  },
+  "seconds": 350.4
+}
