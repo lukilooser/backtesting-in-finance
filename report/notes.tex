@@ -3305,6 +3305,84 @@ the value of Z, below the pre-registered final run. Right: annualised Sharpe rat
 \label{fig:real-variants}
 \end{figure}
 
+\subsection{Sanity checks of the data and of the model}
+\label{sec:sanity}
+In every split and every variant both books lose money over 2005--2019 (annualised Sharpe ratio about
+$-0.36$). Is something wrong with the data or the model, or do the signals simply not work there? Four
+checks answer it (\code{scripts/sanity\_checks.py}, committed as \code{eafc548} before running, 13 minutes;
+outputs in \code{report/results/sanity/}). They are diagnostics of the pipeline, not new tests of the value
+of Z. Everything is \code{Settings()} and the feature lists the final run kept; only the dates change.
+\begin{enumerate}[nosep]
+  \item \emph{Timing.} The outcome of month $t$ must be the return of month $t+1$. The Chen--Zimmermann
+    predictor STreversal is the return of the month itself, so \code{target\_ret\_1m}$(t)$ must equal
+    STreversal$(t+1)$: it does on all 365{,}443 stock-months where both are observed (correlation 1.0).
+    There is no look-ahead and no lag.
+  \item \emph{Single signals without any model} (Table~\ref{tab:real-sanity-signals}): rank-weighted books
+    sorted on eight classic signals. Over 1968--1999 they show the textbook signs on S\&P 500 stocks:
+    momentum $+0.58\%$ per month ($t = 3.3$), short-term reversal $-0.60\%$ ($t = -4.3$), small minus
+    big. Over 2005--2019 every one of them is within $0.15\%$ of zero, with $|t| < 0.8$.
+  \item \emph{A ladder of models over the whole history} (Table~\ref{tab:real-sanity-ladder},
+    Figure~\ref{fig:real-sanity}): the pipeline itself (\code{pipeline.run}) with formation months
+    1963--2019, from one feature (Mom12m: with one feature the ridge book is the book of a linear
+    regression) to 189 predictors, plus least squares (penalty $10^{-8}$). Over 1968--1999 the same pipeline
+    earns money, and more features do better: Sharpe ratio 0.5 with 1 feature or 8 signals, 1.4 with B,
+    1.5 with B and Z, 1.7 with every predictor (1.0 to 1.2\% per month from B on). Over 2005--2019 every
+    book loses.
+  \item \emph{Leak test.} A pure noise feature earns nothing before costs: it loses $0.28\%$ per month,
+    which is the 10 bp cost of its turnover of 2.7. Adding the next-month return itself as a feature (an
+    oracle) gives $+15\%$ per month (Sharpe ratio above 10). The pipeline does find a signal when there
+    is one, with the right sign.
+\end{enumerate}
+\emph{No bug.} The data are aligned, the books are built the right way round and the model learns: it
+worked for three decades. What fails is the period. Two further readings:
+\begin{itemize}[nosep]
+  \item \emph{The books are momentum books.} Their returns over 2005--2019 have a correlation of 0.79
+    with the book sorted on Mom12m alone, and two momentum crashes dominate the losses: August 2007 and above
+    all the 2009 rebound ($-61\%$ in log return for B, $-63\%$ for B and Z). Without 2009 the Sharpe ratios of
+    B and of B and Z over 2005--2019 are $-0.14$.
+  \item \emph{Least squares beats the tuned ridge in every period} (Sharpe ratio 1.7 to 1.9 against 1.4
+    to 1.5 before 2000; 2009 at $-24\%$ instead of $-61\%$). The penalty is tuned on the mean squared error
+    of the validation months, which prefers small predictions whenever returns are hard to predict, while
+    the book only uses their ranking. A large penalty turns the ridge into a sum of single-signal
+    regressions; with 17 momentum variants among the 42 Price features, that leans on momentum. Tuning the
+    penalty on the ranking (or the book's return) instead would align the model with its use; that would be
+    a new exploratory variant, to be fixed before it is run.
+\end{itemize}
+Before 2000 Z also added value on the same pipeline: over 1968--1999, $\bar Y = +6.8$ bp per month
+with a one-sided 90\% EWC lower bound of $+3.4$ bp. This is exploratory and on another period (with
+analyst data only from the late 1970s); it does not change the pre-registered conclusion for 2005--2019.
+It says that the answer to ``is Z worth buying?'' depends on the period, and that the period of our
+preview is one where these price signals stopped working on large stocks.
+
+\begin{table}[ht]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\input{tables/real_sanity_signals.tex}
+\caption{Single classic signals without any model: rank-weighted long-short books on S\&P 500 stocks,
+mean return in \% per month (no cost) and its $t$-statistic, by period.}
+\label{tab:real-sanity-signals}
+\end{table}
+
+\begin{table}[ht]
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\input{tables/real_sanity_ladder.tex}
+\caption{The ladder of models through the pipeline over the whole history: mean net return in \% per
+month and annualised Sharpe ratio (SR), by period. Ridge as in \code{Settings()} unless ``least
+squares''. The last two rows are the leak test.}
+\label{tab:real-sanity-ladder}
+\end{table}
+
+\begin{figure}[ht]
+\centering
+\includegraphics[width=\textwidth]{figures/final/real_sanity.pdf}
+\caption{Cumulative log net return of the books of the ladder, 1968--2019. The shaded period is the
+evaluation of the final run.}
+\label{fig:real-sanity}
+\end{figure}
+
 \clearpage
 \section{Status and log}
 \label{sec:log}
@@ -3657,6 +3735,14 @@ tests in three new files. Committed as \code{01eb4ac}, then run once on the real
 check: no variant shows value. Outputs in \code{report/results/ta\_variants/}; new
 \code{scripts/real\_variants\_figures.py} draws their figure and table (3 new tests in
 \code{tests/test\_real\_variants\_figures.py}).
+
+\paragraph{7 December 2026 (Victor).}
+Sanity checks of the data and of the model (Section~\ref{sec:sanity}, \code{scripts/sanity\_checks.py},
+4 new tests), committed as \code{eafc548} and run on the real data: the outcome timing is exact, single
+signals show their textbook signs before 2000 and none after 2005, the pipeline earns before 2000 (more
+features do better) and finds a leaked oracle; no bug. The books are momentum books, hit by the 2007 and 2009
+momentum crashes, and least squares beats the MSE-tuned ridge. New \code{scripts/real\_sanity\_figures.py}
+(a figure, two tables, 4 new tests in \code{tests/test\_real\_sanity\_figures.py}).
 
 \subsection*{Next tasks}
 \label{sec:next}
