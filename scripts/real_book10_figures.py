@@ -1,11 +1,12 @@
 """Figures and table of the equal-weighted top/bottom 10% book (scripts/top_bottom_10.py).
 
 Run: pixi run python scripts/real_book10_figures.py
-     -> report/figures/final/real_book10.pdf, report/figures/final/real_book10_books.pdf and
-        report/tables/real_book10.tex
+     -> report/figures/final/real_book10.pdf, real_book10_books.pdf, real_book10_series.pdf,
+        real_book10_bounds.pdf and report/tables/real_book10.tex
 
 Everything is read from report/results/top_bottom_10/ (committed outputs, no licensed data); nothing is
-re-estimated. The style is that of report_figures.py.
+re-estimated. The style is that of report_figures.py. real_book10_series and real_book10_bounds are the
+final run's figures real_series and real_bounds (real_figures.py) drawn on the 10% variant's outputs.
 """
 from pathlib import Path
 
@@ -114,11 +115,31 @@ def table(data):
     _write('book10', lines)
 
 
+def _renamed(draw, name, outputs):
+    """Draw one figure of real_figures.py on other outputs and save it under another name."""
+    import real_figures
+    original = real_figures._save
+    real_figures._save = lambda fig, _: original(fig, name)
+    try:
+        draw(outputs)
+    finally:
+        real_figures._save = original
+
+
+def figures_like_the_final_run(ten=TEN):
+    """The final run's series and bounds figures, for the 10% variant (evaluation 2005-2019)."""
+    import real_figures
+    outputs = real_figures.load(ten / 'top_bottom_10')
+    _renamed(real_figures.series, 'real_book10_series', outputs)
+    _renamed(real_figures.bounds, 'real_book10_bounds', outputs)
+
+
 def main():
     data = load()
     figure(data)
     figure_books(data)
     table(data)
+    figures_like_the_final_run()
 
 
 if __name__ == '__main__':
