@@ -3383,6 +3383,53 @@ evaluation of the final run.}
 \label{fig:real-sanity}
 \end{figure}
 
+\paragraph{Does the model bet on momentum in the wrong direction? (7 December 2026, after the checks
+above.)} Over 2005--2019 the noise book loses only its costs ($-0.28\%$ per month, gross about 0), while the
+one-feature book (Mom12m) loses $-0.53\%$ net, $-0.43\%$ before costs, although the book sorted on Mom12m
+without any model earns about 0 before costs. With one feature the ridge book only depends on the sign of
+the fitted slope: positive gives the momentum book (long past winners), negative the same book reversed.
+\code{scripts/momentum\_sign.py} (committed as \code{e773fa2} before running, 3 new tests in
+\code{tests/test\_momentum\_sign.py}; run once on the real data, 71 seconds, outputs in
+\code{report/results/momentum\_sign/}) records the slope each month, the fixed momentum book (always long
+past winners) and the model's book, and the rank correlation between the prediction of the B model and
+Mom12m. Its net books reproduce \code{one\_feature} and \code{price\_b} of the ladder to $10^{-16}$.
+\begin{center}
+\footnotesize
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+period & months & against & fixed gross & model gross & fixed, model long & fixed, model short & B corr. \\
+\midrule
+1968--1999 & 384 & 1.6\% & $+0.58$ & $+0.56$ & $+0.57$ & $+0.61$ & 0.31 \\
+2000--2004 & 60 & 1.7\% & $-0.15$ & $-0.29$ & $-0.22$ & $+4.09$ & 0.42 \\
+2005--2019 & 180 & 47.2\% & $-0.05$ & $-0.43$ & $-0.46$ & $+0.41$ & 0.07 \\
+2005--2019 without 2009 & 168 & 45.8\% & $+0.33$ & $-0.25$ & $+0.07$ & $+0.63$ & 0.07 \\
+2007 & 12 & 66.7\% & $+0.72$ & $-1.70$ & $-1.47$ & $+1.81$ & $-0.01$ \\
+2009 & 12 & 66.7\% & $-5.32$ & $-2.93$ & $-12.37$ & $-1.79$ & $-0.05$ \\
+2016 & 12 & 0\% & $-1.89$ & $-1.89$ & $-1.89$ & --- & 0.45 \\
+\bottomrule
+\end{tabular}
+\end{center}
+Returns in \% per month before costs; ``against'': share of months with a negative slope (the model bets
+against momentum); ``fixed, model long/short'': mean gross return of the fixed momentum book in the months
+the model is long or short momentum; ``B corr.'': mean rank correlation of the B prediction with Mom12m.
+\begin{itemize}[nosep]
+  \item \emph{Yes, and at the wrong times.} Before 2000 the model almost always bets with momentum and earns
+    what the signal earns. After 2005 it bets against momentum in 47\% of the months, and momentum then
+    earned $+0.41\%$ per month; in the months it bet with momentum, momentum lost $0.46\%$. The timing
+    costs about $0.38\%$ per month: the whole gap between the model and the fixed book.
+  \item \emph{The signal itself did not die, except in 2009.} The fixed momentum book loses $0.13\%$ per month
+    net over 2005--2019 (less than the noise book) and earns $+0.25\%$ net without 2009. In the 4 months of 2009
+    when the model bet with momentum, momentum lost $12.4\%$ per month.
+  \item \emph{Why.} The slope is re-estimated on the last 60 months, so it follows the recent performance
+    of the signal: after a bad stretch for momentum it bets against it, just before momentum recovers. The
+    B book does the same through its 17 momentum variants: its correlation with Mom12m falls from 0.31--0.42
+    before 2005 to 0.07 on average after, negative in 2007 and 2009, 0.45 in 2016.
+  \item \emph{For the final run.} Both books share this problem, so it does not bias $Y_t$ in one
+    direction, but it adds noise to both and makes the books lose money; a model whose signs come from a
+    longer history (or are fixed in advance) would be a new exploratory variant, to be fixed before running.
+\end{itemize}
+
 \subsection{Tuning the ridge penalty on what the book uses (fixed before running)}
 \label{sec:tuning-variants}
 The sanity checks point to one weak spot of the model (Section~\ref{sec:sanity}). The final run picks the
@@ -3820,6 +3867,10 @@ choose the ridge penalty on the validation book return or the validation rank co
 squared error. Four exploratory tuning variants and their multiple-testing rule fixed before running
 (Section~\ref{sec:tuning-variants}, \code{scripts/tuning\_variants.py}); 10 new tests in two new files.
 Not run yet: the real run waits for the group's go.
+Check of the sign of the momentum bet (\code{scripts/momentum\_sign.py}, committed as \code{e773fa2}, 3 new
+tests, run once on the real data; Section~\ref{sec:sanity}): after 2005 the one-feature model bets against
+momentum in 47\% of the months, at the wrong times, which costs about 0.38\% per month; the fixed momentum
+book loses less than the noise book.
 First draft of the final report, \code{report/final\_report/report.tex} (IEEEtran conference format,
 compiled with tectonic): four pages of text with references, the figures in an appendix. Every number is
 taken from these notes or from the committed results in \code{report/results/}; numbers that exist only

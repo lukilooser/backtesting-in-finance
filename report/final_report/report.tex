@@ -1,22 +1,32 @@
-\documentclass[10pt,conference,compsocconf]{IEEEtran}
+\documentclass[10pt,a4paper]{article}
 
+\usepackage[margin=2cm]{geometry}
 \usepackage{amsmath,amssymb}
 \usepackage{booktabs}
 \usepackage{graphicx}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{enumitem}
+\usepackage{titlesec}
 \usepackage[hidelinks]{hyperref}
+\usepackage{xurl}
+
+\setlist{itemsep=1pt,topsep=2pt}
+\titlespacing*{\section}{0pt}{1.4ex plus 0.4ex}{0.7ex}
+\titlespacing*{\subsection}{0pt}{1.2ex plus 0.4ex}{0.6ex}
+\titlespacing*{\paragraph}{0pt}{0.8ex plus 0.3ex}{0.8em}
+\setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
 
 \graphicspath{{../figures/final/}}
 \newcommand{\E}{\mathbb{E}}
 
 \begin{document}
 
-\title{Is the new data worth buying?\\
-Lower bounds for the value of additional stock features from a short preview}
-
-\author{\IEEEauthorblockN{Cl\'ement Badre, Brandon, Victor Legrand, Lukas Looser}
-\IEEEauthorblockA{EPFL, Machine Learning (CS-433), 2026}}
-
-\maketitle
+\begin{center}
+{\Large\bfseries Is the new data worth buying? Lower bounds for the value of additional stock features
+from a short preview}\\[0.8em]
+Cl\'ement Badre, Brandon, Victor Legrand, Lukas Looser\\[0.2em]
+{\small EPFL, Machine Learning (CS-433), 2026}
+\end{center}
 
 \begin{abstract}
 A fund can test new stock features only over a short preview. We run the same rolling ridge strategy with
@@ -71,8 +81,7 @@ months; its penalty is chosen among 11 values from $10^{-3}$ to $10^{2}$ on the 
 and the model is then refitted on all 60. The book is rank-weighted long--short on all stocks: the long
 side sums to $+1$ and the short side to $-1$. Trading costs are 10 bp per unit of traded weight and
 $u(q) = \log(1+q)$. We chose a rank book rather than deciles because every stock counts and the weights
-move smoothly with the ranking, so $Y_t$ is less noisy (its standard deviation falls from 0.021 to 0.009 in
-our first synthetic checks).
+move smoothly with the ranking, so $Y_t$ is less noisy.
 
 \paragraph*{Pre-registration}
 The statement warns that choosing the utility or the rules after seeing the preview biases the result.
@@ -83,19 +92,15 @@ the real run was done \emph{once}. Anything after it is labelled exploratory.
 \centering
 \caption{Choices fixed before the real run.}
 \label{tab:choices}
-\footnotesize
-\begin{tabular}{@{}ll@{}}
+\small
+\begin{tabular}{@{}ll@{\hspace{1.5em}}ll@{}}
 \toprule
-Preview $[a,b]$ & Jan 2000 -- Dec 2019; $n = 180$ months (2005--2019) \\
-Universe & historical S\&P 500 members \\
-$B$ / $Z$ & Price (42) / Analyst + Event (22) \\
-Model & ridge, window $\ell = 60$, penalty tuned on 12 months \\
-Book, costs & rank-weighted long--short, 10 bp per unit traded \\
-Utility & $u(q) = \log(1+q)$ \\
-Main bound & EWC with $\nu = 8$, one-sided 90\% \\
-Decision & ``$Z$ has value'' if the main bound is above 0 \\
-Robustness & self-normalised, HAC (Andrews), bootstrap, naive \\
-Outside data & self-normalised PPI++, secondary analysis \\
+Preview $[a,b]$ & Jan 2000 -- Dec 2019 & Utility & $u(q) = \log(1+q)$ \\
+Measured months & $n = 180$ (2005--2019) & Main bound & EWC with $\nu = 8$, one-sided 90\% \\
+Universe & historical S\&P 500 members & Decision & buy $Z$ if the main bound is above 0 \\
+$B$ / $Z$ & Price (42) / Analyst + Event (22) & Robustness & SN, HAC, bootstrap, naive \\
+Model & ridge, $\ell = 60$, penalty tuned on 12 months & Outside data & self-normalised PPI++ (secondary) \\
+Book, costs & rank long--short, 10 bp per unit traded & & \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -161,8 +166,7 @@ true $\Omega$; 1 is the right width.
 slowly (long memory). Level~2 coverages are read against the oracle's, because $\theta^*$ is itself
 estimated.}
 \label{tab:coverage}
-\footnotesize
-\setlength{\tabcolsep}{3pt}
+\small
 \begin{tabular}{@{}lrrrrr@{}}
 \toprule
  & L1 & L1 AR 0.6 & L2 & L2 & L2 long \\
@@ -215,11 +219,6 @@ estimator. At the size
 of the real data (Level 2, network $f$), SN-PPI++ is 14\% narrower than SN and EWC-PPI++ 13\% narrower
 than EWC.
 
-\paragraph*{Other studies}
-A window of $\ell = 60$ is close to the best: a shorter window hides a weak $Z$, and a longer one
-leaves fewer measured months. The value of $Z$ falls fast when $Z$ is close to $B$: about half of it is
-lost at a correlation of 0.6.
-
 \section{Results on real data}
 
 The final run was done once, on 2 December 2026, from a clean commit (342{,}286 stock-months).
@@ -227,9 +226,11 @@ Table~\ref{tab:real} and Fig.~\ref{fig:real-bounds}.
 
 \begin{table}[t]
 \centering
+\begin{minipage}[t]{0.49\textwidth}
+\centering
 \caption{Final run: mean gain and one-sided 90\% lower bound, in bp of log utility per month.}
 \label{tab:real}
-\footnotesize
+\small
 \begin{tabular}{@{}lrr@{}}
 \toprule
 Method & $\hat\theta$ & lower bound \\
@@ -242,6 +243,26 @@ Naive & $-2.2$ & $-6.4$ \\
 SN PPI++, network $f$ ($m = 444$) & $-3.2$ & $-10.5$ \\
 \bottomrule
 \end{tabular}
+\end{minipage}\hfill
+\begin{minipage}[t]{0.49\textwidth}
+\centering
+\caption{Sanity checks: annualised Sharpe ratio of the books, net of costs.}
+\label{tab:sanity}
+\small
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Book & 1968--1999 & 2005--2019 \\
+\midrule
+1 feature (momentum) & 0.48 & $-0.43$ \\
+$B$ (42 Price features) & 1.40 & $-0.36$ \\
+$B$ and $Z$ (final model) & 1.50 & $-0.37$ \\
+All 189 predictors & 1.71 & $-0.21$ \\
+$B$ and $Z$, least squares & 1.90 & $-0.29$ \\
+Noise feature & $-1.18$ & $-1.13$ \\
+Noise and next-month return & 15.8 & 10.6 \\
+\bottomrule
+\end{tabular}
+\end{minipage}
 \end{table}
 
 \paragraph*{Decision: no evidence that $Z$ adds value}
@@ -285,30 +306,15 @@ predictors). Given the next-month return as a feature, it finds it (Sharpe 15.8)
 loses only the trading costs. After 2005 every book loses: the single signals are near zero on large
 stocks (momentum earned $+0.58$\% per month with $t = 3.3$ before 2000 and $-0.04$\% after 2005). Our books
 are mostly momentum (correlation 0.79 with the momentum book) and lose 61\% in log terms in the 2009
-momentum crash. Least squares beats the tuned ridge in every period: tuning the penalty on prediction
+momentum crash. The model also bets on momentum in the wrong direction: with momentum
+alone, it bets against it in 47\% of the months after 2005 (2\% before 2000), when momentum earned
+$+0.41$\% per month, and with it in the months it lost $0.46$\%. A book always long past winners loses
+only $0.13$\% per month after 2005, less than the noise book. Least squares beats the tuned ridge in every period: tuning the penalty on prediction
 error is not the same as tuning it on the ranking that the book uses. Over 1968--1999 $Z$ did add value
 (mean $+6.8$ bp, one-sided 90\% bound $+3.4$ bp), but this is another period and not our pre-registered
 test.
 
-\begin{table}[t]
-\centering
-\caption{Sanity checks: annualised Sharpe ratio of the books, net of costs.}
-\label{tab:sanity}
-\footnotesize
-\begin{tabular}{@{}lrr@{}}
-\toprule
-Book & 1968--1999 & 2005--2019 \\
-\midrule
-1 feature (momentum) & 0.48 & $-0.43$ \\
-$B$ (42 Price features) & 1.40 & $-0.36$ \\
-$B$ and $Z$ (final model) & 1.50 & $-0.37$ \\
-All 189 predictors & 1.71 & $-0.21$ \\
-$B$ and $Z$, least squares & 1.90 & $-0.29$ \\
-Noise feature & $-1.18$ & $-1.13$ \\
-Noise and next-month return & 15.8 & 10.6 \\
-\bottomrule
-\end{tabular}
-\end{table}
+
 
 \section{Discussion and conclusion}
 
@@ -330,10 +336,11 @@ mechanism, and on real data the coverage itself cannot be checked. Natural next 
 tuned on the book return, the whole universe, and a non-linear model.
 
 \emph{Code.} All code, tests and committed results are in the repository
-\texttt{lukilooser/backtesting-in-finance}.
+\url{https://github.com/lukilooser/backtesting-in-finance}.
 
 \begin{thebibliography}{10}
-\footnotesize
+\small
+\setlength{\itemsep}{0pt}
 \bibitem{andrews91} D.~W.~K. Andrews, ``Heteroskedasticity and autocorrelation consistent covariance
   matrix estimation,'' \emph{Econometrica}, 59(3):817--858, 1991.
 \bibitem{ppi} A.~N. Angelopoulos, S.~Bates, C.~Fannjiang, M.~I. Jordan and T.~Zrnic,
@@ -355,8 +362,8 @@ tuned on the book return, the whole universe, and a non-linear model.
 \end{thebibliography}
 
 \clearpage
-\onecolumn
-\appendix[Figures]
+\appendix
+\section{Figures}
 
 \begin{figure}[h]
 \centering
