@@ -162,10 +162,12 @@ On real data the true $\theta^*$ is unknown, so the coverage of an interval cann
 the methods at three levels. \emph{Level 1}: $Y_t$ simulated directly (iid, AR(1) with $\phi = 0.3$ or
 $0.6$, volatility regimes, $t_5$ shocks), with exact $\theta$. \emph{Level 2}: $Y_t$ made by a simple
 strategy on persistent simulated features, with exact $\theta$ and $\Omega$. \emph{Level 3}: a synthetic
-stock panel with $B$ and $Z$ and the full pipeline; $\theta^*$ comes from very long oracle runs. Each
-scenario is simulated once and stored (2000 series at Levels 1 and 2, 300--500 panels at Level 3), and
-every method is scored on the same series (designs in Appendix~B). \emph{Coverage} is the share of bounds below the truth (target
-90\%). \emph{Margin} is $\bar Y$ minus the bound, divided by the margin of an oracle bound that knows the
+stock panel with $B$ and $Z$ and the full pipeline; $\theta^*$ comes from very long oracle runs. One
+\emph{replication} is one simulated preview with $n = 180$ measured months: a series $Y_1, \dots, Y_{180}$
+drawn directly (Levels 1 and 2), or, at Level 3, a whole synthetic stock panel (300 stocks over 20 years)
+run through the pipeline, which gives one such series. Each scenario has 2{,}000 replications at Levels 1
+and 2 and 300--500 at Level 3, stored once and shared by all methods (designs in Appendix~B).
+\emph{Coverage} is the share of replications whose bound is below the truth (target 90\%). \emph{Margin} is $\bar Y$ minus the bound, divided by the margin of an oracle bound that knows the
 true $\Omega$; 1 is the right width.
 
 \begin{table}[t]
@@ -238,7 +240,7 @@ Table~\ref{tab:real}; Fig.~\ref{fig:matched} draws it next to a synthetic design
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{../figures/tuning/matched.pdf}
-\caption{Same panels, synthetic and real. Top: 500 synthetic pipeline panels, drifting payoff of $Z$,
+\caption{Same plots, synthetic and real. Top: 500 synthetic stock panels (replications), drifting payoff of $Z$,
 known $\theta^*$ (41 bp); (b) the percentage is the coverage (target 90\%), (c) the persistence that breaks
 naive and HAC. Bottom: the final run; weak dependence, all five bounds below 0. Grey: $\pm 1.96/\sqrt{n}$.}
 \label{fig:matched}
@@ -395,7 +397,7 @@ the oracle bound.}
 \includegraphics[width=0.95\textwidth]{power.pdf}
 \caption{Power of the decision rule. Left: smallest gain, in sd($Y_t$), that the main bound detects 80\%
 of the time, against the number of measured months. Middle: months needed for 80\% power. Right: the same
-by method in the drifting-payoff panel.}
+by method in the drifting-payoff design.}
 \label{fig:power}
 \end{figure}
 
