@@ -1,32 +1,29 @@
-\documentclass[10pt,a4paper]{article}
+\documentclass[10pt,conference,compsocconf]{IEEEtran}
 
-\usepackage[margin=2cm]{geometry}
-\usepackage{amsmath,amssymb}
+\usepackage[T1]{fontenc}
+\usepackage{newtxtext,newtxmath}
+\usepackage{amsmath}
 \usepackage{booktabs}
 \usepackage{graphicx}
-\usepackage[font=small,labelfont=bf]{caption}
-\usepackage{enumitem}
-\usepackage{titlesec}
 \usepackage[hidelinks]{hyperref}
 \usepackage{xurl}
 
-\setlist{itemsep=1pt,topsep=2pt}
-\titlespacing*{\section}{0pt}{1.4ex plus 0.4ex}{0.7ex}
-\titlespacing*{\subsection}{0pt}{1.2ex plus 0.4ex}{0.6ex}
-\titlespacing*{\paragraph}{0pt}{0.8ex plus 0.3ex}{0.8em}
-\setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
 
 \graphicspath{{../figures/final/}}
 \newcommand{\E}{\mathbb{E}}
 
 \begin{document}
 
-\begin{center}
-{\Large\bfseries Is the new data worth buying? Lower bounds for the value of additional stock features
-from a short preview}\\[0.8em]
-Cl\'ement Badre, Brandon Tang, Victor Legrand\\[0.2em]
-{\small EPFL, Machine Learning (CS-433), 2026}
-\end{center}
+\title{Is the new data worth buying? Lower bounds for the value of additional stock features from a
+short preview}
+
+\author{
+  Cl\'ement Badre, Brandon Tang, Victor Legrand\\
+  \textit{Supervisors: Lukas Looser, Andrea Ruglioni}\\
+  \textit{EPFL, Machine Learning (CS-433), 2026}
+}
+
+\maketitle
 
 \begin{abstract}
 A fund can test new stock features only over a short preview. We run the same rolling ridge strategy with
@@ -93,7 +90,7 @@ Choosing the utility or the rules after seeing the preview would bias the result
 So all choices (Table~\ref{tab:choices}) were justified by simulations only, committed to git, and
 the real run was done \emph{once}. Anything after it is labelled exploratory.
 
-\begin{table}[t]
+\begin{table*}[t]
 \centering
 \caption{Choices fixed before the real run.}
 \label{tab:choices}
@@ -108,7 +105,7 @@ Model & ridge, $\ell = 60$, penalty tuned on 12 months & Outside data & self-nor
 Book, costs & rank long--short, 10 bp per unit traded & & \\
 \bottomrule
 \end{tabular}
-\end{table}
+\end{table*}
 
 \section{Confidence bounds for $\theta^*$}
 
@@ -172,6 +169,7 @@ slowly (long memory). Level~2 coverages are read against the oracle's, because $
 estimated.}
 \label{tab:coverage}
 \small
+\setlength{\tabcolsep}{4pt}
 \begin{tabular}{@{}lrrrrr@{}}
 \toprule
  & L1 & L1 AR 0.6 & L2 & L2 & L2 long \\
@@ -229,18 +227,16 @@ than EWC.
 The final run was done once, on 2 December 2026, from a clean commit (342{,}286 stock-months).
 Table~\ref{tab:real}; Fig.~\ref{fig:matched} draws it next to a synthetic design.
 
-\begin{figure}[t]
+\begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{../figures/tuning/matched.pdf}
 \caption{Same panels, synthetic and real. Top: 500 synthetic pipeline panels, drifting payoff of $Z$,
 known $\theta^*$ (41 bp); (b) the percentage is the coverage (target 90\%), (c) the persistence that breaks
 naive and HAC. Bottom: the final run; weak dependence, all five bounds below 0. Grey: $\pm 1.96/\sqrt{n}$.}
 \label{fig:matched}
-\end{figure}
+\end{figure*}
 
 \begin{table}[t]
-\centering
-\begin{minipage}[t]{0.49\textwidth}
 \centering
 \caption{Final run: mean gain and one-sided 90\% lower bound, in bp of log utility per month.}
 \label{tab:real}
@@ -257,8 +253,9 @@ Naive & $-2.2$ & $-6.4$ \\
 SN PPI++, network $f$ ($m = 444$) & $-3.2$ & $-10.5$ \\
 \bottomrule
 \end{tabular}
-\end{minipage}\hfill
-\begin{minipage}[t]{0.49\textwidth}
+\end{table}
+
+\begin{table}[t]
 \centering
 \caption{Sanity checks: annualised Sharpe ratio of the books, net of costs.}
 \label{tab:sanity}
@@ -276,7 +273,6 @@ Noise feature & $-1.18$ & $-1.13$ \\
 Noise and next-month return & 15.8 & 10.6 \\
 \bottomrule
 \end{tabular}
-\end{minipage}
 \end{table}
 
 \paragraph*{Decision: no evidence that $Z$ adds value}
@@ -341,28 +337,8 @@ their level. (2) A short preview reveals only large gains: with 180 months, gain
 $Y_t$ go unseen. (3) Outside data help only through a predictor that follows $Y_t$. \emph{Limits:} one
 model (a ridge tuned on prediction error); long-memory designs rest on one mechanism.
 
-\begin{thebibliography}{10}
-\small
-\setlength{\itemsep}{0pt}
-\bibitem{andrews91} D.~W.~K. Andrews, ``Heteroskedasticity and autocorrelation consistent covariance
-  matrix estimation,'' \emph{Econometrica}, 59(3):817--858, 1991.
-\bibitem{ppi} A.~N. Angelopoulos, S.~Bates, C.~Fannjiang, M.~I. Jordan and T.~Zrnic,
-  ``Prediction-powered inference,'' \emph{Science}, 382(6671):669--674, 2023.
-\bibitem{ppipp} A.~N. Angelopoulos, J.~C. Duchi and T.~Zrnic, ``PPI++: Efficient prediction-powered
-  inference,'' arXiv:2311.01453, 2024.
-\bibitem{llsw} E.~Lazarus, D.~J. Lewis, J.~H. Stock and M.~W. Watson, ``HAR inference: recommendations
-  for practice,'' \emph{J. Business \& Economic Statistics}, 36(4):541--559, 2018.
-\bibitem{lw} A.~W. Lynch and J.~A. Wachter, ``Using samples of unequal length in generalized method of
-  moments estimation,'' \emph{J. Financial and Quantitative Analysis}, 48(1):277--307, 2013.
-\bibitem{mp} R.~D. McLean and J.~Pontiff, ``Does academic research destroy stock return
-  predictability?'' \emph{J. Finance}, 71(1):5--32, 2016.
-\bibitem{nw} W.~K. Newey and K.~D. West, ``A simple, positive semi-definite, heteroskedasticity and
-  autocorrelation consistent covariance matrix,'' \emph{Econometrica}, 55(3):703--708, 1987.
-\bibitem{pr} D.~N. Politis and J.~P. Romano, ``The stationary bootstrap,'' \emph{J. American Statistical
-  Association}, 89(428):1303--1313, 1994.
-\bibitem{shao} X.~Shao, ``A self-normalized approach to confidence interval construction in time
-  series,'' \emph{J. Royal Statistical Society B}, 72(3):343--366, 2010.
-\end{thebibliography}
+\bibliographystyle{IEEEtran}
+\bibliography{literature}
 
 \paragraph*{Code and acknowledgements}
 All code, tests and committed results are in the repository
@@ -394,8 +370,8 @@ smaller point: the CRSP data are licensed, so we never commit them; the reposito
 download them with one's own access.
 
 \clearpage
-\appendix
-\section{Figures}
+\onecolumn
+\section*{Appendix A: Figures and tables}
 
 \begin{figure}[h]
 \centering
@@ -479,7 +455,8 @@ after the fact. (c) Mean absolute rank correlation of each feature group with ne
 \label{fig:universe}
 \end{figure}
 
-\section{Use of AI tools}
+\clearpage
+\section*{Appendix B: Use of AI tools}
 We used large language model assistants during the project; the authors checked and are responsible for all
 content. Claude Code was used to draft and refactor analysis code (simulation studies,
 figure scripts, the exploratory checks), to propose experiment designs that we then fixed in writing before
