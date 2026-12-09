@@ -67,7 +67,9 @@ five interval methods on coverage, width and power, which shows that dependence,
 the usual bounds; (iii) PPI++ with a dependence-robust variance, to use data outside the preview; (iv) one
 pre-registered run on real data, followed by exploratory checks reported in full.
 
-\section{Data, pipeline and choices fixed in advance}
+\section{Models and methods}
+
+\subsection{Data and trading model}
 
 \paragraph*{Data}
 Monthly CRSP returns of the historical S\&P 500 members, 1963--2019, and the 212 predictors of the
@@ -76,13 +78,15 @@ Chen--Zimmermann open-source asset pricing data. $B_t$ is their \emph{Price} gro
 (verified on all stock-months, so there is no look-ahead). Features present in less than 10\% of the preview stock-months
 are dropped; 42 baseline and 22 additional features remain.
 
-\paragraph*{Pipeline}
+\paragraph*{Trading model}
 Each month, every feature is ranked across stocks and centred (missing values get 0). A ridge regression
-predicts the next-month return minus its cross-sectional mean. It is trained on the last $\ell = 60$
-months; its penalty is chosen among 11 values from $10^{-3}$ to $10^{2}$ on the last 12 of these months,
-and the model is then refitted on all 60. The book is rank-weighted long--short on all stocks: the long
-side sums to $+1$ and the short side to $-1$. Trading costs are 10 bp per unit of traded weight and
-$u(q) = \log(1+q)$. A rank book (rather than deciles) makes $Y_t$ less noisy. The book is self-financing, so
+predicts the next-month return minus its cross-sectional mean, $\tilde r$: on the $N$ stock-months of the
+last $\ell = 60$ months it minimises $\frac1N\sum(\tilde r - c - x^\top\beta)^2 + \alpha\|\beta\|^2$. The
+penalty $\alpha$ is chosen among 11 values from $10^{-3}$ to $10^{2}$ by the squared error on the last 12 of
+these months, and the model is then refitted on all 60. The book is rank-weighted long--short on all
+stocks: if stock $i$ has the $k_i$-th smallest prediction among $N_t$, then $w_{t,i} \propto k_i -
+(N_t+1)/2$, scaled so that the long side sums to $+1$ and the short side to $-1$. Trading costs are
+$C_t = 10\,\text{bp} \times \sum_i |w_{t,i} - w_{t-1,i}|$ and $u(q) = \log(1+q)$. A rank book (rather than deciles) makes $Y_t$ less noisy. The book is self-financing, so
 its return is already an excess return (no risk-free rate subtracted); Sharpe ratios are annualised.
 
 \paragraph*{Pre-registration}
@@ -107,13 +111,13 @@ Book, costs & rank long--short, 10 bp per unit traded & & \\
 \end{tabular}
 \end{table*}
 
-\section{Confidence bounds for $\theta^*$}
+\subsection{Lower bounds for $\theta^*$}
 
 The fund only needs to know if the gain is positive, so we report one-sided lower bounds. A one-sided
 bound at level $L$ is the lower end of the two-sided interval at level $2L-1$. Under the rule ``buy if
 the bound is above 0'', a calibrated 90\% bound buys a worthless $Z$ 10\% of the time.
 
-\subsection{Bounds from $Y_1, \dots, Y_n$ only}
+\paragraph*{Bounds from $Y_1, \dots, Y_n$ only}
 All bounds have the form $\bar Y - c\,\sqrt{\hat\Omega/n}$; they differ in the variance $\hat\Omega$ and
 in the critical value $c$.
 \begin{itemize}
@@ -122,9 +126,10 @@ in the critical value $c$.
     bandwidth, and a normal quantile.
   \item \emph{Block bootstrap}: the stationary bootstrap~\cite{pr} with mean block length 6, studentised
     with the HAC standard error in each resample.
-  \item \emph{Self-normalised} (SN)~\cite{shao}: it uses the partial sums of $Y_t$ instead of an estimate
-    of $\Omega$, with a non-standard critical value. The one-sided 90\% value is not tabulated, so we
-    simulated it (400{,}000 Brownian paths).
+  \item \emph{Self-normalised} (SN)~\cite{shao}: instead of an estimate of $\Omega$ it uses
+    $V_n = n^{-2}\sum_{t=1}^n S_t^2$ with the partial sums $S_t = \sum_{j \le t}(Y_j - \bar Y)$, so the
+    bound is $\bar Y - c\sqrt{V_n/n}$. The limit law is not normal and the one-sided 90\% value is not
+    tabulated, so we simulated it (400{,}000 Brownian paths): $c = 3.87$.
   \item \emph{EWC}~\cite{llsw}: $\hat\Omega = \frac{1}{\nu}\sum_{j=1}^{\nu} \Lambda_j^2$ is the mean of
     $\nu$ squared low-frequency cosine terms,
     \begin{equation}
@@ -150,7 +155,7 @@ on a few summaries $X_t$ observed over the whole history. On real data, $f_t$ is
 pipeline when $Z$ is replaced by a prediction of $Z$ from $B$ (a network with two layers of 64 units,
 trained on preview stock-months only).
 
-\section{Simulation study}
+\section{Results on simulated data}
 
 On real data the true $\theta^*$ is unknown, so the coverage of an interval cannot be measured. We test
 the methods at three levels. \emph{Level 1}: $Y_t$ simulated directly (iid, AR(1) with $\phi = 0.3$ or
@@ -158,7 +163,7 @@ $0.6$, volatility regimes, $t_5$ shocks), with exact $\theta$. \emph{Level 1.5}:
 strategy on persistent simulated features, with exact $\theta$ and $\Omega$. \emph{Level 2}: a synthetic
 stock panel with $B$ and $Z$ and the full pipeline; $\theta^*$ comes from very long oracle runs. Each
 scenario is simulated once and stored (2000 series at Levels 1 and 1.5, 300--500 panels at Level 2), and
-every method is scored on the same series. \emph{Coverage} is the share of bounds below the truth (target
+every method is scored on the same series (designs in Appendix~B). \emph{Coverage} is the share of bounds below the truth (target
 90\%). \emph{Margin} is $\bar Y$ minus the bound, divided by the margin of an oracle bound that knows the
 true $\Omega$; 1 is the right width.
 
@@ -223,6 +228,8 @@ of the real data (Level 2, network $f$), SN-PPI++ is 14\% narrower than SN and E
 than EWC.
 
 \section{Results on real data}
+
+\subsection{The pre-registered run}
 
 The final run was done once, on 2 December 2026, from a clean commit (342{,}286 stock-months).
 Table~\ref{tab:real}; Fig.~\ref{fig:matched} draws it next to a synthetic design.
@@ -295,7 +302,7 @@ Fig.~\ref{fig:real-series}. $Z$ helped a little in 2005--2012 ($+4.1$ bp) and hu
 McLean and Pontiff~\cite{mp} find for published signals. Both books lose money ($-0.40$\% per month, Sharpe ratio
 $-0.36$; the market: 0.62), mostly in 2009; Section~\ref{sec:exploratory} checks that this is not a bug.
 
-\section{Exploratory checks}
+\subsection{Exploratory checks}
 \label{sec:exploratory}
 
 Each check below was written down before it ran, all results are reported, and families of variants use
@@ -456,7 +463,66 @@ after the fact. (c) Mean absolute rank correlation of each feature group with ne
 \end{figure}
 
 \clearpage
-\section*{Appendix B: Use of AI tools}
+\section*{Appendix B: Simulation designs and model details}
+
+All simulated previews use the settings of the real run (Table~\ref{tab:choices}): a 20-year preview,
+$\ell = 60$, $n = 180$ measured months, the same pipeline, costs and utility. Each scenario is simulated
+once and stored; every method is scored on the same series.
+
+\paragraph*{Level 1: $Y_t$ directly}
+$Y_t = \theta + e_t$ with $e_t = \phi e_{t-1} + s_t \varepsilon_t$. The volatility $s_t$ follows a
+two-state Markov chain (calm or volatile), $\varepsilon_t$ is normal or Student-$t_5$ scaled to unit
+variance, and $s_t$ is set so that sd$(Y_t)$ is fixed whatever $\phi$. Then $\theta$ and the long-run
+variance $\Omega = \sigma^2(1+\phi)/(1-\phi)$ are known exactly. 2{,}000 series per scenario.
+
+\paragraph*{Level 1.5: a simple strategy with exact $\theta$ and $\Omega$}
+Features of each stock follow a stationary Gaussian VAR(1) and $r_{i,t+1} = \beta^\top x_{i,t} + \sigma
+e_{i,t+1}$. Two investors know $\beta$: investor 1 predicts with $(B, Z)$, investor 0 with the projection
+on $B$ only. Each holds the long--short book with predicted values in place of ranks, and each month is
+scored with the mean-variance utility $q - \frac{\gamma}{2}\mathrm{Var}_t(q)$ (log utility to second order).
+$Y_t$ is then a quadratic form in Gaussians, so $\theta$ and $\Omega$ have closed forms.
+
+\paragraph*{Level 2: synthetic stock panel and the full pipeline}
+For stock $i$, month $t$ and feature $k$ (5 baseline, 8 additional):
+\begin{align*}
+  x_{i,t,k} &= \rho\, x_{i,t-1,k} + \sqrt{1-\rho^2}\, e_{i,t,k}, \qquad \rho = 0.9,\\
+  m_{t+1} &= \mu + \sigma_{t+1}\eta_{t+1}, \qquad \mu = 0.6\%, \ \sigma_{t+1} \in \{3.5\%, 7\%\}
+            \ \text{(volatile with probability 0.2)},\\
+  r_{i,t+1} &= \beta_i m_{t+1} + \textstyle\sum_k \lambda_{k,t}\, x_{i,t,k} + 0.07\,\xi_{i,t+1},
+            \qquad \beta_i \sim U(0.6, 1.4),
+\end{align*}
+with standard normal shocks and 300 stocks. Only two baseline features (loadings $0.003$, $-0.002$) and two
+additional features ($0.004$, $0.003$) predict returns; the others are noise, and 15\% of the additional
+values are missing at random. Baseline loadings are constant; additional ones are $\lambda_{k,t} = \lambda_k
+(1 + s\,u_t + g\,v_t)$, where $u_t$ is a hidden AR(1) state with coefficient 0.9 and unit variance, and $v_t$
+the standardised indicator of a volatile month. The drift $s$ sets the memory of $Y_t$: $s = 0$ (constant
+payoff, short memory; with $\rho = 0.9$ or, as a benchmark, $\rho = 0$: ``L2 short'' in
+Table~\ref{tab:coverage}), $s = 1$ (lag-1 autocorrelation of $Y_t$
+about 0.3, long memory, $\theta^* = 41$ bp: the synthetic row of Fig.~\ref{fig:matched}) and $s = 2$ (about
+0.6). There are 500 panels per design (300 for $s = 2$). $\theta^*$ has no closed form, so it is the mean of
+$Y_t$ over 40 independent panels of 1{,}000 measured months each, with other seeds; its standard error is
+below 7\% of that of one preview.
+
+\paragraph*{Designs for outside data}
+Each panel then starts $m = 400$ months before the preview. \emph{Observable regimes}: $g = 1$ with
+persistent regimes (a volatile month is followed by another with probability 0.95); the predictor uses two
+market summaries known from baseline data (the absolute market move and its 12-month root mean square).
+\emph{Imputing $Z$ from $B$}: each additional feature is linked to a baseline one $b$, linearly (correlation
+0.7) or non-linearly through $h(b) = (b^2-1)/\sqrt2$, which is uncorrelated with $b$. The design at
+the size of the real data has 500 stocks, 45 baseline and 26 additional features, 30\% of $Z$ missing,
+smaller loadings and both links (0.3 linear, 0.5 non-linear).
+
+\paragraph*{Imputation network for PPI++}
+A fully connected network maps the rank-normalised $B$ of a stock-month to its $Z$; inputs and outputs are
+standardised, and missing $Z$ values are left out of the squared-error loss. It has two ReLU layers of 64
+units (32 in the smaller synthetic designs), is trained with Adam (learning rate $10^{-3}$, batches of 512,
+L2 penalty $10^{-4}$) for at most 60 epochs, with early stopping when the loss on the latest 20\% of
+stock-months has not improved for 5 epochs. It is fitted on preview stock-months only. The pipeline is
+then run over the whole history with $Z$ replaced by its prediction, and $f_t = u(Q_t^{(1)}) - u(Q_t^{(0)})$
+for that book; $Y_t$ itself is never used to fit anything.
+
+\clearpage
+\section*{Appendix C: Use of AI tools}
 We used large language model assistants during the project; the authors checked and are responsible for all
 content. Claude Code was used to draft and refactor analysis code (simulation studies,
 figure scripts, the exploratory checks), to propose experiment designs that we then fixed in writing before
