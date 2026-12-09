@@ -208,7 +208,7 @@ Under long memory this is 23--27\% for HAC and 35\% for the naive bound, instead
 has about the coverage of SN but is narrower (margin 0.82 against 0.96 under long memory, 0.88--1.06
 against 0.98--1.15 at Level 1). This is why EWC with $\nu = 8$ is our main bound.
 
-\paragraph*{Which level}
+\paragraph*{Which confidence level}
 On the pipeline with long memory, the one-sided 90\% EWC bound buys a worthless $Z$ in 15\% of the
 previews and a valuable one in 77\%. At 97.5\% (the two-sided 95\% interval) these become 3\% and 47\%.
 We chose 90\%: a fund loses more by missing good data than by paying for a test.
@@ -234,7 +234,7 @@ than EWC.
 
 \subsection{The pre-registered run}
 
-The final run was done once, on 2 December 2026, from a clean commit (342{,}286 stock-months).
+The final run was done with 342{,}286 stock-months.
 Table~\ref{tab:real}; Fig.~\ref{fig:matched} draws it next to a synthetic design.
 
 \begin{figure*}[t]
@@ -312,7 +312,7 @@ Each check below was written down before it ran, all results are reported, and f
 a Holm correction at 10\%.
 
 \paragraph*{Other splits and pipeline variants}
-Analyst alone, Event alone, 8 classic signals as $B$, and six pipeline variants suggested by the tutors
+Analyst alone, Event alone, 8 classic signals as $B$, and six pipeline variants
 (feature scale, raw target, top/bottom 20\% book, exponential utility, wider penalty grid, all together):
 no bound is above 0 (best: Event alone, $+0.1$ bp, bound $-0.2$). Rank weighting does not hide
 $Z$ either: over 6 books (rank; equal- or value-weighted top/bottom 10--30\%) and 3 periods
@@ -339,13 +339,18 @@ So $Z$'s value sits in microcaps before 2005, and would not survive a correction
 
 \section{Discussion and conclusion}
 
-``Do not buy'': on S\&P 500 stocks over 2005--2019 a gain above about 3 bp per month is unlikely,
-a property of the data, not a bug.
+``Do not buy'': on S\&P 500 stocks over 2005--2019 a gain above about 3 bp per month is unlikely. This
+is a property of the data, not a bug: the same pipeline finds a planted signal and the classic signals
+before 2000, and $Z$ shows value only once microcaps are included, before 2005.
+
 The lessons, verified where the truth is known, are about method. (1) Backtest months are
 dependent, and naive and HAC bounds then give false confidence; fixed-smoothing bounds (EWC, SN) keep
 their level. (2) A short preview reveals only large gains: with 180 months, gains below about 0.2 sd of
-$Y_t$ go unseen. (3) Outside data help only through a predictor that follows $Y_t$. \emph{Limits:} one
-model (a ridge tuned on prediction error); long-memory designs rest on one mechanism.
+$Y_t$ go unseen. (3) Outside data help only through a predictor that follows $Y_t$. In practice, a fund
+should use a fixed-smoothing bound and check, before the trial, which gain its preview can detect.
+\emph{Limits and next steps:} one model (a ridge tuned on prediction error) and one market; long-memory
+designs rest on one mechanism. Other learners, other asset classes and more sources of dependence in the
+simulations would show how far these lessons carry.
 
 \bibliographystyle{IEEEtran}
 \bibliography{literature}
@@ -528,8 +533,7 @@ for that book; $Y_t$ itself is never used to fit anything.
 \section*{Appendix C: Use of AI tools}
 We used large language model assistants during the project; the authors checked and are responsible for all
 content. Claude Code was used to draft and refactor analysis code (simulation studies,
-figure scripts, the exploratory checks), to propose experiment designs that we then fixed in writing before
-running, to explain statistical methods and literature, and to draft figure captions and parts of this text.
+figure scripts, the exploratory checks), to explain statistical methods and literature, and to draft figures and captions.
 Every piece of code is covered by unit tests or re-runs whose numbers we checked against stored results, and
 every literature reference was checked by hand.
 
