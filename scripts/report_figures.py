@@ -12,6 +12,7 @@ margin is the estimate minus the lower bound, relative to the bound that uses th
 
   level1_by_n        Level 1: coverage and margin against the measured months n, three dependence designs
   dependence_ladder  Levels 1, 1.5 and 2 at n = 180: coverage and margin as Y_t becomes more persistent
+  dependence_ladder_report  the same with the final report's level tags (L1, L2, L3), in report/figures/report/
   tradeoff           coverage against margin in the three most persistent scenarios of each level
   part4_level1       Part 4 at Level 1: what outside data buy, without and with a persistent X_t
   part4_level2       Part 4 at Level 2: summaries and network imputation on the pipeline's Y_t
@@ -27,6 +28,11 @@ from inference import ewc_ci
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / 'data' / 'results'
 OUT = ROOT / 'report' / 'figures' / 'final'
+# The final report numbers the levels 1, 2, 3 where these notes say 1, 1.5, 2; its copies of the figures that
+# name levels go to OUT_REPORT, so the notes keep theirs.
+OUT_REPORT = ROOT / 'report' / 'figures' / 'report'
+LEVEL_TAGS = {'notes': {'Level 1': 'L1', 'Level 1.5': 'L1.5', 'Level 2': 'L2'},
+              'report': {'Level 1': 'L1', 'Level 1.5': 'L2', 'Level 2': 'L3'}}
 N = 180                # measured months of the preview
 LEVEL = 100 * Settings().confidence   # Part 0: one-sided 90% lower bound (%)
 WIDTH = 6.3            # text width of the report in inches (A4, 2.5 cm margins)
@@ -104,9 +110,10 @@ def _legend(fig, keys, ncol, y=1.0, lines=True):
                columnspacing=1.4, borderaxespad=0)
 
 
-def _save(fig, name):
-    OUT.mkdir(parents=True, exist_ok=True)
-    path = OUT / f'{name}.pdf'
+def _save(fig, name, out=None):
+    out = OUT if out is None else out
+    out.mkdir(parents=True, exist_ok=True)
+    path = out / f'{name}.pdf'
     fig.savefig(path)
     import matplotlib.pyplot as plt
     plt.close(fig)
@@ -198,7 +205,8 @@ def scenarios():
     return table
 
 
-def dependence_ladder():
+def dependence_ladder(naming='notes'):
+    """`naming='report'` tags the levels as the final report does and saves to OUT_REPORT."""
     plt = _pyplot()
     table = scenarios()
     order = (table.drop_duplicates(['level', 'scenario']).sort_values('ratio', kind='stable')
@@ -234,12 +242,12 @@ def dependence_ladder():
     bottom.annotate('$\\Omega/\\gamma_0$', (0, 0), xycoords='axes fraction', xytext=(-6, -30),
                     textcoords='offset points', ha='right', va='top', fontsize=6.3, color=MUTED)
     for i, level in enumerate(order.level):
-        marker = {'Level 1': 'L1', 'Level 1.5': 'L1.5', 'Level 2': 'L2'}[level]
+        marker = LEVEL_TAGS[naming][level]
         top.annotate(marker, (i, 1), xycoords=('data', 'axes fraction'), xytext=(0, 2), textcoords='offset points',
                      ha='center', va='bottom', fontsize=6.3, color=MUTED)
     _legend(fig, keys, ncol=6, y=1.0, lines=False)   # left to right, as the markers in each scenario
     fig.tight_layout(h_pad=0.8)
-    _save(fig, 'dependence_ladder')
+    _save(fig, 'dependence_ladder', OUT_REPORT if naming == 'report' else OUT)
 
 
 # ---------------------------------------------------------------------------------------------- tradeoff
@@ -391,7 +399,8 @@ def part4_level2():
     _save(fig, 'part4_level2')
 
 
-FIGURES = {'level1_by_n': level1_by_n, 'dependence_ladder': dependence_ladder, 'tradeoff': tradeoff,
+FIGURES = {'level1_by_n': level1_by_n, 'dependence_ladder': dependence_ladder,
+           'dependence_ladder_report': lambda: dependence_ladder('report'), 'tradeoff': tradeoff,
            'part4_level1': part4_level1, 'part4_level2': part4_level2}
 
 

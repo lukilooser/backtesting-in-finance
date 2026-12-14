@@ -45,6 +45,16 @@ SCENARIOS = {   # stored scenario: label (dependence in brackets on the figure)
     'L2 signal_1': 'L2 drifting payoff s=1',
     'L2 signal_2': 'L2 drifting payoff s=2',
 }
+# The final report numbers the levels 1, 2, 3 (notes: 1, 1.5, 2); its copy of the figure uses these labels.
+REPORT_SCENARIOS = {
+    'L1 iid': 'L1 i.i.d.',
+    'L1 full': 'L1 AR 0.3',
+    'L1 strong_ar': 'L1 AR 0.6',
+    'L1.5 strong_persistent': 'L2 persistent signal',
+    'L2 iid': 'L3 default panel',
+    'L2 signal_1': 'L3 drifting payoff s=1',
+    'L2 signal_2': 'L3 drifting payoff s=2',
+}
 METHODS = ('ewc_df8', 'self_norm', 'hac_andrews', 'boot_rule', 'naive', 'oracle')
 EFFECTS = (0.1, 0.2, 0.3, 0.5)            # improvements d / sd(Y_t) of the months table
 
@@ -118,9 +128,10 @@ def months_needed(table, effects=EFFECTS):
     return pd.DataFrame(rows)
 
 
-def plot(table, path):
+def plot(table, path, labels=SCENARIOS):
     """Left: mde of the main bound against n, one line per scenario. Middle: months needed against the
-    improvement, same scenarios. Right: months needed by method in the drifting-payoff scenario."""
+    improvement, same scenarios. Right: months needed by method in the drifting-payoff scenario.
+    `labels` names the scenarios (SCENARIOS for the notes, REPORT_SCENARIOS for the final report)."""
     from report_figures import INK, MUTED, STYLE, WIDTH, _axes, _pyplot
     plt = _pyplot()
     names = list(SCENARIOS)
@@ -132,7 +143,7 @@ def plot(table, path):
     for name, colour, dash in zip(names, shades, dashes):
         line = table[(table.scenario == name) & (table.method == 'ewc_df8')].sort_values('n')
         ratio = line.ratio.iloc[-1]
-        label = f'{SCENARIOS[name]} ({ratio:.1f})'
+        label = f'{labels[name]} ({ratio:.1f})'
         axes[0].plot(line.n, line.mde_sd, color=colour, ls=dash, marker='o', ms=2.5, lw=1.3, label=label)
         m = months[(months.scenario == name) & (months.method == 'ewc_df8')]
         axes[1].plot(m.effect_sd, m.months, color=colour, ls=dash, lw=1.3)
@@ -160,7 +171,7 @@ def plot(table, path):
         ax.set_xlabel('true improvement / sd($Y_t$)')
     axes[1].set_ylabel('months for 80% power')
     axes[1].set_title('Months needed, EWC', loc='left')
-    axes[2].set_title('Months needed by method, L2 $s$ = 1', loc='left')
+    axes[2].set_title(f'Months needed by method, {labels[focus].split()[0]} $s$ = 1', loc='left')
     axes[2].legend(fontsize=5.8, loc='lower left')
     for ax in axes:
         _axes(ax)
@@ -190,6 +201,7 @@ def main():
     months = months_needed(table)
     months.to_csv(RESULTS / 'power_months.csv', index=False)
     plot(table, ROOT / 'report' / 'figures' / 'final' / 'power.pdf')
+    plot(table, ROOT / 'report' / 'figures' / 'report' / 'power.pdf', labels=REPORT_SCENARIOS)
     pd.set_option('display.width', 200)
     ewc = table[table.method == 'ewc_df8']
     print(ewc.pivot_table(index='scenario', columns='n', values='mde_sd', sort=False).round(2).to_string())
