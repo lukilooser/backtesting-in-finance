@@ -29,3 +29,10 @@ Rule (Part 0, as amended on 30 November): "Z has value" only if the one-sided 90
 The monthly series were added at the group's request. They are portfolio-level results derived from
 the licensed WRDS/CRSP data; the stock-level panel and the raw files stay in `data/`, which is never
 committed.
+
+**Display bug in `conclusion.txt` and `run.json` (fixed in the code on 14 December 2026).** The text
+"largest plausible value inf" comes from `decision.read_grid`, which printed the upper end of the main
+interval; with one-sided bounds that end is +inf. The decision ("no evidence of value") is unaffected. The
+code now prints the upper bound at the same level, the upper end of the two-sided 80% EWC interval: 0.00032
+(+3.2 bp per month) for this run. The committed files are left as written by the single real run; the same
+display bug appears in the `conclusion.txt` of the exploratory splits and variants.

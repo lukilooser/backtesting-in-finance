@@ -9,6 +9,7 @@ Confirmed by the group on 18 November 2026 (notes, Part 0), before the final run
     block length and HAC bandwidth), naive;
   * the conclusion rests on the main interval; the others are read with the grid of read_grid.
 """
+import numpy as np
 import pandas as pd
 from inference import (
     bootstrap_ci,
@@ -63,6 +64,10 @@ def read_grid(table):
                                                   -> value not established; the disagreement signals dependence
     7. otherwise                                  -> no evidence of value; the main upper bound is the largest
                                                      plausible value
+    With one-sided lower bounds (settings.sided = 'lower') the table has high = +inf; the largest plausible
+    value is then the upper bound at the same level, i.e. the upper end of the two-sided interval at level
+    2L - 1: 2 * estimate - low, as the EWC interval is symmetric about the estimate. Only the number shown
+    changes, never the conclusion.
     """
     sign = table.set_index('method').sign
     main, sn = sign[MAIN], sign['self-normalised']
@@ -76,5 +81,8 @@ def read_grid(table):
                 'negative': 'inconclusive: the fixed-smoothing intervals disagree in sign'}[sn]
     if any(sign[m] == 'positive' for m in OVERCONFIDENT):
         return 'value not established; the disagreement signals dependence'
-    high = table.set_index('method').high[MAIN]
+    main_row = table.set_index('method').loc[MAIN]
+    high = main_row.high
+    if not np.isfinite(high):   # one-sided report: mirror the lower bound about the estimate
+        high = 2 * main_row.estimate - main_row.low
     return f'no evidence of value; largest plausible value {high:.5f}'
