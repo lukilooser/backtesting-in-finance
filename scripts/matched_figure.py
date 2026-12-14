@@ -23,8 +23,11 @@ OUT = ROOT / 'report' / 'figures' / 'tuning'
 METHODS = {'EWC': 'ewc', 'self-normalised': 'sn', 'HAC (Andrews)': 'andrews', 'block bootstrap': 'boot',
            'naive': 'naive'}
 SHORT = {'ewc': 'EWC\n(main)', 'sn': 'SN', 'andrews': 'HAC', 'boot': 'boot-\nstrap', 'naive': 'naive'}
-DESIGN_TITLE = {'iid': 'short memory', 'signal_1': 'drifting payoff of $Z$ (long memory)',
-                'signal_2': 'strongly drifting payoff'}
+# Persistence, not "long memory": the payoff drifts as an AR(1), so the autocorrelations of Y_t decay
+# geometrically (summable), only slowly.
+DESIGN_TITLE = {'iid': 'constant payoff of $Z$ (weak persistence)',
+                'signal_1': 'drifting payoff of $Z$ (strong persistence)',
+                'signal_2': 'strongly drifting payoff of $Z$'}
 LAGS = 12
 
 
@@ -121,7 +124,8 @@ def main():
         for c in range(3):
             axes[r, c].set_title(titles[r][c], loc='left')
             _axes(axes[r, c])
-    fig.text(0.0, 1.0, f'Synthetic: Level 2 pipeline, {DESIGN_TITLE[design]}, truth known', fontsize=8.5,
+    # Level 3 in the report's naming (Level 2 in the notes): the full pipeline on synthetic panels.
+    fig.text(0.0, 1.0, f'Synthetic: Level 3 pipeline, {DESIGN_TITLE[design]}, truth known', fontsize=8.5,
              fontweight='bold', ha='left', va='bottom')
     fig.text(0.0, 0.468, 'Real: S&P 500, 2005–2019, truth unknown', fontsize=8.5, fontweight='bold',
              ha='left', va='bottom')
