@@ -22,6 +22,7 @@ class LinearImputer:
     """Least squares with intercept for each Z column on its observed rows."""
 
     def fit(self, x, z):
+        """Least squares of each Z column on B, each on the rows where that Z is observed."""
         design = np.column_stack([np.ones(len(x)), x])
         self.coef_ = np.zeros((design.shape[1], z.shape[1]))
         for k in range(z.shape[1]):
@@ -58,6 +59,7 @@ class MLP:
         return (error ** 2).sum() / max(seen.sum(), 1)
 
     def fit(self, x, z):
+        """Train on standardised data with Adam, keeping the weights of the best validation loss (early stopping)."""
         rng = np.random.default_rng(self.seed)
         x, z = np.asarray(x, dtype=float), np.asarray(z, dtype=float)
         self.x_mean_, self.x_sd_ = x.mean(axis=0), x.std(axis=0) + 1e-12

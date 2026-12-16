@@ -181,6 +181,7 @@ PREVIEW_TITLES = {'iid': 'i.i.d.', 'full': 'AR 0.3, regimes, $t_5$', 'strong_ar'
 
 
 def preview():
+    """S1 and S4: coverage against the measured months n for two designs, and the smallest gain detected 80% of the time."""
     plt = _pyplot()
     table = _read('preview')
     fig, axes = plt.subplots(1, 3, figsize=(TEXT_WIDTH, 2.4))
@@ -220,6 +221,7 @@ def preview():
 # --------------------------------------------------------------------------------------------------- S6
 
 def dependence():
+    """S6: coverage of each method against the dependence ratio Omega / gamma_0, for the two simulators."""
     plt = _pyplot()
     table = _read('dependence')
     fig, axes = plt.subplots(1, 2, figsize=(TEXT_WIDTH, 2.5), sharey=True)
@@ -249,6 +251,7 @@ def dependence():
 # --------------------------------------------------------------------------------------------------- S3
 
 def level():
+    """S3: false and correct buys of the EWC bound at each one-sided level."""
     plt = _pyplot()
     table = _read('level')
     levels = sorted(table.confidence.unique())
@@ -288,6 +291,7 @@ WINDOW_TITLES = {'default': 'default panel', 'weak': 'weaker $Z$ (half)', 'drift
 
 
 def window():
+    """S2: theta*, dependence, coverage and buys against the training window, preview fixed."""
     plt = _pyplot()
     table = _read('window')
     fig, axes = plt.subplots(1, 4, figsize=(TEXT_WIDTH, 2.3))
@@ -320,6 +324,7 @@ def window():
 # --------------------------------------------------------------------------------------------------- S5
 
 def redundancy():
+    """S5: the value of Z as it overlaps with B, exact and in the pipeline, and the chance of buying it."""
     plt = _pyplot()
     table = pd.read_csv(RESULTS / 'boundaries_redundancy.csv')
     exact, pipe = table[table.level_name == 'Level 1.5'], table[table.level_name == 'Level 2']
@@ -359,6 +364,7 @@ STRESS_LABELS = {'default': 'default\npanel', 'fat_tails': 'fat tails\n($t_5$)',
 
 
 def stress():
+    """S7: coverage and margin of each method when one thing in the default panel changes."""
     plt = _pyplot()
     table = _read('stress')
     designs = [d for d in STRESS_LABELS if d in set(table.design)]

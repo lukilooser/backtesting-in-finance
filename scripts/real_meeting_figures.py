@@ -80,6 +80,7 @@ def vs_noise_rows(data):
 
 
 def vs_noise(data):
+    """Gain of each book over the noise book (and of Z over B), with its one-sided 90% EWC bound, by period."""
     plt = _pyplot()
     rows = vs_noise_rows(data)
     shown = [b for b in VS_NOISE if b != 'noise_oracle'] + ['price_b_z vs price_b']
@@ -118,6 +119,7 @@ def costs_rows(data):
 
 
 def costs(data):
+    """Mean return before and after trading costs of each book over 2005-2019."""
     plt = _pyplot()
     table = costs_rows(data)
     fig, ax = plt.subplots(figsize=(WIDTH, 2.4))

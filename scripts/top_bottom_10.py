@@ -91,6 +91,7 @@ def reference_gaps(history, ladder=None, official=None):
 
 
 def top_bottom_10(panel, baseline, additional, base_settings, history_settings, out_dir, source, ladder=None):
+    """Run both parts into out_dir and check the long history against the sanity ladder and part 1."""
     started = time.time()
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)

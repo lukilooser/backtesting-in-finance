@@ -66,6 +66,7 @@ def fetch_all_returns(path):
 
 
 def clean_returns(stock):
+    """Typed columns of the CRSP extract, and a check that each stock-month appears once."""
     stock = stock.copy()
     stock['date'] = pd.to_datetime(stock.date)
     stock['ret'] = pd.to_numeric(stock.ret)

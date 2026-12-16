@@ -102,6 +102,7 @@ def reference_gap(series, books):
 
 
 def momentum_sign(panel, baseline, settings, out_dir, source, feature=FEATURE, books=None):
+    """Run the check into out_dir and compare the books with the sanity ladder when `books` is given."""
     started = time.time()
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)

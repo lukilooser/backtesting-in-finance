@@ -137,6 +137,7 @@ L1_DESIGNS = [('iid', 'i.i.d.'), ('full', 'AR(1) 0.3, volatility regimes, $t_5$'
 
 
 def level1_by_n():
+    """Coverage and margin against the measured months n, for three dependence designs."""
     plt = _pyplot()
     table = pd.read_csv(RESULTS / 'coverage_level1.csv')
     table = table[table.method.isin(NAMES_L1)].assign(key=lambda d: d.method.map(NAMES_L1))
@@ -274,6 +275,7 @@ def _scatter(ax, cells, keys, xmax=None):
 
 
 def tradeoff():
+    """Coverage against margin in the most persistent scenario of each level."""
     plt = _pyplot()
     table = scenarios()
     panels = [('Level 1', 'AR 0.6\n+ regimes'), ('Level 1.5', 'strong,\npersistent'),
@@ -305,6 +307,7 @@ NAMES_P4 = {'hac': 'hac', 'ewc': 'ewc', 'sn': 'sn', 'ppi++': 'ppi', 'ppi++_sn': 
 
 
 def part4_level1(m=400):
+    """Outside data on simulated series: coverage and margin relative to HAC, without and with a persistent X_t."""
     plt = _pyplot()
     table = pd.read_csv(RESULTS / 'coverage_outside.csv')
     # EWC and EWC PPI++ come from coverage_outside_ewc.py, on the same simulated series.
@@ -370,6 +373,7 @@ def ewc_from_timelines(design, settings=None):
 
 
 def part4_level2():
+    """Outside data on simulated panels: market summaries, and Z imputed from B by the network."""
     plt = _pyplot()
     outside = pd.read_csv(RESULTS / 'level2_outside.csv')
     outside = outside[outside.design == 'regime_persistent']

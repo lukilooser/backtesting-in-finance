@@ -31,6 +31,7 @@ RETURN_FLOOR = -0.99
 @dataclass(frozen=True)
 class PanelParams:
     # Size of the panel: formation months start..end (yyyymm, inclusive).
+    """Every knob of the synthetic stock panel; the defaults give the main design of the simulations."""
     n_stocks: int = 300
     start: int = 199501
     end: int = 202412

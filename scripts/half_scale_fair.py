@@ -42,6 +42,7 @@ def gap_to_reference(y_series, reference):
 
 
 def half_scale_fair(panel, baseline, additional, base_settings, out_dir, source, reference=None):
+    """Run the variant through the final-run pipeline into out_dir and compare its Y_t with `reference`."""
     started = time.time()
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)

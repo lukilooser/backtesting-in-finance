@@ -22,6 +22,7 @@ from simulate_y import YParams, simulate_y
 @dataclass(frozen=True)
 class XYParams:
     # Mean (the target theta*) and standard deviation of Y_t, as in YParams.
+    """Parameters of the outside-data simulator: the link between X_t and Y_t and the noise of Y_t."""
     theta: float = 0.005
     sigma: float = 0.01
 

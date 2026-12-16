@@ -73,6 +73,7 @@ def level2():
 
 
 def scorecard():
+    """Table II: coverage and relative margin of each method, from methods_scorecard.csv."""
     card = pd.read_csv(RESULTS / 'methods_scorecard.csv')
     rows = [[r['method'], f"{r['L1 coverage min']:.1f}--{r['L1 coverage max']:.1f}",
              f"{r['L1 margin min']:.2f}--{r['L1 margin max']:.2f}", f"{r['L2 short coverage']:.1f}",
@@ -84,6 +85,7 @@ def scorecard():
 
 
 def power():
+    """Smallest gain detected 80% of the time by the EWC bound, and the months needed, per scenario."""
     table = pd.read_csv(RESULTS / 'power_mde.csv')
     months = pd.read_csv(RESULTS / 'power_months.csv')
     from power import SCENARIOS
@@ -121,6 +123,7 @@ def preview_length():
 
 
 def levels():
+    """False and correct buys at each one-sided level, from boundaries_level.csv."""
     table = pd.read_csv(RESULTS / 'boundaries_level.csv', keep_default_na=False, na_values=[''])
     rows = []
     for level in sorted(table.confidence.unique()):
@@ -139,6 +142,7 @@ def levels():
 
 
 def part4_level1():
+    """Outside data on simulated series: coverage and margin relative to HAC of each method."""
     table = pd.read_csv(RESULTS / 'coverage_outside.csv')
     extra = pd.read_csv(RESULTS / 'coverage_outside_ewc.csv')
     table = pd.concat([table, extra[extra.method.isin(['ewc', 'ppi++_ewc'])]], ignore_index=True)
@@ -157,6 +161,7 @@ def part4_level1():
 
 
 def part4_level2():
+    """Outside data on simulated panels: coverage and margin relative to the oracle of each method."""
     rows = []
     for path, designs in (('level2_outside.csv', None), ('level2_impute.csv', None),
                           ('level2_impute_realistic.csv', None)):
