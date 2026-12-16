@@ -13,7 +13,7 @@ the preview (PPI++) narrow the bound only when a predictor follows $Y_t$. On the
 and Event features to Price features shows no value: the mean gain is $-2.2$ bp per month and the one-sided
 90% EWC lower bound is $-7.6$ bp, with every robustness bound below 0 as well.
 
-Authors: Clément Badre, Brandon Tang, Victor Legrand (EPFL, CS-433, 2026).
+Authors: Clément Badré, Brandon Tang, Victor Legrand (EPFL, CS-433, 2026).
 
 ## Setup
 
