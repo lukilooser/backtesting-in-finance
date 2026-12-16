@@ -27,6 +27,30 @@ def test_ridge_path_matches_normal_equations():
         assert c == pytest.approx(y.mean() - x.mean(axis=0) @ expected)
 
 
+def test_penalty_is_chosen_on_the_last_months_then_refitted_on_the_whole_window():
+    # The signal holds in the first 18 months and vanishes in the last 6 (the validation months), so the
+    # validation error prefers the strongest shrinkage; the returned model is the refit on all 24 months.
+    rng = np.random.default_rng(0)
+    settings = pipeline.Settings(window=24, validation_months=6)
+    beta = np.array([1.0, -0.5, 0.3])
+    train = []
+    for month in range(24):
+        x = rng.normal(size=(50, 3))
+        signal = x @ beta if month < 18 else 0.0
+        train.append({'x0': x, 'y': signal + 0.1 * rng.normal(size=50)})
+    intercept, coef, alpha = pipeline.fit(train, 'x0', settings)
+    assert alpha == max(settings.alphas)
+    x_all = np.vstack([m['x0'] for m in train])
+    y_all = np.concatenate([m['y'] for m in train])
+    expected_intercept, expected_coef = pipeline.ridge_path(x_all, y_all, np.array([alpha]))
+    np.testing.assert_allclose(coef, expected_coef[:, 0])
+    assert intercept == pytest.approx(expected_intercept[0])
+    # With the signal in every month, the validation error prefers almost no shrinkage.
+    for m in train[18:]:
+        m['y'] = m['x0'] @ beta + 0.1 * rng.normal(size=50)
+    assert pipeline.fit(train, 'x0', settings)[2] == min(settings.alphas)
+
+
 def test_rank_normalise_per_month():
     panel = pd.DataFrame({'yyyymm': [1] * 4 + [2] * 3,
                           'f': [10.0, 30.0, 20.0, np.nan, 5.0, 1.0, 3.0]})

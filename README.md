@@ -20,12 +20,22 @@ Authors: Clément Badré, Brandon Tang, Victor Legrand (EPFL, CS-433, 2026).
 You need [pixi](https://pixi.sh). From the repository root:
 
 ```bash
-pixi install          # the pinned environment of pixi.toml and pixi.lock
-pixi run test         # about 500 tests, one minute; none of them reads the licensed data
+pixi install          # the pinned environment of pixi.toml and pixi.lock (Python 3.12)
+pixi run test         # about 520 tests, a few minutes; none of them reads the licensed data
 pixi run lint         # ruff
 ```
 
 Every command below is run from the root with `pixi run python scripts/<name>.py`.
+
+**Quick check, no data needed (about 10 minutes on a laptop).** After `pixi install` and `pixi run test`:
+
+```bash
+pixi run python scripts/real_figures.py --only bounds series   # Figs. 5-6 from report/results/final/
+pixi run python scripts/final_run.py --dry-run                  # the whole final run on a synthetic panel
+```
+
+Both were run from a fresh clone before submission. The redrawn figures carry the same numbers as the
+committed ones; label positions can shift slightly with the fonts of the machine.
 
 ## What can be reproduced without the data
 
