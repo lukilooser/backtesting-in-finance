@@ -1,4 +1,4 @@
-"""Summary figures for the tutors' meeting (scripts/real_meeting_figures.py), on the committed results."""
+"""Summary figures of the checks after the final run (scripts/real_meeting_figures.py), on the committed results."""
 import numpy as np
 import pytest
 import real_meeting_figures as rmf

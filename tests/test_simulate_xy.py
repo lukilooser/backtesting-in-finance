@@ -1,4 +1,4 @@
-"""Part 4 Level 1 simulator: layout of the timeline and the statistical properties of each knob."""
+"""Simulator for the outside-data methods: layout of the timeline and the statistical properties of each knob."""
 import dataclasses
 
 import numpy as np

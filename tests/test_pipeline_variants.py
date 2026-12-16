@@ -1,4 +1,4 @@
-"""Pipeline variants of config.Settings (feature_scale, target, book): the defaults are the Part 0 pipeline."""
+"""Pipeline variants of config.Settings (feature_scale, target, book): the defaults are the final run's pipeline."""
 import dataclasses
 
 import numpy as np

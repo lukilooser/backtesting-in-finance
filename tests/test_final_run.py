@@ -48,7 +48,7 @@ def test_main_interval_comes_first_and_matches_the_part0_choice(result):
     intervals = pd.read_csv(out_dir / 'intervals.csv')
     assert intervals.method.iloc[0] == 'EWC' and intervals.role.iloc[0] == 'main'
     assert meta['settings']['ewc_terms'] == 8 and meta['settings']['confidence'] == 0.90
-    assert meta['settings']['sided'] == 'lower'                      # Part 0 as amended on 30 November
+    assert meta['settings']['sided'] == 'lower'                      # one-sided bounds
     assert (intervals.high == float('inf')).all()                   # one-sided lower bounds
 
 
@@ -106,7 +106,7 @@ def test_a_mode_is_required(monkeypatch):
 
 
 def test_part0_diagnostics_are_reported(result):
-    """Points 19-20: the dependence of Y_t and the overlap of Z with B, with the readings fixed in Part 0."""
+    """The dependence of Y_t and the overlap of Z with B, with the readings fixed before the run."""
     out_dir, meta = result
     assert meta['dependence']['regime'] in ('weak', 'moderate', 'strong')
     assert meta['dependence']['ratio_ewc'] > 0
@@ -118,7 +118,7 @@ def test_part0_diagnostics_are_reported(result):
 
 
 def test_shorter_previews_are_reported(result):
-    """Point 21: the last 12, 24 and 60 measured months of the 84 of the dry run, with reliability flags."""
+    """Shorter previews: the last 12, 24 and 60 measured months of the 84 of the dry run, with reliability flags."""
     out_dir, meta = result
     table = pd.read_csv(out_dir / 'preview_lengths.csv')
     assert list(table.measured_months) == [12, 24, 60]

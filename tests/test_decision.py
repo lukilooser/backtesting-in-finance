@@ -1,4 +1,4 @@
-"""Part 0 inference rules: the interval report and the reading grid."""
+"""Inference rules of the final run: the interval report and the reading grid."""
 import numpy as np
 import pandas as pd
 import pytest
@@ -55,7 +55,7 @@ def test_one_sided_grid_shows_a_finite_largest_plausible_value():
 
 
 def test_one_sided_largest_plausible_value_is_the_two_sided_upper_end():
-    # Under the Part 0 rule (one-sided 90%) it is the upper end of the two-sided 80% EWC interval.
+    # Under the one-sided 90% rule it is the upper end of the two-sided 80% EWC interval.
     from inference import ewc_ci
     y = 0.01 * np.random.default_rng(5).normal(size=180)
     settings = Settings()
@@ -82,7 +82,7 @@ def test_one_sided_report_and_grid():
 
 
 def test_part0_rule_is_the_one_sided_90_percent_ewc_bound():
-    # Part 0 as amended on 30 November: the main bound is the lower end of the two-sided 80% EWC interval.
+    # The main bound is the lower end of the two-sided 80% EWC interval.
     y = 0.003 + 0.01 * np.random.default_rng(4).normal(size=180)
     main = interval_report(y, Settings()).set_index('method').loc[MAIN]
     two = interval_report(y, Settings(sided='two', confidence=0.95)).set_index('method')

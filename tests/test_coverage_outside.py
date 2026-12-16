@@ -1,4 +1,4 @@
-"""Part 4 step 3 study: output format, equal preview budget, and the results theory predicts."""
+"""Outside-data study on simulated series: output format, equal preview budget, and the results theory predicts."""
 from dataclasses import replace
 
 import numpy as np

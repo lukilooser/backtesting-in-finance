@@ -1,4 +1,4 @@
-"""LaTeX tables of the notes (scripts/notes_tables.py): written from the saved results."""
+"""LaTeX tables of the simulation results (scripts/notes_tables.py): written from the saved results."""
 import notes_tables
 import pandas as pd
 import pytest

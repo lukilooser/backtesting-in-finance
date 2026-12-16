@@ -69,9 +69,6 @@ data/         (not committed) data/monthly from the download scripts, data/resul
 - **Levels.** The code calls the three simulation levels L1, L1.5 and L2; the report calls them Level 1, 2
   and 3. L1 simulates $Y_t$ directly, L1.5 a simple strategy with exact $\theta$ and $\Omega$, L2 the full
   pipeline on synthetic stock panels.
-- **Parts.** Some docstrings and tests follow the project plan: Part 0 is the set of choices fixed before
-  the real run (`config.Settings`), Parts 2-3 the intervals from $Y_t$ alone, Part 4 the use of data outside
-  the preview, Part 5 the market states and influential dates.
 - **The rule.** $Z$ is bought only if the one-sided 90% EWC lower bound (8 cosine terms) is above 0.
 - **Working notes.** `report/tuning.md` is a working note and uses the code's level names: its Level 1.5 and
   Level 2 are the report's Level 2 and Level 3. The longer working notes of the project (`report/notes.tex`)

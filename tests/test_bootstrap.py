@@ -1,4 +1,4 @@
-"""Studentised stationary block bootstrap (Part 3): resampling scheme, interval, coverage study hooks."""
+"""Studentised stationary block bootstrap: resampling scheme, interval, coverage study hooks."""
 import numpy as np
 import pytest
 from coverage import DESIGNS, methods, plot_bootstrap, run_study

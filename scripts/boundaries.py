@@ -157,8 +157,8 @@ def dependence_study():
 def redundancy_study(workers=None, l2_correlations=L2_CORRELATIONS):
     """S5. Exact Level 1.5 theta against corr(z, b) for Z at full, half and a quarter of its strength,
     with the power a calibrated one-sided 90% bound would have at n = 180, and the pipeline's oracle
-    theta* at a few correlations (Level 2, full strength; theta* and Omega from 10 long panels since
-    1 December, for CPU time, so its power is rough)."""
+    theta* at a few correlations (Level 2, full strength; theta* and Omega from 10 long panels to save CPU
+    time, so its power is rough)."""
     rows = []
     for scale in SIGNAL_SCALES:
         for c in CORRELATIONS:

@@ -1,4 +1,4 @@
-"""Influential dates (Part 5, statement 3.3.3): block deletion, block jackknife, trimmed mean, extremes."""
+"""Influential dates: block deletion, block jackknife, trimmed mean, extremes."""
 import numpy as np
 import pytest
 from inference import Interval, naive_ci, self_normalised_ci

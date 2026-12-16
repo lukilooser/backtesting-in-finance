@@ -1,5 +1,5 @@
 """Boundary studies (scripts/boundaries.py): the shortcuts behind the power curves and the mde, at the
-Part 0 rule (one-sided 90% lower bound)."""
+one-sided 90% lower bound."""
 import math
 from statistics import NormalDist
 

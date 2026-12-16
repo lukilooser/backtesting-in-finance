@@ -13,7 +13,7 @@ def test_methods_and_columns():
 
 
 def test_same_series_as_coverage_outside():
-    """Common random numbers: the shared methods give the same numbers as the main Part 4 study."""
+    """Common random numbers: the shared methods give the same numbers as coverage_outside.py."""
     ours = coverage_outside_ewc(XYParams(r2=0.3), n=50, m=100, n_rep=10, seed=4).set_index('method')
     main = coverage_outside(XYParams(r2=0.3), n=50, m=100, n_rep=10, seed=4).set_index('method')
     for name in ('hac', 'sn', 'ppi++_sn'):

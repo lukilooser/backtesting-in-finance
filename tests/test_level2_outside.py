@@ -1,4 +1,4 @@
-"""Part 4 at Level 2: timeline layout, baseline-only summaries, scoring of the outside-data methods."""
+"""Outside data on simulated stock panels: timeline layout, baseline-only summaries, scoring of the outside-data methods."""
 import dataclasses
 
 import numpy as np

@@ -1,4 +1,4 @@
-"""Part 4 estimators: exact identities, the i.i.d. theory they must reduce to, cross-fitting, input checks."""
+"""Outside-data estimators: exact identities, the i.i.d. theory they must reduce to, cross-fitting, input checks."""
 import numpy as np
 import pytest
 from inference import hac_ci

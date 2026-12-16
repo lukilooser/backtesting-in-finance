@@ -1,4 +1,4 @@
-"""Stock-level Part 4 predictor: impute Z from B (impute_z.py) and the non-linear Z-B link of synthetic.py."""
+"""Stock-level predictor for the outside data: impute Z from B (impute_z.py) and the non-linear Z-B link of synthetic.py."""
 from dataclasses import replace
 
 import numpy as np

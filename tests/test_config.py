@@ -59,7 +59,7 @@ def test_invalid_settings_are_rejected(kwargs):
 
 
 def test_part0_inference_and_data_defaults():
-    # Part 0 as confirmed on 18 November and amended on 30 November: one-sided 90% EWC lower bound.
+    # The rule of the final run: a one-sided 90% EWC lower bound.
     s = Settings()
     assert s.min_feature_coverage == 0.10
     assert s.ewc_terms == 8 and s.confidence == 0.90 and s.sided == 'lower'

@@ -1,4 +1,4 @@
-"""Power of the Part 0 rule (scripts/power.py): mde from the stored series, months needed, plug-in formula."""
+"""Power of the decision rule (scripts/power.py): mde from the stored series, months needed, plug-in formula."""
 from statistics import NormalDist
 
 import numpy as np

@@ -25,7 +25,7 @@ from inference import (
 )
 from pipeline import rank_normalise
 
-WEAK, STRONG = 2.0, 4.0          # thresholds of the dependence rule, on R = Omega_hat_EWC / gamma_0_hat (7 before 2 Dec.)
+WEAK, STRONG = 2.0, 4.0          # thresholds of the dependence rule, on R = Omega_hat_EWC / gamma_0_hat
 REDUNDANT = 0.8                  # threshold of the overlap rule, on the median multiple correlation
 LAGS = 6
 

@@ -1,4 +1,4 @@
-"""Preview length (Part 0 point 21): minimum months of the synthetic study and the shorter-preview table."""
+"""Preview length: minimum months of the synthetic study and the shorter-preview table."""
 import numpy as np
 import pandas as pd
 import pytest
@@ -16,7 +16,7 @@ from simulate_y import YParams, simulate_y
 
 
 def test_the_study_uses_the_final_rule():
-    # Part 0 (amended): one-sided 90% lower bounds, the same level as Settings().
+    # One-sided 90% lower bounds, the same level as Settings().
     assert LEVEL == Settings().confidence == 0.90 and Settings().sided == 'lower'
 
 
@@ -60,7 +60,7 @@ def test_preview_table_recomputes_the_bounds_on_the_last_months():
 
 
 def test_preview_table_reports_the_mde_of_each_length_from_the_whole_series():
-    """Point 22: mde80(n) = (t_0.90 + t_0.80) sqrt(Omega_hat / n) with Omega_hat from all the months, so it
+    """Power: mde80(n) = (t_0.90 + t_0.80) sqrt(Omega_hat / n) with Omega_hat from all the months, so it
     falls like 1 / sqrt(n) across the table."""
     y = simulate_y(YParams(phi=0.3), n=180, n_series=1, seed=4)[0]
     table = preview_table(y, 200501 + np.arange(180), Settings(), ratio=1.5).set_index('measured_months')

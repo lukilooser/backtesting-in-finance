@@ -1,5 +1,5 @@
-"""Coverage study: output format, and the coverage results that theory predicts, at the Part 0 rule
-(one-sided 90% lower bounds) unless stated otherwise."""
+"""Coverage study: output format, and the coverage results that theory predicts, with one-sided
+90% lower bounds unless stated otherwise."""
 from statistics import NormalDist
 
 import numpy as np

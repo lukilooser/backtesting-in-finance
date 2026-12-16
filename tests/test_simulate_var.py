@@ -1,4 +1,4 @@
-"""Level 1.5 (VAR features, long-short books, mean-variance score): exact theta and Omega, checked by
+"""Level 1.5 simulator, the report's Level 2 (VAR features, long-short books, mean-variance score): exact theta and Omega, checked by
 hand on small cases and against simulation."""
 import math
 

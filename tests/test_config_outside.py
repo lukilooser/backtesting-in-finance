@@ -1,4 +1,4 @@
-"""Part 0 point 16: the outside-data settings (Part 4 secondary analysis)."""
+"""The outside-data settings of the final run (a secondary analysis)."""
 import dataclasses
 import json
 

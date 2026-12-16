@@ -119,7 +119,7 @@ def preview_table(y, dates, settings, ratio, months=TABLE_MONTHS):
 
 
 def power_report(y, settings, effects=(0.1, 0.2, 0.3, 0.5)):
-    """Point 22 on the real data: the EWC long-run variance of the whole measured series, the mde with all
+    """Power on the real data: the EWC long-run variance of the whole measured series, the mde with all
     its months, and the measured months needed to detect improvements of `effects` sd(Y_t) with
     probability 80%: n = (factor sqrt(Omega_hat) / (d sd(Y_t)))^2 (power.plugin_factor)."""
     from inference import ewc_ci

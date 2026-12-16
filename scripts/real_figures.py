@@ -160,7 +160,7 @@ def bounds(data):
 
 
 def previews(data):
-    """Point 21-22: the bounds for previews ending in December 2019 and their power."""
+    """Shorter previews: the bounds for previews ending in December 2019 and their power."""
     plt = _pyplot()
     table = data['preview_lengths']
     fig, ax = plt.subplots(figsize=(WIDTH, 2.6))
@@ -221,7 +221,7 @@ def states(data):
 
 
 def overlap(data):
-    """Point 20: how well the baseline features predict each additional feature."""
+    """How well the baseline features predict each additional feature."""
     plt = _pyplot()
     table = data['overlap'].sort_values('multiple_corr')
     threshold = 0.8
@@ -288,11 +288,11 @@ def table_diagnostics(data):
         ('Mean turnover, $B$ only / $B$ and $Z$', f'{y.turnover0.mean():.2f} / {y.turnover1.mean():.2f}'),
         ('Months at the largest ridge penalty, $B$ only / $B$ and $Z$',
          f'{100 * (y.alpha0 == alphas).mean():.0f}\\% / {100 * (y.alpha1 == alphas).mean():.0f}\\%'),
-        ('Point 19: $\\hat\\Omega_{\\text{EWC}}/\\hat\\gamma_0$ (HAC Andrews)',
+        ('Dependence: $\\hat\\Omega_{\\text{EWC}}/\\hat\\gamma_0$ (HAC Andrews)',
          f'{dep["ratio_ewc"]:.2f} ({dep["ratio_hac_andrews"]:.2f}), {dep["regime"]}'),
         ('Autocorrelation of $Y_t$ at lag 1', f'{dep["acf_1"]:+.2f}'.replace('-', '$-$')),
-        ('Point 20: multiple correlation of $Z$ with $B$, median (max)', f'{overlap.median():.2f} ({overlap.max():.2f})'),
-        ('Point 22: gain detected 80\\% of the time (bp; sd of $Y_t$)',
+        ('Overlap: multiple correlation of $Z$ with $B$, median (max)', f'{overlap.median():.2f} ({overlap.max():.2f})'),
+        ('Power: gain detected 80\\% of the time (bp; sd of $Y_t$)',
          f'{BP * power["mde80"]:.1f}; {power["mde80_sd"]:.2f}'),
         ('Months needed for 80\\% power at 0.1 / 0.2 / 0.3 sd',
          ' / '.join(f'{power[f"months for {s} sd"]:.0f}' for s in ('0.1', '0.2', '0.3'))),
@@ -304,7 +304,7 @@ def table_diagnostics(data):
 
 
 def table_previews(data):
-    """Point 21: previews ending in December 2019."""
+    """Previews ending in December 2019."""
     lines = ['\\begin{tabular}{@{}rrrrrrl@{}}', '\\toprule',
              'months & years & mean & EWC bound & SN bound & detects (bp) & reliable \\\\', '\\midrule']
     for r in data['preview_lengths'].itertuples():

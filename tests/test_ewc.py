@@ -1,4 +1,4 @@
-"""EWC interval (Part 3): Student-t quantiles, the cosine variance estimator, and exact coverage."""
+"""EWC interval: Student-t quantiles, the cosine variance estimator, and exact coverage."""
 import math
 from functools import partial
 

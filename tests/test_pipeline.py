@@ -128,7 +128,7 @@ def test_pipeline_detects_a_strong_signal(small_params, small_settings):
 
 
 def test_feature_coverage_rule_uses_the_preview_features_only(small_params, small_settings):
-    """Part 0 data rule: a feature nearly empty over the preview is dropped, whatever it looks like
+    """Coverage rule: a feature nearly empty over the preview is dropped, whatever it looks like
     outside the preview and whatever the returns are."""
     panel, baseline, additional = simulate_panel(small_params, seed=0)
     in_preview = (panel.yyyymm >= small_settings.preview_start) & (panel.yyyymm <= small_settings.preview_end)

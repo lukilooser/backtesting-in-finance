@@ -1,4 +1,4 @@
-"""Market states (Part 5, statement 3.3.2): conditional means, their intervals, and the state definition."""
+"""Market states: conditional means, their intervals, and the state definition."""
 import numpy as np
 import pandas as pd
 import pytest
@@ -26,7 +26,7 @@ def test_state_means_by_hand():
 
 
 def test_a_single_state_is_the_plain_mean():
-    """One state covering every date: psi = Y - Y_bar, so the intervals are those of Part 2-3 exactly."""
+    """One state covering every date: psi = Y - Y_bar, so the intervals are those of Y_t alone exactly."""
     y = np.random.default_rng(0).normal(size=60).cumsum()
     everywhere = np.full(60, 'all')
     (_, sn), = state_intervals(y, everywhere, method='self_norm').values()
