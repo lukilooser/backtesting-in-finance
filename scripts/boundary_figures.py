@@ -1,16 +1,14 @@
-"""Figures of the boundary studies (scripts/boundaries.py), in the style of report_figures.py.
+"""Figures of the boundary studies (scripts/boundaries.py).
 
 Run: pixi run python scripts/boundary_figures.py [--only NAME ...]
      -> report/figures/final/boundary_<name>.pdf
 
-  preview      S1, S4  coverage against n, and the smallest improvement the main bound detects
+  preview      S1, S4  coverage against n, and the smallest gain the main bound detects
   dependence   S6      coverage against the dependence ratio Omega / gamma_0
   level        S3      false and correct buys at one-sided 80, 90, 95, 97.5 and 99.5%
   window       S2      theta*, dependence and power against the training window
   redundancy   S5      the value of Z as it overlaps with the baseline features
   stress       S7      coverage and margin when one thing in the default panel changes
-
-Every study scores the Part 0 rule, the one-sided 90% lower bound (coverage target 90%).
 """
 import argparse
 import re
@@ -103,7 +101,7 @@ FRAMES = {
     'level': (
         'What does the confidence level change for the buy decision?',
         ('Setup: rule "buy Z if the one-sided lower bound is above 0", at one-sided 80, 90, 95, 97.5 and 99.5% '
-        '(Part 0: 90%, dotted), $n$ = 180. Left: Z is worthless (Level 1, AR 0.6, 2000 stored series), so every '
+        '(the rule: 90%, dotted), $n$ = 180. Left: Z is worthless (Level 1, AR 0.6, 2000 stored series), so every '
         'buy is a mistake; an honest bound at level $L$ buys it a share 1 $-$ $L$ of the time (dashed target). '
         'Middle: Z is worth 0.2 sd($Y_t$) (same design). Right: Z has value in the full pipeline simulation '
         '(Level 2, drifting signal, 500 stored panels). Black stars use the true variance: the most an honest '
@@ -111,7 +109,7 @@ FRAMES = {
         ('Take-away: EWC hits the false-buy target at every level (11% at 90%) and buys as often as the '
         'true-variance bound (54% against 52% at 0.2 sd). Naive and HAC buy more only because they are too narrow: '
         'naive buys a worthless Z 27% of the time at 90%. In the pipeline panel EWC is too narrow under drift, '
-        'hence above the stars (77% against 64%). The Part 0 level doubles the correct buys of the earlier rule '
+        'hence above the stars (77% against 64%). The 90% level doubles the correct buys of the earlier rule '
         '(97.5%: 26% to 54%) for false buys of 11% instead of 3%.')),
     'window': (
         'Does the training window matter?',
@@ -274,7 +272,7 @@ def level():
             _method_line(ax, x, 100 * line[column], key)
         ax.set_title(title, loc='left')
         ax.set_xticks(x, [f'{100 * v:g}%' for v in levels])
-        ax.set_xlabel('one-sided level (dotted: Part 0)')
+        ax.set_xlabel('one-sided level (dotted: the rule)')
         ax.set_ylim(bottom=0)
         _axes(ax)
     axes[0].set_ylabel('buy rate (%)')

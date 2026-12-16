@@ -1,20 +1,16 @@
-"""Sensitivity of the estimate to influential dates (statement, Section 3.3.3).
+"""Sensitivity of the estimate to influential dates.
 
 Run: pixi run python scripts/sensitivity.py [--synthetic] [--tail-df 3] [--signal-scale 0.3] [--block 12]
      -> data/results/sensitivity_<name>.csv and report/figures/sensitivity_<name>.pdf
-     (--tail-df / --signal-scale simulate a synthetic panel with Student-t shocks / a weaker Z and run
-     the pipeline on it first; seed 0)
+     (--tail-df and --signal-scale simulate a panel with Student-t shocks or a weaker Z first)
 In code: block_deletion(y, block=12)   ->  one row per deleted block of consecutive dates
-         summary(y, block=12)          ->  the headline diagnostics as a dict
+         summary(y, block=12)          ->  the headline diagnostics
 
-A few unusual dates may dominate Y_bar, and persistent volatility makes Omega hard to estimate. Three
-diagnostics, none of which changes the target theta*:
-  * block deletion: drop each block of `block` consecutive dates (a year by default), recompute the
-    estimate and its interval, and flag the blocks whose removal changes the decision (interval above
-    0, below 0, or containing 0). Whole blocks rather than single dates, because Y_t is dependent;
-  * delete-a-block jackknife standard error (Kuensch 1989), a check on the HAC and self-normalised scales
-    that uses no bandwidth: se^2 = (b - 1) / b * sum_j (theta_(-j) - mean_j theta_(-j))^2;
-  * the most extreme single dates and a trimmed mean, to see whether a few months drive Y_bar.
+A few unusual months may drive Y_bar. Three diagnostics, none of which changes the target:
+  * block deletion: drop each block of `block` months (a year by default), recompute the estimate and its
+    interval, and flag the blocks whose removal changes the decision. Whole blocks, because Y_t is dependent;
+  * the delete-a-block jackknife standard error (Kuensch 1989), which needs no bandwidth;
+  * the most extreme single months and a trimmed mean.
 """
 import argparse
 from pathlib import Path
@@ -25,8 +21,8 @@ from config import Settings
 from inference import ewc_ci, hac_ci, naive_ci, self_normalised_ci
 
 ROOT = Path(__file__).resolve().parents[1]
-TWO_SIDED = Settings().two_sided_level   # Part 0: two-sided level (lower end = one-sided 90%)
-# The Part 0 main interval (EWC with the agreed number of terms) first, then two robustness intervals.
+TWO_SIDED = Settings().two_sided_level   # two-sided level whose lower end is the one-sided 90% bound
+# The main interval (EWC) first, then two robustness intervals.
 METHODS = {'ewc': lambda y, level=TWO_SIDED: ewc_ci(y, df=Settings().ewc_terms, level=level),
            'self_norm': self_normalised_ci,
            'hac_andrews': lambda y, level=TWO_SIDED: hac_ci(y, 'andrews', level)}
@@ -115,7 +111,7 @@ def summary(y, block=12, level=TWO_SIDED):
 
 def plot(y, dates, table, path, block=12):
     """Top: Y_t with its rolling `block`-date mean and the full-sample mean. Bottom: the estimate without
-    each block, with its interval (the Part 0 main interval in main()); blocks whose removal changes the
+    each block, with its interval (the main interval in main()); blocks whose removal changes the
     decision are filled."""
     import matplotlib
     matplotlib.use('Agg')
@@ -165,7 +161,7 @@ def plot(y, dates, table, path, block=12):
 
 def pipeline_series(source, panel_params=None, seed=0):
     """(yyyymm, Y_t) from data/results/y_series_<source>.csv, or, given synthetic PanelParams, from a fresh
-    synthetic panel run through the pipeline with the Part 0 settings."""
+    synthetic panel run through the pipeline with Settings()."""
     if panel_params is None:
         path = ROOT / 'data' / 'results' / f'y_series_{source}.csv'
         if not path.exists():

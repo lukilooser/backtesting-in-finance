@@ -1,37 +1,29 @@
-"""Part 4: intervals for theta* = E[Y_t] that also use the dates outside the preview (statement, 3.2).
+"""Intervals for theta* = E[Y_t] that also use the dates outside the preview (PPI, PPI++, Lynch-Wachter).
 
-Inputs live on the whole timeline of N = n + m dates, in chronological order:
-    y : Y_t on the n preview dates, NaN on the m outside dates (the preview is where y is finite,
-        one contiguous block)
-    x : baseline summaries X_t, array (N, p) or (N,), observed on every date
+Inputs live on the whole timeline of N = n + m dates, in order:
+    y : Y_t on the n preview dates (one block), NaN on the m outside dates
+    x : baseline summaries X_t, array (N, p) or (N,), known on every date
     f : predictions f_t of Y_t on every date, e.g. from cross_fit
 In code: lynch_wachter_ci(y, x);  ppi_ci(y, f, lam=1.0);  ppi_plus_ci(y, f)
-         ppi_plus_ci(y, f, self_normalised=True)   (no long-run variance estimate, see below)
+         ppi_plus_ci(y, f, self_normalised=True)
          f = cross_fit(y, x, polynomial_fit(degree=3))
-Every method returns an inference.Interval, like the Part 2-3 methods.
+Every method returns an inference.Interval.
 
-Variance under dependence: to first order, each estimator equals theta + (1/N) sum_t psi_t for an
-influence series psi_t defined on every date (preview and outside terms together). Its variance is
-the Bartlett-weighted sum of cross-products of psi over the timeline: the HAC estimator of Part 2
-applied to the joint series, so dependence within the preview, within the outside dates and across
-their boundary all count. With lam = 0, ppi_ci is exactly hac_ci on the preview.
+Variance under dependence: to first order each estimator is theta + (1/N) sum_t psi_t, for an influence
+series psi_t defined on every date. Its variance is the HAC estimator applied to psi over the whole
+timeline, so dependence within the preview, within the outside dates and across them all counts. With
+lam = 0, ppi_ci is exactly hac_ci on the preview.
 
-Self-normalised version (self_normalised=True): Newey-West with a small bandwidth misses most of the
-long-run variance when Y_t has long memory. Following Shao (2010), the interval can instead divide by
-a functional of the partial sums of psi. Preview and outside dates are put on their own clocks: at
-fraction r, S(r) adds psi over the first r n preview dates and the first r m outside dates (each in
-chronological order). Each group's partial sums tend to a Brownian motion, so their sum does too,
-with variance the total long-run variance, and N^2 (theta_hat - theta)^2 / int_0^1 S(r)^2 dr has the
-same Omega-free limit U as inference.self_normalised_ci (on the timeline's own clock instead, the
-outside part, which barely moves, would flatten S over most of [0, 1] and break the limit). With
-lam = 0 it is exactly self_normalised_ci on the preview.
+Self-normalised version: with slow dependence, Newey-West misses much of the long-run variance. Following
+Shao (2010), we divide by a functional of the partial sums of psi instead. Preview and outside dates get
+their own clocks: at fraction r, S(r) adds psi over the first r n preview dates and the first r m outside
+dates. Both parts tend to Brownian motions, so S does too, and N^2 (theta_hat - theta)^2 / int S(r)^2 dr has
+the same limit as inference.self_normalised_ci. (On a single clock the outside part, which barely moves,
+would flatten S and break the limit.)
 
-EWC version (ewc_terms=df): on the same two clocks, the increments of S(r) are projected on the first
-df cosines of [0, 1]: Lambda_j = sqrt(2) [sum_i cos(pi j (i - 1/2) / n) psi_in_i + sum_k cos(pi j
-(k - 1/2) / m) psi_out_k]. Each sum is a low-frequency component of its group, so the Lambda_j tend to
-independent N(0, Omega_total) variables, independent of N (theta_hat - theta), and the interval is
-estimate +/- t_df sqrt(mean_j Lambda_j^2) / N, as in inference.ewc_ci (Lazarus et al. 2018). With
-lam = 0 it is exactly ewc_ci on the preview.
+EWC version: on the same two clocks, the increments of S are projected on the first df cosines,
+Lambda_j = sqrt(2) [sum_i cos(pi j (i - 1/2) / n) psi_in_i + sum_k cos(pi j (k - 1/2) / m) psi_out_k],
+and the interval is estimate +/- t_df sqrt(mean_j Lambda_j^2) / N, as in inference.ewc_ci.
 """
 import numpy as np
 from inference import (
@@ -46,7 +38,7 @@ from inference import (
 # Cross-fitting folds for the self-normalised intervals. With a few long folds, the differences between
 # the fold models are level shifts of f over long stretches of the preview, which the self-normaliser
 # reads as persistence: the interval stays valid but gets wider (5 folds: up to 13% wider at Level 1).
-# With 20 short folds it is within 3% of the width obtained with the true predictor (notes, Part 4).
+# With 20 short folds it is within 3% of the width obtained with the true predictor.
 SELF_NORMALISED_FOLDS = 20
 
 
@@ -171,7 +163,7 @@ def ppi_lambda(y, f, k=None, clip=True):
     clip=True restricts lam to [0, 1], between Y_bar alone (0) and PPI (1). Without it, a useless
     cross-fitted f gets a large negative lam: out-of-fold predictions are slightly anti-correlated
     with the block they predict (each block is predicted from the other blocks' Y_t), and exploiting
-    that spurious link makes the interval too short (notes, Section "Part 4").
+    that spurious link makes the interval too short.
     """
     _, a, d, k = _ppi_parts(y, f, k)
     var_d = _hac_sum(d, d, k)

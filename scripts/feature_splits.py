@@ -1,30 +1,22 @@
-"""Exploratory feature splits on real data, suggested by the tutors after the final run (notes, Section
-"Exploratory feature splits"). Fixed and committed BEFORE any of them is run.
+"""Exploratory feature splits on real data, run after the final run with every choice fixed beforehand.
 
 Run: pixi run python scripts/feature_splits.py --dry-run   (synthetic panel, data/results/feature_splits_dry_run/)
      pixi run python scripts/feature_splits.py --real      (data/monthly, data/results/feature_splits/; once)
 
-The final run (final_run.py) used B = every 'Price' predictor and Z = every 'Analyst' and 'Event'
-predictor. These four other splits are exploratory: they never replace the pre-registered conclusion,
-all four are reported whatever they give, and the family is corrected for multiple testing.
+The final run used B = Price and Z = Analyst and Event. Four other splits:
 
-  analyst       B = Price (as in the final run)        Z = Analyst only
+  analyst       B = Price                              Z = Analyst only
   event         B = Price                              Z = Event only
   small_b       B = CONSERVATIVE (8 classic signals)   Z = Analyst only
-  small_b_all   B = CONSERVATIVE                       Z = Analyst and Event (as in the final run)
+  small_b_all   B = CONSERVATIVE                       Z = Analyst and Event
 
-Each split goes through the whole final-run pipeline (final_run.final_run: the Part 0 coverage rule on its
-features, Y_t on the preview 2000-2019, the one-sided 90% bounds and the reading grid, the diagnostics of
-points 19-22, market states, influential dates and Part 4), with Settings() unchanged, into its own folder
-<output>/<split>/. The official result in data/results/final/ is never touched.
-
-Multiple testing (four splits, family level 10%): each split gets the one-sided EWC p-value of
-H0: theta* <= 0 (t with nu = 8 degrees of freedom); Holm's step-down procedure says which splits show
-value at family level 10%. The Bonferroni bound, the one-sided 97.5% EWC bound (0.10 / 4 = 2.5%), is
-reported too. A split "shows value" only if Holm rejects its H0.
+Each split goes through the whole final-run pipeline into its own folder. They never replace the
+pre-registered conclusion, and all four are reported. Multiple testing: each split gets the one-sided EWC
+p-value of H0: theta* <= 0, and Holm's step-down procedure at family level 10% says which ones show value.
+The Bonferroni bound (one-sided 97.5% EWC) is reported too.
 
 With --real the script stops if its output folder exists or if scripts/ has uncommitted changes, and it
-records the commit, as final_run.py does.
+records the commit, like final_run.py.
 """
 import argparse
 import json
@@ -52,7 +44,7 @@ SPLITS = {
 
 
 def resolve(split, baseline, additional_by_group, conservative=CONSERVATIVE):
-    """(baseline, additional) feature lists of a split, before the Part 0 coverage rule."""
+    """(baseline, additional) feature lists of a split, before the coverage rule."""
     base, groups = SPLITS[split]
     if base == 'price':
         chosen = list(baseline)

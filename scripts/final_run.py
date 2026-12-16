@@ -1,32 +1,26 @@
-"""The single final run on real data, with every Part 0 choice fixed in config.Settings (notes, Table 1).
+"""The single, pre-registered run on real data. Every choice comes from config.Settings; nothing is tuned here.
 
-Run: pixi run python scripts/final_run.py --dry-run   (synthetic panel, writes data/results/final_dry_run/)
-     pixi run python scripts/final_run.py --real      (real data/monthly panel, writes data/results/final/;
-                                                       once, on a clean checkout of main)
+Run: pixi run python scripts/final_run.py --dry-run   (synthetic panel, data/results/final_dry_run/)
+     pixi run python scripts/final_run.py --real      (data/monthly, data/results/final/; once)
 
-Part 0 point 18: the real run happens once. With --real the script refuses to start if
-data/results/final/ already exists or if the git checkout has uncommitted changes in scripts/, and it
-records the commit it ran from. Anything run afterwards is labelled robustness. The dry run goes through
-exactly the same steps on a synthetic panel that starts `--outside` months before the preview.
+The real run happens once. With --real the script refuses to start if data/results/final/ already exists
+or if scripts/ has uncommitted changes, and it records the commit it ran from. The dry run goes through the
+same steps on a synthetic panel.
 
-Steps (all choices from Settings(), nothing tuned here):
-  1. panel: months up to the end of the preview only (later months are never read into the analysis);
-     Part 0 data rule (feature coverage over the preview, features only);
-  2. Y_t on the n = 180 evaluation dates of the preview (pipeline.run);
-  3. Part 0 intervals: main EWC interval, robustness intervals and the reading grid (decision.py), as
-     one-sided 90% lower bounds (Part 0 as amended on 30 November);
-     3b. diagnostics of points 19-20: dependence of Y_t and overlap of Z with B (diagnostics.py);
-     3c. point 21: shorter previews ending at the same date, with reliability flags (preview_length.py);
-     3d. point 22: power, the smallest improvement detected with probability 80% (also per preview length)
-         and the measured months needed for improvements of 0.1 to 0.5 sd(Y_t) (preview_length.power_report);
-  4. market states and earlier vs later halves (states.py), self-normalised and HAC (Andrews);
-  5. influential dates: block deletion, block jackknife, extreme dates (sensitivity.py);
-  6. Part 4 secondary analysis (point 16): f_t from Z imputed from B (impute_z), the network for the
-     analysis and linear imputation as a check, on the outside dates (every month before the preview with
-     both feature groups, impute_z needing one training window first) and on the preview; self-normalised
-     PPI++ with lambda clipped to [0, 1]; plus the plain PPI++ interval with the HAC variance, for reference.
-Outputs (in the output folder): y_series.csv, intervals.csv, conclusion.txt, dependence.csv, overlap.csv,
-preview_lengths.csv, power.csv, states.csv, sensitivity.csv, sensitivity_summary.csv, extreme_dates.csv, sensitivity.pdf,
+Steps:
+  1. keep the months up to the end of the preview, and drop the features that are too sparse;
+  2. Y_t on the 180 evaluation months (pipeline.run);
+  3. the main EWC bound, the robustness bounds and the conclusion (decision.py), then
+     - the dependence of Y_t and the overlap of Z with B (diagnostics.py),
+     - shorter previews ending at the same date (preview_length.py),
+     - power: the smallest gain the main bound detects 80% of the time;
+  4. market states and the two halves of the preview (states.py);
+  5. influential dates (sensitivity.py);
+  6. outside data, a secondary analysis: f_t from Z imputed from B (impute_z.py), with a network and, as a
+     check, a linear model, on every month before the preview and on the preview; self-normalised PPI++
+     with lambda clipped to [0, 1], and the HAC version for reference.
+Outputs: y_series.csv, intervals.csv, conclusion.txt, dependence.csv, overlap.csv, preview_lengths.csv,
+power.csv, states.csv, sensitivity.csv, sensitivity_summary.csv, extreme_dates.csv, sensitivity.pdf,
 outside_predictor.csv, outside.csv, run.json.
 """
 import argparse
@@ -51,7 +45,7 @@ from states import halves, market_volatility, state_means, volatility_states
 
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / 'data' / 'results'
-BLOCK = 12          # dates per deleted block in the influential-date diagnostics (Part 0 point 15)
+BLOCK = 12          # months per deleted block in the influential-date diagnostics
 
 
 def git_state(root=ROOT):
@@ -72,7 +66,7 @@ def up_to_preview_end(panel, settings):
 
 
 def outside_start(panel, baseline, additional, settings):
-    """First month of the outside period (point 16): the earliest month m such that every month from m to
+    """First month of the outside period: the earliest month m such that every month from m to
     the month before the preview is in the panel with at least one observed value in each feature group
     and one observed return. The preview start itself if the month before it does not qualify."""
     groups = panel.groupby('yyyymm')
@@ -86,7 +80,7 @@ def outside_start(panel, baseline, additional, settings):
 
 
 def outside_analysis(panel, baseline, additional, y, settings):
-    """Part 4 (point 16). Returns (table of intervals, the predictors on the timeline, details).
+    """Outside data (secondary analysis). Returns (table of intervals, the predictors on the timeline, details).
 
     The timeline is every month where f is defined (outside start + window to the end of the preview).
     The outside dates are those where f is defined and Y_t is not: from outside start + window to the
@@ -103,7 +97,7 @@ def outside_analysis(panel, baseline, additional, y, settings):
     timeline.loc[y.index] = y.to_numpy()
     if timeline.loc[y.index].isna().any() or len(timeline) <= len(y):
         raise ValueError('the outside predictor does not cover the preview, or there is no outside date')
-    level = settings.two_sided_level   # its lower end is the Part 0 bound
+    level = settings.two_sided_level   # its lower end is the main one-sided bound
     rows = []
     for name, f in predictors.items():
         f = f.reindex(dates).to_numpy()
@@ -137,7 +131,7 @@ def final_run(panel, baseline, additional, settings, out_dir, source):
     out_dir.mkdir(parents=True, exist_ok=True)
     panel = up_to_preview_end(panel, settings)
 
-    # 1. Part 0 data rule (features only).
+    # 1. Drop the features that are too sparse over the preview (features only).
     baseline, additional, dropped = select_features(panel, baseline, additional, settings)
     start = outside_start(panel, baseline, additional, settings)
     panel = panel[panel.yyyymm >= start].sort_values(['yyyymm', 'permno'], kind='stable').reset_index(drop=True)
@@ -150,24 +144,24 @@ def final_run(panel, baseline, additional, settings, out_dir, source):
     out.to_csv(out_dir / 'y_series.csv', index=False)
     y = pd.Series(out.y.to_numpy(), index=out.yyyymm.to_numpy())
 
-    # 3. Part 0 intervals and the reading grid.
+    # 3. The bounds and the conclusion.
     report = interval_report(y.to_numpy(), settings)
     conclusion = read_grid(report)
     report.to_csv(out_dir / 'intervals.csv', index=False)
     (out_dir / 'conclusion.txt').write_text(conclusion + '\n')
 
-    # 3b. Part 0 diagnostics (points 19-20): dependence of Y_t and overlap of Z with B, with their rules.
+    # 3b. Dependence of Y_t and overlap of Z with B, with their reading rules.
     dependence = dependence_report(y.to_numpy(), settings)
     pd.Series(dependence).to_csv(out_dir / 'dependence.csv', header=['value'])
     overlap = overlap_report(panel, baseline, additional, settings)
     overlap.to_csv(out_dir / 'overlap.csv', index=False)
     overlap_reading = overlap_summary(overlap)
 
-    # 3c. Part 0 point 21: shorter previews ending at the same date (the last n measured months of this
+    # 3c. Shorter previews ending at the same date (the last n measured months of this
     # run), flagged reliable from the synthetic minimum months for the dependence estimated in 3b.
     previews = preview_table(y.to_numpy(), out.yyyymm.to_numpy(), settings, dependence['ratio_ewc'])
     previews.to_csv(out_dir / 'preview_lengths.csv', index=False)
-    # 3d. Part 0 point 22: power. The smallest improvement the main bound detects with probability 80% (also
+    # 3d. Power. The smallest improvement the main bound detects with probability 80% (also
     # per preview length, in preview_lengths.csv) and the months needed for given improvements.
     power = power_report(y.to_numpy(), settings)
     pd.Series({k: v for k, v in power.items() if k != 'months_needed'} | {f'months for {k}': v for k, v in
@@ -196,7 +190,7 @@ def final_run(panel, baseline, additional, settings, out_dir, source):
     extreme_dates(y.to_numpy(), dates).to_csv(out_dir / 'extreme_dates.csv', index=False)
     plot(y.to_numpy(), dates, deletion[deletion.method == 'ewc'], out_dir / 'sensitivity.pdf', BLOCK)
 
-    # 6. Part 4 secondary analysis.
+    # 6. Outside data (secondary analysis).
     outside, predictors, details = outside_analysis(panel, baseline, additional, y, settings)
     outside.to_csv(out_dir / 'outside.csv', index=False)
     predictors.to_csv(out_dir / 'outside_predictor.csv', index=False)
@@ -221,25 +215,25 @@ def _json_default(value):
 def _print(report, conclusion, outside, details, settings, out_dir, dependence, overlap, previews, power):
     kind = 'one-sided lower bounds' if settings.sided == 'lower' else 'two-sided intervals'
     print(f'\n{settings.confidence:.0%} {kind} for theta* = E[Y_t], n = {details["n"]} preview dates '
-          f'(Part 4 and diagnostics: two-sided {settings.two_sided_level:.0%})')
+          f'(outside data and diagnostics: two-sided {settings.two_sided_level:.0%})')
     for row in report.itertuples():
         print(f'  {row.method:16s} ({row.role:10s}) [{row.low:.5f}, {row.high:.5f}]  width {row.width:.5f}  {row.sign}')
-    print(f'Conclusion (Part 0 grid, main interval {MAIN}): {conclusion}')
-    print(f'Dependence (point 19): Omega/gamma_0 = {dependence["ratio_ewc"]:.2f} (EWC), '
+    print(f'Conclusion (main interval {MAIN}): {conclusion}')
+    print(f'Dependence: Omega/gamma_0 = {dependence["ratio_ewc"]:.2f} (EWC), '
           f'{dependence["ratio_hac_andrews"]:.2f} (HAC Andrews), lag-1 acf {dependence["acf_1"]:.2f}: '
           f'{dependence["regime"]}, {dependence["reading"]}')
-    print(f'Overlap of Z with B (point 20): median multiple correlation {overlap["median_multiple_corr"]:.2f}, '
+    print(f'Overlap of Z with B: median multiple correlation {overlap["median_multiple_corr"]:.2f}, '
           f'max {overlap["max_multiple_corr"]:.2f}: {overlap["reading"]}')
-    print('Shorter previews (point 21), same end date, one-sided bounds:')
+    print('Shorter previews, same end date, one-sided bounds:')
     for row in previews.itertuples():
         status = 'reliable' if row.reliable else 'not reliable'
         print(f'  {row.measured_months:3d} measured months ({row.preview_years:4.1f}-year preview): EWC {row.ewc_low:.5f}, '
               f'self-normalised {row.self_norm_low:.5f}: {row.decision} ({status}); '
               f'detects {row.mde80:.5f} ({row.mde80_sd:.2f} sd) 80% of the time')
     needed = ', '.join(f'{k}: {v:.0f}' for k, v in power['months_needed'].items())
-    print(f'Power (point 22): with {power["n"]} months the main bound detects an improvement of {power["mde80"]:.5f} '
+    print(f'Power: with {power["n"]} months the main bound detects an improvement of {power["mde80"]:.5f} '
           f'({power["mde80_sd"]:.2f} sd(Y_t)) with probability 80%; measured months needed for 80% power: {needed}')
-    print(f'\nPart 4 (secondary), m = {details["m"]} outside dates from {details["first_outside_date"]}')
+    print(f'\nOutside data (secondary), m = {details["m"]} outside dates from {details["first_outside_date"]}')
     for row in outside.itertuples():
         print(f'  {row.method:47s} ({row.role:10s}) [{row.low:.5f}, {row.high:.5f}]  width {row.width:.5f}  '
               f'lambda {row.lam:.2f}  corr(f, Y) {row.corr_f_y_preview:.2f}')
@@ -269,7 +263,7 @@ def main():
     if args.real:
         out_dir = RESULTS / 'final'
         if out_dir.exists():
-            raise SystemExit(f'{out_dir} exists: the final run has already been done (Part 0 point 18)')
+            raise SystemExit(f'{out_dir} exists: the final run has already been done')
         commit, dirty = git_state()
         if commit is None or dirty:
             raise SystemExit('the final run needs a git checkout without uncommitted changes in scripts/')

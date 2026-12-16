@@ -1,12 +1,11 @@
-"""Six summary figures of the checks made after the final run, for the tutors' meeting of 7 December 2026.
+"""Six summary figures of the checks made after the final run.
 
 Run: pixi run python scripts/real_meeting_figures.py
      -> report/figures/final/real_signals_periods.pdf, real_vs_noise.pdf, real_costs.pdf, real_by_year.pdf,
         real_scale.pdf and real_momentum_gain.pdf
 
-Everything is read from the committed outputs in report/results/ (final, sanity, momentum_sign, ta_variants,
-half_scale_fair); no licensed data and no model is refitted. Two figures compute one-sided 90% EWC bounds
-(inference.ewc_ci, nu = 8, the Part 0 rule) on differences of committed monthly books.
+Read from the committed outputs in report/results/; no model is refitted. Two figures compute one-sided
+90% EWC bounds on differences of committed monthly books.
 """
 from pathlib import Path
 
@@ -155,7 +154,7 @@ def by_year(data):
 
 
 def scale(data):
-    """Final run, tutors' [-0.5, 0.5] scale, and the same scale with the penalty grid divided by 12."""
+    """Final run, the [-0.5, 0.5] scale, and the same scale with the penalty grid divided by 12."""
     plt = _pyplot()
     final = data['final'].y
     ta = data['ta'].set_index('variant')
@@ -186,7 +185,7 @@ GAIN_PERIODS = [('1968-1999', (196801, 199912), STYLE['ewc'][1], 'o'),
 
 def gain_rows(data):
     """Y_t of each richer book against a poorer one (log utility): mean and two-sided 80% EWC interval,
-    whose lower end is the one-sided 90% bound of the Part 0 rule (bp per month), and the one-sided p-value."""
+    whose lower end is the one-sided 90% bound of the rule (bp per month), and the one-sided p-value."""
     books, rows = data['books'], []
     for aug, base, label in GAINS:
         for period, (lo, hi), _, _ in GAIN_PERIODS:

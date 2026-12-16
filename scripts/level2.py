@@ -1,14 +1,13 @@
-"""Level 2: the whole chain (synthetic panel -> pipeline -> Y_t -> interval) against an oracle theta*.
+"""The whole chain on simulated stock panels (panel -> pipeline -> Y_t), and its true value theta*.
 
 Run: pixi run python scripts/level2.py oracle [--panels 40] [--months 1000] [--workers N]
-     -> data/results/level2_oracle.csv (+ .json with the designs and settings)
+     -> data/results/level2_oracle.csv (+ .json)
 In code: ys = pipeline_ys(DESIGNS['signal_1'], Settings(), seeds=range(8))   # array (8, n)
          oracle_theta(DESIGNS['signal_1'], Settings())                       # theta*, its se, ...
 
-theta* = E[Y_t] has no closed form: it depends on the panel, the window, the costs and the utility.
-Y_t is stationary, so the average of Y_t over many very long panels converges to it ("oracle run").
-The long panels use the same settings as the preview, with only preview_end moved further out.
-Their seeds start at ORACLE_SEED, far from the seeds 0, 1, ... of the coverage replications.
+theta* has no closed form: it depends on the panel, the window, the costs and the utility. Y_t is
+stationary, so its average over many very long panels converges to theta* (the "oracle run"). The long
+panels use the same settings with a later preview end, and seeds far from those of the replications.
 """
 import argparse
 import json
@@ -27,7 +26,7 @@ from synthetic import PanelParams, simulate_panel
 ROOT = Path(__file__).resolve().parents[1]
 ORACLE_SEED = 1_000_000
 
-# Panel designs (notes, Section "Level 2"). The panel's own start and end are ignored: each run
+# Panel designs. The panel's own start and end are ignored: each run
 # simulates exactly the months its preview needs. signal_vol makes Y_t autocorrelated.
 DESIGNS = {
     # Statement 2.2.2 benchmark: i.i.d. market months (features, regimes and market all independent

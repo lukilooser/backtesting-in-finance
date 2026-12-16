@@ -1,20 +1,15 @@
-"""Part 4 at Level 2: do outside-data intervals help on the pipeline's own Y_t?
+"""Outside data on simulated stock panels: do the PPI++ and Lynch-Wachter intervals help on the pipeline's Y_t?
 
 Run: pixi run python scripts/level2_outside.py [--reps 500] [--outside 400] [--workers N] [--reuse]
-     -> data/results/level2_outside.csv (+ .json), data/results/level2_outside_oracle.csv,
-        the simulated timelines in data/results/level2_outside.npz and report/figures/level2_outside.pdf
+     -> data/results/level2_outside.csv (+ .json), level2_outside_oracle.csv, level2_outside.npz
+        and report/figures/level2_outside.pdf
 In code: run_study(DESIGNS, Settings(), {name: theta}, n_rep=50, outside=400)
 
-Each replication simulates one synthetic panel that starts `outside` months before the preview. The
-pipeline runs on the preview only (Part 0 settings), giving Y_t on the n evaluation dates. Baseline
-summaries X_t are computed on every formation month from the stock returns alone (no Z): the size of
-the month's market move and its 12-month root mean square. The timeline of a replication is the
-outside months, then the l training months of the preview (X but no Y_t), then the n evaluation dates.
-Designs: Z's payoff depends on a hidden state (signal_vol; nothing observable predicts Y_t) or on the
-market's volatility regime (signal_regime; i.i.d. or persistent regimes), which X_t can reveal.
-theta* comes from level2.oracle_theta (cached). Two infeasible benchmarks use spreads across replications:
-'oracle' is Y_bar +/- z sd(Y_bar) and 'ppi++_oracle' is the PPI++ estimate +/- z times its own sd, i.e.
-what the outside data could give if the long-run variance were known.
+Each replication simulates a panel that starts `outside` months before the preview. The pipeline gives Y_t
+on the preview only. Baseline summaries X_t come from stock returns alone (no Z): the size of the month's
+market move and its 12-month root mean square. The payoff of Z depends either on a hidden state (nothing
+observable predicts Y_t) or on the market's volatility regime, which X_t can reveal. Two benchmarks that
+are not feasible in practice use the spread across replications, i.e. the true variance.
 """
 import argparse
 import json
@@ -57,7 +52,7 @@ DESIGNS = {
 }
 METHODS = ['naive', 'hac', 'boot', 'ewc', 'sn', 'lw', 'ppi++', 'ppi++_poly', 'ppi++_sn', 'ppi++_ewc', 'oracle',
            'ppi++_oracle']
-EWC_TERMS = Settings().ewc_terms   # the Part 0 main interval, and the EWC variance of PPI++
+EWC_TERMS = Settings().ewc_terms   # the main interval, and the EWC variance of PPI++
 
 
 def summaries(panel):

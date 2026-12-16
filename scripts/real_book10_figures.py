@@ -4,9 +4,8 @@ Run: pixi run python scripts/real_book10_figures.py
      -> report/figures/final/real_book10.pdf, real_book10_books.pdf, real_book10_series.pdf,
         real_book10_bounds.pdf and report/tables/real_book10.tex
 
-Everything is read from report/results/top_bottom_10/ (committed outputs, no licensed data); nothing is
-re-estimated. The style is that of report_figures.py. real_book10_series and real_book10_bounds are the
-final run's figures real_series and real_bounds (real_figures.py) drawn on the 10% variant's outputs.
+Read from report/results/top_bottom_10/; nothing is re-estimated. real_book10_series and real_book10_bounds
+are the final run's two figures of real_figures.py, drawn on the 10% book.
 """
 from pathlib import Path
 

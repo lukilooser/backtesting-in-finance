@@ -1,8 +1,9 @@
-"""LaTeX tables of the notes, written from the saved results so that every number in the text is the one
-of the last run (Part 0 rule: one-sided 90% lower bounds).
+"""LaTeX tables of the simulation results, written from the saved results.
 
-Run: pixi run python scripts/notes_tables.py      (after the studies; see the section "Rerun at the final
-     rule" of report/notes.tex)  ->  report/tables/<name>.tex, each a tabular included with \\input
+Run: pixi run python scripts/notes_tables.py [--only NAME ...]   (after the studies)
+     -> report/tables/<name>.tex, one tabular each
+
+The scorecard and level1 tables hold the numbers of Tables II and VI of the report.
 """
 from pathlib import Path
 

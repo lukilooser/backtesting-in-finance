@@ -1,25 +1,21 @@
-"""Level 1.5 simulator: a strategy-generated Y_t whose theta and Omega are known exactly.
+"""Simulator where a simple strategy generates Y_t and theta and Omega are known exactly.
 
 In code: y = simulate_var_y(VARParams(), n=180, n_series=2000, seed=0)   ->  array (2000, 180)
          VARParams().theta, VARParams().long_run_variance                 ->  exact values
 
-Model (report/notes.tex, Section "Level 1.5"):
-    x_{i,t+1} = Phi x_{i,t} + eta_{i,t+1}     features of stock i: a stationary Gaussian VAR(1), i.i.d. across
-                                              stocks, stationary covariance Gamma_0 (unit variances,
-                                              corr(z_k, b_{k mod n_baseline}) = corr_zb)
-    r_{i,t+1} = beta' x_{i,t} + sigma e_{i,t+1}   next-month return, e i.i.d. N(0, 1)
-Two investors know beta (no estimation) and the current features: investor 1 predicts m1 = beta' x,
-investor 0 sees the baseline only and predicts m0 = E[beta' x | b], the projection of m1 on b. Each holds
-the pipeline's long-short book with values in place of ranks, w_i = g (m_i - mean_j m_j), where the
-constant g gives an expected gross exposure sum_i |w_i| = gross (2: long side +1, short side -1).
-Each month is scored with the mean-variance utility U = q - gamma/2 Var_t(q), q = w' r and
-Var_t(q) = sigma^2 |w|^2 (log(1 + q) to second order for gamma = 1), and Y_t = U^1 - U^0.
-Y_t is a quadratic form in Gaussians, hence (Section "Level 1.5", with S_t = sum_i (x_i - xbar)(x_i - xbar)'):
+Model:
+    x_{i,t+1} = Phi x_{i,t} + eta_{i,t+1}     features of stock i: a stationary Gaussian VAR(1),
+                                              independent across stocks, covariance Gamma_0
+    r_{i,t+1} = beta' x_{i,t} + sigma e_{i,t+1}
+Two investors know beta: investor 1 predicts m1 = beta' x, investor 0 only sees the baseline features and
+predicts the projection of m1 on them. Each holds the long-short book with predicted values in place of
+ranks, scaled to a gross exposure of 2, and each month is scored with the mean-variance utility
+U = q - gamma/2 Var_t(q) (log utility to second order). Y_t = U^1 - U^0 is a quadratic form in Gaussians,
+so with S_t = sum_i (x_i - xbar)(x_i - xbar)':
     Y_t = tr(A S_t) + sigma h' X_t' M e_{t+1},      theta = (N - 1) tr(A Gamma_0),
     gamma_0 = 2 (N - 1) tr(A Gamma_0 A Gamma_0) + sigma^2 (N - 1) h' Gamma_0 h,
     gamma_k = 2 (N - 1) tr(A Gamma_k A Gamma_k'),  Gamma_k = Phi^k Gamma_0,   k >= 1.
-utility='log' scores the same paths with log(1 + q) instead, a check that the substitution is harmless;
-the exact values refer to the mean-variance score.
+utility='log' scores the same paths with log(1 + q), to check that the approximation is harmless.
 """
 from dataclasses import asdict, dataclass
 

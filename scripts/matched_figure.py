@@ -1,12 +1,11 @@
-"""One figure, the same three panels for a synthetic design (truth known) and for the real data.
+"""The same three panels for a synthetic design, where the truth is known, and for the real data.
 
 Run: pixi run python scripts/matched_figure.py [--design signal_1]
 Output: report/figures/tuning/matched.pdf (bounds of the stored panels cached in data/results/tuning/)
 
-Rows: Level 2 synthetic panels (data/results/level2_ys.npz, theta* from level2_oracle.csv) and the final run
-on real data (report/results/final/y_series.csv). Columns: (a) cumulative Y_t, (b) one-sided 90% lower
-bounds of the five Part 0 methods (synthetic: one dot per panel, and the share of bounds below theta*,
-i.e. the coverage; real: the bounds of the one series), (c) autocorrelation of Y_t.
+Top row: the stored synthetic panels; bottom row: the final run. Columns: (a) cumulative Y_t, (b) the
+one-sided 90% lower bounds of the five methods (synthetic: one dot per panel and the share of bounds below
+theta*, i.e. the coverage), (c) the autocorrelation of Y_t.
 """
 import argparse
 from pathlib import Path
@@ -124,7 +123,7 @@ def main():
         for c in range(3):
             axes[r, c].set_title(titles[r][c], loc='left')
             _axes(axes[r, c])
-    # Level 3 in the report's naming (Level 2 in the notes): the full pipeline on synthetic panels.
+    # Level 3 in the report (L2 in the code): the full pipeline on synthetic panels.
     fig.text(0.0, 1.0, f'Synthetic: Level 3 pipeline, {DESIGN_TITLE[design]}, truth known', fontsize=8.5,
              fontweight='bold', ha='left', va='bottom')
     fig.text(0.0, 0.468, 'Real: S&P 500, 2005–2019, truth unknown', fontsize=8.5, fontweight='bold',

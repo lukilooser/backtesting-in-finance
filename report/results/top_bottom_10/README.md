@@ -1,9 +1,8 @@
 # Equal-weighted top/bottom 10% book
 
-Exploratory variant (notes, Section "Exploratory pipeline variants", paragraph "Equal-weighted top/bottom
-10% book"). Run once with `scripts/top_bottom_10.py --real` on 7 December 2026 from commit `583be4e` (no
+Exploratory variant, run once with `scripts/top_bottom_10.py --real` on 7 December 2026 from commit `583be4e` (no
 uncommitted changes, recorded in `run.json`; 10 minutes) and copied here unchanged from
-`data/results/top_bottom_10/`. The book was picked after an outside analysis had tried 18 constructions,
+`data/results/top_bottom_10/`. The book was picked after the grid of `scripts/tuning.py` (E8) had tried 18 constructions,
 so it is exploratory twice over and never replaces the pre-registered conclusion of the final run.
 
 - `variants.csv`: the 10% book through the whole final-run pipeline (evaluation 2005-2019): mean of Y_t,

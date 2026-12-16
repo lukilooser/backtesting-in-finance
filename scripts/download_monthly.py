@@ -16,7 +16,7 @@ import requests
 START, END = '1963-01-01', '2025-12-31'
 BASELINE_GROUPS = ['Price']
 ADDITIONAL_GROUPS = ['Analyst', 'Event']
-# October 2026 release, pinned to its exact public revision for reproducibility.
+# Pinned to an exact public revision of the October 2026 release, for reproducibility.
 REVISION = 'dd1054254c4501776432caa6d7ce5ecd9586f6a9'
 SOURCE = f'https://huggingface.co/datasets/OpenSourceAP/CrossSection/resolve/{REVISION}/'
 DATA = Path(__file__).resolve().parents[1] / 'data' / 'monthly'

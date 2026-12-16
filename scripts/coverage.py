@@ -1,18 +1,16 @@
-"""Level 1 coverage study: how often does each lower bound stay below the true theta? (notes, "Level 1")
+"""Coverage study on simulated Y_t series: how often does each lower bound stay below the true theta?
 
 Run: pixi run python scripts/coverage.py [--no-bootstrap]      (after `scripts/stock.py build`)
-     -> data/results/coverage_level1.csv and report/figures/coverage_level1.pdf
-        (+ report/figures/bootstrap_level1.pdf: bootstrap coverage and margin by mean block length)
+     -> data/results/coverage_level1.csv, report/figures/coverage_level1.pdf
+        and report/figures/bootstrap_level1.pdf (bootstrap coverage and margin by mean block length)
 In code: coverage(YParams(phi=0.6), n=100, n_rep=500)   ->  one row per interval method
-         coverage(YParams(), n=100, block_lengths=(2, 5))   ->  adds the block bootstrap (Part 3)
-         score(y, theta, methods)   ->  the same table for any series y with known mean (Level 2)
+         score(y, theta, methods)                     ->  the same table for any series with known mean
 
-Every study scores the Part 0 rule (amended 30 November 2026): the one-sided 90% lower bound of each
-method, Z bought when it is above 0. For every design and number n of measured months, the series are
-the first n months of the stored Level 1 series (scripts/stock.py), so all methods and all n see the
-same simulated months. Reported: coverage (share of lower bounds at most theta, target 90%), its Monte
-Carlo se, the margin (estimate minus lower bound, the one-sided counterpart of the half-width), the buy
-rate and the smallest improvement bought with probability 80% (mde, from location-equivariance).
+Each method gives a one-sided 90% lower bound and Z is bought when it is above 0. For every design and
+length n, the series are the first n months of the stored series (scripts/stock.py), so every method and
+every n sees the same simulated months. Reported: coverage (share of bounds at most theta, target 90%) and
+its Monte Carlo se, the margin (estimate minus bound), the buy rate and the smallest gain bought 80% of
+the time.
 """
 import argparse
 import json
@@ -42,7 +40,7 @@ from inference import (
 from simulate_y import YParams, simulate_y
 
 ROOT = Path(__file__).resolve().parents[1]
-FINAL = Settings()                   # Part 0: one-sided (sided='lower') 90% lower bound, buy if above 0
+FINAL = Settings()                   # one-sided 90% lower bound, buy Z if above 0
 POWER = 0.80                         # the mde is the improvement bought with this probability
 # Processes for the slow methods (block bootstrap: about 0.1 s a series): set SCORE_WORKERS=16 to use 16.
 WORKERS = int(os.environ.get('SCORE_WORKERS', '1'))
@@ -79,10 +77,10 @@ def evaluate(method, y, level=FINAL.confidence, sided=FINAL.sided):
         out += [_call(job) for job in rest]
     return np.array(out, dtype=float)
 
-# Dependence designs, from the easy i.i.d. case to the full Level 1 simulator (notes, Section "Level 1").
+# Dependence designs, from the easy i.i.d. case to the full simulator.
 # Each one switches on one more ingredient, so a drop in coverage can be traced to its cause.
 DESIGNS = {
-    'iid': YParams(phi=0.0, vol_ratio=1.0, tail_df=None),   # Section 2.2.1: the naive interval is exact
+    'iid': YParams(phi=0.0, vol_ratio=1.0, tail_df=None),   # the naive interval is exact
     'ar': YParams(vol_ratio=1.0, tail_df=None),             # + AR(1) with phi = 0.3
     'ar_tails': YParams(vol_ratio=1.0),                     # + Student-t(5) shocks
     'full': YParams(),                                      # + persistent volatility regimes (default)
@@ -98,10 +96,10 @@ def methods(params, n, lags=LAGS, block_lengths=(), ewc_dfs=EWC_DFS):
     """Interval methods compared, as {name: (k, function y -> Interval)}; k is the HAC bandwidth
     (for EWC: its degrees of freedom).
 
-    The EWC interval (Part 3, Lazarus et al. 2018) comes as 'ewc_rule' with ewc_df(n) and one method per
+    The EWC interval (Lazarus et al. 2018) comes as 'ewc_rule' with ewc_df(n) and one method per
     entry of `ewc_dfs` below n.
 
-    Non-empty `block_lengths` adds the studentised stationary bootstrap (Part 3), one method per mean
+    Non-empty `block_lengths` adds the studentised stationary bootstrap, one method per mean
     block length plus 'boot_rule' with rule_block_length(n). It studentises with the rule-of-thumb
     HAC bandwidth, so it differs from 'hac_rule' only by its bootstrap quantiles.
     """
@@ -120,7 +118,7 @@ def methods(params, n, lags=LAGS, block_lengths=(), ewc_dfs=EWC_DFS):
     out['ewc_rule'] = (ewc_df(n), partial(ewc_ci, df=ewc_df(n)))
     # Data-driven number of cosine terms (ewc_auto_df), chosen series by series like the Andrews k.
     out['ewc_auto'] = (None, partial(ewc_ci, df='auto'))
-    # Self-normalisation (Part 3, optional): no Omega estimate, hence no bandwidth at all.
+    # Self-normalisation needs no estimate of Omega, hence no bandwidth at all.
     out['self_norm'] = (None, self_normalised_ci)
     if block_lengths:
         for length in block_lengths:
@@ -134,10 +132,10 @@ def methods(params, n, lags=LAGS, block_lengths=(), ewc_dfs=EWC_DFS):
 
 def score(y, theta, methods, level=FINAL.confidence, sided=FINAL.sided, power=POWER):
     """Score every interval method on the series y (n_rep series, e.g. an array n_rep x n) whose true
-    mean is theta, at the Part 0 rule by default (one-sided 90% lower bound).
+    mean is theta, with the one-sided 90% lower bound by default.
 
     Works for any source of series: the Level 1 simulator, the pipeline run on fresh synthetic panels
-    in Level 2, the Part 4 timelines. `methods` is {name: (k, function (series, level, sided) ->
+    in Level 2, the outside-data timelines. `methods` is {name: (k, function (series, level, sided) ->
     Interval)} as returned by methods(). Columns:
       coverage    share of series whose lower bound is at most theta (sided='two': whose interval
                   contains theta), and mc_se its Monte Carlo se

@@ -1,0 +1,137 @@
+{
+  "reps": 50,
+  "outside": 400,
+  "hidden": [
+    64,
+    64
+  ],
+  "settings": {
+    "preview_start": 200001,
+    "preview_end": 201912,
+    "window": 60,
+    "alphas": [
+      0.001,
+      0.0031622776601683794,
+      0.01,
+      0.03162277660168379,
+      0.1,
+      0.31622776601683794,
+      1.0,
+      3.1622776601683795,
+      10.0,
+      31.622776601683793,
+      100.0
+    ],
+    "validation_months": 12,
+    "cost_bps": 10.0,
+    "utility": "log",
+    "eta": null,
+    "min_feature_coverage": 0.1,
+    "ewc_terms": 8,
+    "confidence": 0.9,
+    "sided": "lower",
+    "outside_model": "mlp",
+    "outside_hidden": [
+      64,
+      64
+    ],
+    "outside_seed": 0,
+    "outside_robustness": "linear"
+  },
+  "theta": {
+    "realistic_no_link": 0.0010423603319373,
+    "realistic_link": 0.0007528695420328
+  },
+  "designs": {
+    "realistic_no_link": {
+      "n_stocks": 500,
+      "start": 199501,
+      "end": 202412,
+      "n_baseline": 45,
+      "n_additional": 26,
+      "feature_ar": 0.9,
+      "corr_zb": 0.0,
+      "corr_zb_nonlinear": 0.0,
+      "missing_additional": 0.3,
+      "baseline_loadings": [
+        0.0015,
+        -0.0015,
+        0.001,
+        -0.001,
+        0.001,
+        -0.001,
+        0.0007,
+        -0.0007,
+        0.0007,
+        -0.0007
+      ],
+      "additional_loadings": [
+        0.0015,
+        -0.0015,
+        0.001,
+        -0.001,
+        0.001,
+        -0.001
+      ],
+      "signal_scale": 1.0,
+      "signal_vol": 1.0,
+      "signal_ar": 0.9,
+      "signal_regime": 0.0,
+      "market_mean": 0.006,
+      "market_ar": 0.0,
+      "calm_vol": 0.035,
+      "volatile_vol": 0.07,
+      "p_volatile": 0.2,
+      "volatile_stay": 0.2,
+      "beta_low": 0.6,
+      "beta_high": 1.4,
+      "idio_vol": 0.07,
+      "tail_df": null
+    },
+    "realistic_link": {
+      "n_stocks": 500,
+      "start": 199501,
+      "end": 202412,
+      "n_baseline": 45,
+      "n_additional": 26,
+      "feature_ar": 0.9,
+      "corr_zb": 0.3,
+      "corr_zb_nonlinear": 0.5,
+      "missing_additional": 0.3,
+      "baseline_loadings": [
+        0.0015,
+        -0.0015,
+        0.001,
+        -0.001,
+        0.001,
+        -0.001,
+        0.0007,
+        -0.0007,
+        0.0007,
+        -0.0007
+      ],
+      "additional_loadings": [
+        0.0015,
+        -0.0015,
+        0.001,
+        -0.001,
+        0.001,
+        -0.001
+      ],
+      "signal_scale": 1.0,
+      "signal_vol": 1.0,
+      "signal_ar": 0.9,
+      "signal_regime": 0.0,
+      "market_mean": 0.006,
+      "market_ar": 0.0,
+      "calm_vol": 0.035,
+      "volatile_vol": 0.07,
+      "p_volatile": 0.2,
+      "volatile_stay": 0.2,
+      "beta_low": 0.6,
+      "beta_high": 1.4,
+      "idio_vol": 0.07,
+      "tail_df": null
+    }
+  }
+}

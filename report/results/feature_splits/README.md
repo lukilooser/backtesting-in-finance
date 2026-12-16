@@ -1,7 +1,7 @@
 # Exploratory feature splits on real data
 
-Four other choices of baseline (B) and additional (Z) features, suggested by the tutors after the final
-run, fixed and committed before running (commit `df5bfb3`, notes section "Exploratory feature splits").
+Four other choices of baseline (B) and additional (Z) features, tried after the final run, fixed and
+committed before running (commit `df5bfb3`).
 They were run once with `scripts/feature_splits.py --real` on 2 December 2026, from that commit with no
 uncommitted changes (recorded in `run.json`), and copied here unchanged from `data/results/feature_splits/`.
 

@@ -1,33 +1,26 @@
-"""Exploratory pipeline variants on real data, suggested by the tutors after the final run (notes, Section
-"Exploratory pipeline variants"). Fixed and committed BEFORE any of them is run.
+"""Exploratory pipeline variants on real data, run after the final run with every choice fixed beforehand.
 
 Run: pixi run python scripts/ta_variants.py --dry-run   (synthetic panel, data/results/ta_variants_dry_run/)
      pixi run python scripts/ta_variants.py --real      (data/monthly, data/results/ta_variants/; once)
 
-Each variant changes one choice of the final run (B = 'Price', Z = 'Analyst' and 'Event', S&P 500 universe):
+Each variant changes one choice of the final run:
 
-  half_scale     features ranked inside each month onto [-0.5, 0.5] (largest value +0.5), not times sqrt(12)
-  raw_target     the ridge learns the raw next-month return, not the return minus the month's mean
-  top_bottom_20  equal-weighted book: long the 20% highest predictions, short the 20% lowest
-  exp_utility    utility -exp(-eta q) with eta = ETA (a more risk-averse investor than log(1 + q))
-  wide_alphas    ridge penalties up to 1e4 instead of 1e2 (the penalty hit the top of the grid in about half
-                 of the months of the final run); same half-decade steps
-  combined       all five changes together
+  half_scale     features ranked onto [-0.5, 0.5] instead of unit variance
+  raw_target     the ridge learns the raw return, not the return minus the month's mean
+  top_bottom_20  equal weights: long the 20% highest predictions, short the 20% lowest
+  exp_utility    utility -exp(-eta q) with eta = ETA, a more risk-averse investor than log(1 + q)
+  wide_alphas    ridge penalties up to 1e4 instead of 1e2 (the penalty sat at the top of the grid in about
+                 half the months of the final run)
+  combined       all five together
 
-The tutors' fifth suggestion, the whole stock universe instead of the S&P 500, needs new CRSP returns
-(scripts/download_universe.py) and is not part of this family.
+Each variant goes through the whole final-run pipeline into its own folder. They never replace the
+pre-registered conclusion, all of them are reported, and the family is corrected for multiple testing as
+the feature splits (Holm at family level 10%, and the Bonferroni bound). Under the exponential utility the
+table divides Y_t by eta so that it reads as a return (the sign and the p-value do not change).
 
-Each variant goes through the whole final-run pipeline (final_run.final_run) with Settings() changed only as
-listed, into its own folder <output>/<variant>/. These variants are exploratory: they never replace the
-pre-registered conclusion of data/results/final/, all of them are reported whatever they give, and the family
-is corrected for multiple testing exactly as the feature splits (feature_splits.one_sided_p_value and holm,
-family level 10%; Bonferroni bound at the one-sided 1 - 0.10 / 6 level). Under the exponential utility Y_t is
-in utility units; the table divides its means and bounds by eta, so that they read as returns (the sign and
-the p-value do not change).
-
-With --real the script first recomputes Y_t with Settings() and stops unless it matches the committed final
-run (report/results/final/y_series.csv) to 1e-12, so the new options cannot have changed the Part 0 pipeline.
-It stops too if its output folder exists or if scripts/ has uncommitted changes, and records the commit.
+With --real the script first checks that Settings() still reproduces the committed final run to 1e-12, so
+the new options cannot have changed the pipeline. It also stops if its output folder exists or if scripts/
+has uncommitted changes, and records the commit.
 """
 import argparse
 import json

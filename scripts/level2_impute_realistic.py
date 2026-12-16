@@ -1,17 +1,12 @@
-"""Part 4 imputation study (level2_impute) on panels with the dimensions of the real data.
+"""The imputation study of level2_impute.py on panels the size of the real data.
 
 Run: pixi run python scripts/level2_impute_realistic.py [--reps 50] [--workers 8] [--reuse]
      -> data/results/level2_impute_realistic.csv (+ .json), level2_impute_realistic_oracle.csv,
         level2_impute_realistic.npz and report/figures/level2_impute_realistic.pdf
 
-The designs of level2_impute have 300 stocks, 5 baseline and 8 additional features. Here the panel has
-500 stocks, 45 baseline and 26 additional features, as the real data: most features are pure noise, the
-return-relevant loadings are spread over 10 baseline and 6 additional features and are smaller (a weaker Z),
-and 30% of the additional values are missing. Z's payoff still varies with the hidden persistent state
-(signal_vol = 1). Two designs: Z independent of B (control) and Z linked to B both linearly (corr_zb = 0.3)
-and non-linearly (corr_zb_nonlinear = 0.5), as analyst variables are related to price-based ones. The
-network is wider (two layers of 64 units) for 45 inputs and 26 outputs. Same methods and scoring as
-level2_impute; the designs of level2_impute are not rerun.
+500 stocks, 45 baseline and 26 additional features as in the real data: most features are noise, the
+useful loadings are smaller, and 30% of Z is missing. Two designs: Z independent of B (control), and Z
+linked to B both linearly and non-linearly. The network has two layers of 64 units.
 """
 import argparse
 import json

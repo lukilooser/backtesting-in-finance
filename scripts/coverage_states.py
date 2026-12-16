@@ -1,14 +1,13 @@
 """Coverage of the state-conditional intervals of states.py, on series with a known theta(s).
 
 Run: pixi run python scripts/coverage_states.py [--reps 2000] [--seed 0]
-     -> data/results/coverage_states.csv (+ .json with the designs)
+     -> data/results/coverage_states.csv (+ .json)
 In code: coverage_states(XYParams(r2=0.3), n=180, n_rep=500)
 
-Series come from simulate_xy (Part 4): Y_t = theta + c x_t + e_t with x_t a stationary AR(1) market state
-with N(0, 1) mean_width, c = sigma sqrt(r2), and e_t the Level 1 noise (AR(1), regimes, t_5 shocks by default).
-The state is S_t = 'high' if x_t > 0, a threshold fixed in advance (the median of x_t). Then
-    theta(high) = theta + c E[x | x > 0] = theta + c sqrt(2 / pi),   theta(low) = theta - c sqrt(2 / pi),
-and the difference is 2 c sqrt(2 / pi), zero when r2 = 0. Every method sees the same series.
+Series come from simulate_xy: Y_t = theta + c x_t + e_t, with x_t a stationary AR(1) market state and
+c = sigma sqrt(r2). The state is 'high' if x_t > 0 (its median), so
+    theta(high) = theta + c sqrt(2 / pi),   theta(low) = theta - c sqrt(2 / pi),
+and the difference is zero when r2 = 0. Every method sees the same series.
 """
 import argparse
 import json
@@ -21,7 +20,7 @@ from simulate_xy import XYParams, simulate_xy
 from states import state_intervals
 
 ROOT = Path(__file__).resolve().parents[1]
-TWO_SIDED = Settings().two_sided_level   # Part 0: two-sided level (lower end = one-sided 90%)
+TWO_SIDED = Settings().two_sided_level   # two-sided level whose lower end is the one-sided 90% bound
 LABELS = ('low', 'high')
 DIFFERENCE = 'high - low'
 

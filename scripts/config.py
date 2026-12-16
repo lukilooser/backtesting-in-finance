@@ -1,96 +1,68 @@
-"""Design choices for the rolling pipeline, fixed before looking at preview results.
+"""All design choices of the pipeline and of the inference, fixed before looking at real results.
 
-`Settings()` holds the agreed defaults (Part 0). Code takes a `Settings` object as an argument
-instead of reading module constants, so simulations can sweep choices with
-`dataclasses.replace(Settings(), window=20)` without editing this file.
-On real data, change the defaults here only by group decision, never after seeing results.
+Code takes a `Settings` object instead of reading constants, so a simulation can change one choice with
+`dataclasses.replace(Settings(), window=20)`. The defaults are the choices of the pre-registered final run:
+do not change them.
 """
 from dataclasses import asdict, dataclass
 
 import numpy as np
 
 UTILITIES = ('log', 'exp')
-CONFIDENCE_LEVELS = (0.90, 0.95, 0.99)   # the levels tabulated for the self-normalised interval
-ONE_SIDED_LEVELS = (0.80, 0.90, 0.95, 0.975, 0.995)   # the same, for one-sided lower bounds
+CONFIDENCE_LEVELS = (0.90, 0.95, 0.99)   # two-sided levels with a known self-normalised critical value
+ONE_SIDED_LEVELS = (0.80, 0.90, 0.95, 0.975, 0.995)
 IMPUTERS = ('mlp', 'linear')             # impute_z.MLP and impute_z.LinearImputer
-FEATURE_SCALES = ('unit_variance', 'half')   # pipeline.rank_normalise
-TARGETS = ('excess', 'raw')                  # training target of pipeline.by_month
-BOOKS = ('rank', 'top_bottom')               # pipeline.portfolio
-TUNINGS = ('mse', 'book', 'rank_ic')         # how pipeline.fit picks the ridge penalty
+FEATURE_SCALES = ('unit_variance', 'half')
+TARGETS = ('excess', 'raw')
+BOOKS = ('rank', 'top_bottom')
 
 
 def _months_between(start, end):
-    """Number of months from yyyymm `start` to yyyymm `end`, both inclusive."""
+    """Number of months from yyyymm `start` to yyyymm `end`, both included."""
     return (end // 100 - start // 100) * 12 + (end % 100 - start % 100) + 1
 
 
 @dataclass(frozen=True)
 class Settings:
-    # Preview window [a, b] (yyyymm of the formation month, inclusive) and rolling training
-    # length l in months. Evaluation dates are a+l, ..., b, so n = (preview months) - l.
+    # Preview [a, b] (formation months yyyymm, both included) and rolling training window in months.
+    # The evaluation dates are a + window, ..., b.
     preview_start: int = 200001
     preview_end: int = 201912
     window: int = 60
 
-    # Ridge regression of next-month returns on rank-normalised features.
-    # Penalty: (1/N) * ||y - c - X b||^2 + alpha * ||b||^2, alpha tuned inside each fit on the last
-    # validation_months of the training window only (no information from date t or later).
+    # Ridge penalties to try. Inside each fit the penalty is chosen on the last validation_months of the
+    # training window, so nothing from date t or later is used.
     alphas: tuple = tuple(np.logspace(-3, 2, 11))
     validation_months: int = 12
 
-    # One-way trading cost per unit of traded weight: C_t = cost_bps / 1e4 * sum_i |w_t,i - w_t-1,i|.
+    # One-way cost per unit of traded weight, in basis points.
     cost_bps: float = 10.0
 
-    # Utility applied to both net returns: 'log' -> log(1 + q); 'exp' -> -exp(-eta * q).
-    # eta has no default on purpose: it must be chosen explicitly if 'exp' is used.
+    # 'log': log(1 + q); 'exp': -exp(-eta q). eta has no default so that it is always chosen explicitly.
     utility: str = 'log'
     eta: float | None = None
 
-    # Data rule (Part 0, confirmed 18 November 2026): a feature is dropped, in either group, if fewer than
-    # min_feature_coverage of its values over the preview months are present. It looks at the features
-    # only, never at returns or Y_t.
+    # A feature is dropped if less than this share of its values is present over the preview.
     min_feature_coverage: float = 0.10
 
-    # Inference (Part 0, confirmed 18 November 2026; level and sidedness amended by the group on 30 November
-    # 2026, as suggested by the tutors): the main interval is EWC with ewc_terms cosine terms, reported as a
-    # one-sided lower bound at level `confidence`; "Z has value" only if that bound is above 0. The other
-    # intervals (self-normalised, HAC Andrews, block bootstrap, naive) are robustness checks, read with the
-    # grid of decision.read_grid. A one-sided 90% bound is the lower end of a two-sided 80% interval.
+    # Main bound: EWC with ewc_terms cosine terms, one-sided at level `confidence`. Z is bought only if this
+    # bound is above 0; the other intervals are robustness checks (decision.read_grid).
     ewc_terms: int = 8
     confidence: float = 0.90
+    sided: str = 'lower'    # 'lower' for [low, +inf), 'two' for two-sided intervals
 
-    # 'lower' (one-sided lower bounds [low, +inf); `confidence` must be one of ONE_SIDED_LEVELS) or 'two'
-    # (two-sided intervals, the rule confirmed on 18 November; `confidence` in CONFIDENCE_LEVELS).
-    sided: str = 'lower'
-
-    # Outside data (Part 0 point 16, fixed by Victor on 23 November 2026): a secondary analysis that never
-    # replaces the main interval. The predictor is f_t of impute_z.imputed_predictor: Z imputed from B by
-    # impute_z.MLP(hidden=outside_hidden, seed=outside_seed), fitted on the preview stock-months only, then
-    # traded on every month. The interval is self-normalised PPI++ (outside_data.ppi_plus_ci with
-    # self_normalised=True; lambda clipped to [0, 1]). The outside dates are all months before the preview
-    # where both feature groups have data. outside_robustness is the imputation reported as a check.
+    # Outside data (secondary analysis): Z is imputed from B by a small network fitted on the preview only,
+    # and the interval is self-normalised PPI++. The linear imputation is reported as a check.
     outside_model: str = 'mlp'
     outside_hidden: tuple = (64, 64)
     outside_seed: int = 0
     outside_robustness: str = 'linear'
 
-    # Pipeline variants, added on 4 December 2026 for the exploratory variants suggested by the tutors after
-    # the final run (scripts/ta_variants.py). The defaults ARE the Part 0 pipeline of the final run; never
-    # change them. feature_scale: 'unit_variance' (centred ranks times sqrt(12)) or 'half' (ranks mapped
-    # onto [-0.5, 0.5], the largest value at +0.5). target: 'excess' (next-month return minus the month's
-    # cross-sectional mean) or 'raw'. book: 'rank' (rank-weighted long-short on every stock) or
-    # 'top_bottom' (equal weights, long the top book_fraction of predictions, short the bottom one).
-    feature_scale: str = 'unit_variance'
-    target: str = 'excess'
-    book: str = 'rank'
+    # Options for the exploratory pipeline variants (scripts/ta_variants.py). The defaults are the final run.
+    feature_scale: str = 'unit_variance'   # or 'half': ranks mapped onto [-0.5, 0.5]
+    target: str = 'excess'                 # or 'raw': the return without removing the monthly mean
+    book: str = 'rank'                     # or 'top_bottom': equal weights on the extreme book_fraction
     book_fraction: float = 0.2
-
-    # How the ridge penalty is chosen on the validation months, added on 7 December 2026 for the exploratory
-    # tuning variants (scripts/tuning_variants.py). The default 'mse' IS the Part 0 pipeline of the final
-    # run; never change it. 'mse': smallest mean squared error of the predicted training target. 'book':
-    # largest mean gross return of the month's book (portfolio) built from the predictions. 'rank_ic':
-    # largest mean Spearman correlation between the predictions and the month's returns.
-    tuning: str = 'mse'
 
     def __post_init__(self):
         for name in ('preview_start', 'preview_end'):
@@ -129,22 +101,19 @@ class Settings:
                 raise ValueError(f'{name} must be one of {IMPUTERS}, got {getattr(self, name)!r}')
         if not self.outside_hidden or any(int(h) != h or h < 1 for h in self.outside_hidden):
             raise ValueError(f'outside_hidden must be positive layer sizes, got {self.outside_hidden}')
-        for name, allowed_values in [('feature_scale', FEATURE_SCALES), ('target', TARGETS), ('book', BOOKS),
-                                     ('tuning', TUNINGS)]:
+        for name, allowed_values in [('feature_scale', FEATURE_SCALES), ('target', TARGETS), ('book', BOOKS)]:
             if getattr(self, name) not in allowed_values:
                 raise ValueError(f'{name} must be one of {allowed_values}, got {getattr(self, name)!r}')
         if not 0 < self.book_fraction <= 0.5:
             raise ValueError(f'book_fraction must lie in (0, 0.5], got {self.book_fraction}')
-        # Store alphas as plain floats (and layer sizes as a tuple of ints) so the settings serialise
-        # cleanly to JSON and round-trip.
+        # Plain floats and ints, so that the settings round-trip through JSON.
         object.__setattr__(self, 'alphas', tuple(float(a) for a in self.alphas))
         object.__setattr__(self, 'outside_hidden', tuple(int(h) for h in self.outside_hidden))
 
     @property
     def two_sided_level(self):
-        """The two-sided level whose interval has the Part 0 lower bound: `confidence` for sided='two',
-        2 confidence - 1 for one-sided bounds (0.80 for the one-sided 90% rule). Two-sided reports such as
-        the market states, the influential dates and Part 4 use it, so their lower ends match the rule."""
+        """Level of the two-sided interval whose lower end is the main bound (0.80 for a one-sided 90%
+        bound). The two-sided reports (market states, influential dates, outside data) use it."""
         return self.confidence if self.sided == 'two' else round(2 * self.confidence - 1, 10)
 
     @property
@@ -153,7 +122,7 @@ class Settings:
 
     @property
     def n_eval(self):
-        """Number of evaluation dates n = b - a + 1 - l."""
+        """Number of evaluation dates, n = b - a + 1 - window."""
         return self.preview_months - self.window
 
     def to_dict(self):

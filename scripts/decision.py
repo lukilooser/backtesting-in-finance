@@ -1,13 +1,11 @@
-"""Part 0 inference rules: the main interval, the robustness intervals and the reading grid, fixed in advance.
+"""The inference rules of the final run: the main bound, the robustness bounds and how to read them.
 
 In code: table = interval_report(out.y, Settings())   ->  one row per interval, main interval first
-         read_grid(table)                             ->  the conclusion, from the rules below only
+         read_grid(table)                             ->  the conclusion
 
-Confirmed by the group on 18 November 2026 (notes, Part 0), before the final run on real data:
-  * main interval: EWC with settings.ewc_terms cosine terms; "Z has value" only if its lower bound is > 0;
-  * robustness checks: self-normalised, HAC with the Andrews bandwidth, block bootstrap (rule-of-thumb
-    block length and HAC bandwidth), naive;
-  * the conclusion rests on the main interval; the others are read with the grid of read_grid.
+The main bound is EWC with settings.ewc_terms cosine terms, and Z has value only if it is above 0. The
+self-normalised, HAC (Andrews bandwidth), block bootstrap and naive intervals are robustness checks; the
+conclusion rests on the main bound, and read_grid says how to read the others next to it.
 """
 import numpy as np
 import pandas as pd
@@ -23,12 +21,12 @@ from inference import (
 
 MAIN = 'EWC'
 ROBUSTNESS = ('self-normalised', 'HAC (Andrews)', 'block bootstrap', 'naive')
-# The intervals that ignore or under-estimate the long-run variance (Sections "Synthesis" of the notes).
+# The intervals that ignore or under-estimate the long-run variance.
 OVERCONFIDENT = ('HAC (Andrews)', 'block bootstrap', 'naive')
 
 
 def interval_report(y, settings):
-    """Every Part 0 interval on the series y, as a table: method, role, estimate, low, high, width, sign.
+    """Every interval of the rule on the series y, as a table: method, role, estimate, low, high, width, sign.
 
     sign is 'positive' (interval above 0), 'negative' (below 0) or 'contains 0'. With settings.sided =
     'lower' every interval is a one-sided lower bound (high = +inf), so 'negative' cannot occur.
@@ -53,7 +51,7 @@ def _sign(low, high):
 
 
 def read_grid(table):
-    """The conclusion the Part 0 grid gives for an interval_report table (rules applied in this order).
+    """The conclusion the reading grid gives for an interval_report table (rules applied in this order).
 
     1. main interval below 0                      -> Z costs more (noise, turnover) than it brings
     2. every interval above 0                     -> Z has value, robustly

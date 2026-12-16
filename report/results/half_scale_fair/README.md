@@ -1,11 +1,10 @@
 # Half-scale features with the ridge penalty put back on the same footing
 
-Exploratory variant (notes, Section "Exploratory pipeline variants", paragraph "The [-0.5, 0.5] scale with
-the penalty compensated"). Run once with `scripts/half_scale_fair.py --real` on 7 December 2026 from commit
+Exploratory variant, run once with `scripts/half_scale_fair.py --real` on 7 December 2026 from commit
 `7f047b0` (no uncommitted changes, recorded in `run.json`; 6 minutes) and copied here unchanged from
 `data/results/half_scale_fair/`. It never replaces the pre-registered conclusion of the final run.
 
-The tutors' [-0.5, 0.5] feature scale differs from the final run's unit variance by the factor
+The [-0.5, 0.5] feature scale differs from the final run's unit variance by the factor
 sqrt(12) (N - 1) / N in a month of N stocks, so with the same penalty grid it makes every penalty about 12
 times stronger (variant `half_scale` of `report/results/ta_variants/`). Here the grid is divided by 12.
 

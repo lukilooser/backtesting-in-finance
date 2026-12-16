@@ -1,21 +1,16 @@
-"""Preview length (Part 0 point 21): how many measured months the one-sided 90% rule needs, and what the
-real data say with shorter previews.
+"""How many measured months the one-sided 90% rule needs, and what shorter previews say on the real data.
 
 Run: SCORE_WORKERS=16 pixi run python scripts/preview_length.py   (after `scripts/stock.py build`)
      -> data/results/preview_length.csv and the minimum months per dependence regime
 In code: preview_table(y, dates, settings, regime)   ->  the shorter-preview table of the final run
 
-A preview of T years is ell = 5 years of training (Part 0 point 2) followed by T - 5 years of measured
-months (Y_t). Shorter previews ending at the same date (December 2019) have exactly the same Y_t on their
-measured months, since each month uses only the 60 months before it: the table recomputes the Part 0
-bounds on the last n months of the main run, with the features of the main run.
+A preview of T years is 5 years of training followed by T - 5 years of measured months. Shorter previews
+ending at the same date have exactly the same Y_t on their measured months (each month only uses the 60
+months before it), so the table just recomputes the bounds on the last n months of the main run.
 
-Reliability (fixed before the final run): a length is reliable if, in the synthetic study, the main
-interval (one-sided 90% EWC lower bound, Part 0 points 9-11) keeps a coverage of at least RELIABLE from that
-number of measured months on, in the design whose dependence Omega/gamma_0 (2, 4 or 7: AR(1) with phi =
-1/3, 0.6, 0.75, volatility regimes and t_5 shocks) is the smallest at least as large as the ratio R
-estimated on the real data (point 19). Above R = 7 no length is guaranteed (long memory, Section
-"Level 2 results").
+A length is called reliable if, in the simulations, the main bound keeps a coverage of at least RELIABLE
+from that many months on, in the design whose dependence Omega/gamma_0 (2, 4 or 7) is the smallest at
+least as large as the ratio R estimated on the real data. Above R = 7 no length is guaranteed.
 """
 import argparse
 import json
@@ -28,7 +23,7 @@ from simulate_y import YParams, simulate_y
 
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / 'data' / 'results'
-LEVEL = 0.90                     # Part 0 (amended): one-sided 90% lower bounds
+LEVEL = 0.90                     # one-sided 90% lower bounds
 RELIABLE = 0.885                 # coverage at least 88.5%: false buys at most 11.5% for a 10% target
 N_GRID = (12, 24, 36, 48, 60, 90, 120, 180, 240)
 DESIGNS = {2.0: YParams(phi=1 / 3), 4.0: YParams(phi=0.6), 7.0: YParams(phi=0.75)}   # Omega/gamma_0: design
@@ -36,9 +31,8 @@ STUDY_METHODS = ('ewc_df8', 'self_norm', 'hac_andrews', 'boot_rule', 'naive', 'o
 MAIN = 'ewc_df8'
 
 # Smallest number of measured months from which the main bound is reliable, by Omega/gamma_0 of the design.
-# 30 November 2026 (2000 fresh series per cell): 48, 90, 180. Rerun on 1 December 2026 from the stock (20000
-# stored series per design, Monte Carlo se 0.2 points): 36, 90, 180; at 36 months (R <= 2) the coverage is
-# 88.6%, within one se of the threshold, so the registered 48 (89.6% there) is kept.
+# Fixed before the final run. The stored series (20,000 per design) give 36, 90 and 180, but at 36 months
+# (R <= 2) the coverage is 88.6%, within one Monte Carlo se of the threshold, so we keep the more cautious 48.
 MINIMUM_MONTHS = {2.0: 48, 4.0: 90, 7.0: 180}
 
 # Lengths of the real-data table: measured months (preview = 5 years more), most recent first in time.
@@ -98,8 +92,8 @@ def preview_table(y, dates, settings, ratio, months=TABLE_MONTHS):
     """The shorter-preview table of the final run: for each number n of measured months (the last n of the
     main run), the preview length, the one-sided bounds of the main (EWC) and self-normalised intervals, the
     decision of the main bound, whether that length is reliable for the dependence ratio estimated on
-    the whole series (point 19), and the smallest improvement the main bound detects with probability
-    80% with n months (point 22: power.mde_plugin with the EWC long-run variance of the whole series),
+    the whole series, and the smallest improvement the main bound detects with probability
+    80% with n months (power.mde_plugin with the EWC long-run variance of the whole series),
     also in units of sd(Y_t)."""
     from inference import ewc_ci, self_normalised_ci
     from power import mde_plugin

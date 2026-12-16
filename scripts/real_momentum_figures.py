@@ -2,8 +2,7 @@
 
 Run: pixi run python scripts/real_momentum_figures.py   -> report/figures/final/real_momentum.pdf
 
-Read from report/results/momentum_sign/months.csv (committed outputs, no licensed data); nothing is
-re-estimated. The style is that of report_figures.py.
+Read from report/results/momentum_sign/months.csv; nothing is re-estimated.
 """
 from pathlib import Path
 

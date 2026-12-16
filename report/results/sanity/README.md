@@ -1,7 +1,7 @@
 # Sanity checks of the data and of the model
 
-Diagnostics run after the final run, because every book of every split and variant lost money over 2005-2019
-(notes section "Sanity checks of the data and of the model"). Run once with `scripts/sanity_checks.py --real`
+Diagnostics run after the final run, because every book of every split and variant lost money over
+2005-2019. Run once with `scripts/sanity_checks.py --real`
 on 7 December 2026 from commit `eafc548` (no uncommitted changes, recorded in `run.json`; 13 minutes) and
 copied here unchanged from `data/results/sanity/`. They check the pipeline; they make no new claim about
 the value of Z.

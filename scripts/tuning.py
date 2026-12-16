@@ -1,4 +1,4 @@
-"""Exploratory checks of the setup on real data: why does Z not help? (plan in report/tuning.md)
+"""Checks of the setup on real data: why does Z not help? (plan and results in report/tuning.md)
 
 Run: pixi run python scripts/tuning.py            (every experiment, data/results/tuning/)
      pixi run python scripts/tuning.py E1 E4      (only some)
@@ -7,8 +7,10 @@ E1 positive control   B = Size, Z = next month's excess return + noise, correlat
 E2 known signals      B = Size, Z = KNOWN (7 classic price signals)
 E3 negative control   B = Price (final run), Z = as many pure-noise features as the real Z
 E4 information        monthly rank IC of every B and Z feature with next month's excess return
+E5 to E11             follow-ups planned in report/tuning.md: earlier periods (E5, E6), costs and weighting
+                      (E7), a grid of 6 books x 3 periods (E8), and larger universes (E10, E11)
 
-Never touches data/results/final/; the official conclusion stays that of the final run.
+Never touches data/results/final/: the official conclusion stays that of the final run.
 """
 import json
 import sys
@@ -57,7 +59,7 @@ def summary(out, settings):
 
 
 def experiment(panel, baseline, additional, settings, name):
-    """Y_t of B vs B + Z through the final-run pipeline (Part 0 coverage rule included); saves the series."""
+    """Y_t of B vs B + Z through the final-run pipeline (coverage rule included); saves the series."""
     b, z, dropped = select_features(panel, baseline, additional, settings)
     started = time.time()
     out = run(by_month(panel[['permno', 'yyyymm', 'target_date', 'target_ret_1m'] + b + z], b, z), settings)

@@ -1,12 +1,10 @@
-"""Figure and tables of the sanity checks of the data and of the model (scripts/sanity_checks.py).
+"""Figure and tables of the sanity checks (scripts/sanity_checks.py).
 
 Run: pixi run python scripts/real_sanity_figures.py
      -> report/figures/final/real_sanity.pdf, report/tables/real_sanity_ladder.tex and
         report/tables/real_sanity_signals.tex
 
-Everything is read from report/results/sanity/ (committed outputs, no licensed data); nothing is
-re-estimated. The style is that of report_figures.py; the colours are its first categorical slots in
-their fixed order.
+Everything is read from report/results/sanity/ (committed outputs); nothing is re-estimated.
 """
 from pathlib import Path
 

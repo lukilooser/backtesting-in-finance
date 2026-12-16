@@ -55,7 +55,7 @@ def _style(ax, title):
 
 def tour(params=None, settings=None, seed=0, path=None):
     """Draw the six panels for the panel design `params` and the pipeline `settings`; return the
-    numbers quoted in the notes (dict)."""
+    headline numbers (dict)."""
     import matplotlib
     matplotlib.use('Agg')
     import matplotlib.dates

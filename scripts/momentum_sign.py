@@ -1,24 +1,16 @@
-"""Does the rolling model bet on momentum in the wrong direction at the wrong time? A diagnostic of the
-sanity checks (notes, Section "Sanity checks of the data and of the model"). No new claim about Z.
+"""Does the rolling model bet on momentum in the wrong direction? A check of the pipeline, not of Z.
 
-Run: pixi run python scripts/momentum_sign.py --dry-run   (synthetic panel, data/results/momentum_sign_dry_run/)
+Run: pixi run python scripts/momentum_sign.py --dry-run   (synthetic panel)
      pixi run python scripts/momentum_sign.py --real      (data/monthly, data/results/momentum_sign/)
 
-Question: over 2005-2019 the rank-weighted book sorted on Mom12m without any model earns about 0 before
-costs, but the pipeline's book with Mom12m as its only feature loses about 0.44% per month before costs.
-With one feature the ridge book only depends on the sign of the fitted slope: a positive slope gives the
-momentum book (long past winners, short past losers), a negative one the same book reversed. So the gap
-comes from the sign the model picks on the last 60 months, month by month.
+With Mom12m as its only feature, the ridge book only depends on the sign of the fitted slope: positive gives
+the momentum book (long past winners), negative the same book reversed. Over 2005-2019 the book sorted on
+Mom12m earns about 0 before costs, but the one-feature model loses about 0.44% per month, so the gap comes
+from the sign the model picks each month from the last 60 months.
 
-For every formation month 1963-2019 (trading from 1968), with Settings() otherwise (ridge grid, window 60,
-validation 12, rank book, 10 bp costs), the script records:
-  - the fitted slope on Mom12m and its penalty (one-feature model);
-  - the gross return of the fixed momentum book (always long past winners) and of the model's book, and
-    both net of costs;
-  - for the model with the 42 Price features of the final run (B), the rank correlation between its
-    prediction and Mom12m: how much of a momentum bet the B book is that month, and in which direction.
-Reference check: the net books of the one-feature model and of B must reproduce the books one_feature and
-price_b of report/results/sanity/ladder_books.csv.
+For every month 1968-2019 the script records the fitted slope, the fixed momentum book and the model's
+book (gross and net), and how strongly the prediction of the B model correlates with Mom12m. Its books must
+reproduce one_feature and price_b of report/results/sanity/ladder_books.csv.
 """
 import argparse
 import json

@@ -125,7 +125,7 @@ Pontiff 2016) and their weakness in large caps.
 
 Same B (Price) and Z (Analyst + Event) as the final run, same settings, preview moved to **1985-2004**:
 train from 1985, evaluate **1990-2004 (180 months)**, right before the official 2005-2019 with no overlap.
-Analyst coverage is too thin before 1985 (see coverage by period below). The Part 0 coverage rule is
+Analyst coverage is too thin before 1985 (see coverage by period below). The coverage rule of the final run is
 recomputed on this preview. One period only, reported whatever it shows; it never replaces the official
 conclusion, since a fund deciding today cares about recent data.
 
@@ -301,7 +301,7 @@ $ million, same units as Size). Same B, Z and settings.
 
 - **E11a**: evaluate 2005-2019. **E11b**: evaluate 1990-2019. Same two cells as E10, for comparison.
 
-Also for context (meeting point 4): the market's annualised Sharpe ratio (French Mkt-RF) over the same
+Also for context: the market's annualised Sharpe ratio (French Mkt-RF) over the same
 periods. Our books are long-short (+1 / -1), i.e. self-financing, so their returns are already excess
 returns; no risk-free rate is subtracted.
 

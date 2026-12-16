@@ -1,17 +1,15 @@
-"""Part 4 at Level 2 with a stock-level predictor: impute Z from B (linear or neural network), then PPI++.
+"""Outside data on simulated stock panels, with a predictor built at the stock level: impute Z from B.
 
 Run: pixi run python scripts/level2_impute.py [--reps 200] [--outside 400] [--workers N] [--reuse]
-     -> data/results/level2_impute.csv (+ .json), data/results/level2_impute_oracle.csv,
-        the simulated timelines in data/results/level2_impute.npz and report/figures/level2_impute.pdf
+     -> data/results/level2_impute.csv (+ .json), level2_impute_oracle.csv, level2_impute.npz
+        and report/figures/level2_impute.pdf
 
-Each replication simulates one synthetic panel that starts `outside` months before the preview. The
-pipeline runs on the preview (Part 0 settings) and gives Y_t on the n evaluation dates. Three predictors
-of Y_t are built on every date after the first training window (the timeline of the study):
-  * 'summary': the Part 4 predictor of level2_outside (cross-fitted OLS of Y_t on two market summaries);
-  * 'linear' and 'mlp': impute_z.imputed_predictor with a linear model or a neural network for Z given B,
-    fitted on the preview stock-months; Y_t is not used.
-Designs: Z's payoff varies with a hidden persistent state (signal_vol = 1, as in level2_outside's
-hidden_state, where the summaries cannot help), and Z is linked to B not at all, linearly, or non-linearly.
+Each replication simulates a panel that starts `outside` months before the preview; the pipeline gives
+Y_t on the preview. Three predictors of Y_t are then built on every date:
+  * 'summary': OLS of Y_t on two market summaries (as in level2_outside), cross-fitted;
+  * 'linear' and 'mlp': impute_z.imputed_predictor with a linear model or a network for Z given B.
+In these designs the payoff of Z follows a hidden persistent state, so the market summaries cannot help,
+and Z is linked to B not at all, linearly, or non-linearly.
 """
 import argparse
 import json

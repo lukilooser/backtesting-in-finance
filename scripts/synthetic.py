@@ -1,23 +1,19 @@
-"""Synthetic stock panel with the same columns as data/monthly, where the value of Z is controlled.
+"""Synthetic stock panel with the same columns as data/monthly, where the value of Z is under control.
 
 Run: pixi run python scripts/synthetic.py [--seed 0]   ->  data/synthetic/ (then pipeline.py --synthetic)
 In code: panel, baseline, additional = simulate_panel(PanelParams(signal_scale=0.0), seed=3)
 
-Model (row yyyymm = t holds features known at the end of t and the return of t+1):
-    x_{i,t,k}   = rho x_{i,t-1,k} + sqrt(1 - rho^2) e_{i,t,k}        features, stationary N(0, 1)
-    m_{t+1}     = mu + phi (m_t - mu) + sigma_{t+1} eta_{t+1}         market return, two volatility regimes
-    r_{i,t+1}   = beta_i m_{t+1} + sum_k lambda_{k,t} x_{i,t,k} + s_idio xi_{i,t+1}
-    lambda_{k,t} = lambda_k for baseline features and lambda_k (1 + s u_t + g v_t) for additional ones, where
-    u_t = rho_s u_{t-1} + sqrt(1 - rho_s^2) nu_t is stationary N(0, 1): the payoff of Z varies over time
-    with persistence rho_s = signal_ar and relative sd s = signal_vol (0: constant loadings), and
-    v_t = (1{volatile in t+1} - p_volatile) / sqrt(p_volatile (1 - p_volatile)) is the standardised
-    regime of the market: with g = signal_regime > 0, Z pays more in volatile months. Unlike u_t, the
-    regime can be seen in baseline data (the size of market moves), so outside data can predict Y_t.
-Additional feature k is correlated with baseline feature (k mod n_baseline) with correlation corr_zb.
-With corr_zb_nonlinear = c, it is then replaced by c h(b) + sqrt(1 - c^2) z, where b is that baseline
-feature and h(b) = (b^2 - 1) / sqrt(2): z keeps mean 0 and variance 1 and stays uncorrelated with b,
-so B predicts Z only through a non-linear model (Part 4: imputing Z from B with a neural network).
-The defaults reproduce the design in report/notes.tex (Section "Synthetic panel").
+Model (row yyyymm = t holds the features known at the end of t and the return of t+1):
+    x_{i,t,k}    = rho x_{i,t-1,k} + sqrt(1 - rho^2) e_{i,t,k}        features, stationary N(0, 1)
+    m_{t+1}      = mu + phi (m_t - mu) + sigma_{t+1} eta_{t+1}         market return, calm and volatile regimes
+    r_{i,t+1}    = beta_i m_{t+1} + sum_k lambda_{k,t} x_{i,t,k} + s_idio xi_{i,t+1}
+    lambda_{k,t} = lambda_k for baseline features, lambda_k (1 + s u_t + g v_t) for additional ones.
+u_t is a hidden AR(1) state with coefficient signal_ar and s = signal_vol: the payoff of Z drifts over time
+(s = 0: constant). v_t is the standardised market regime: with g = signal_regime > 0, Z pays more in
+volatile months, which baseline data can see, so outside data can predict Y_t.
+Additional feature k is correlated with baseline feature (k mod n_baseline), with correlation corr_zb. With
+corr_zb_nonlinear = c it is replaced by c h(b) + sqrt(1 - c^2) z, h(b) = (b^2 - 1) / sqrt(2), which stays
+uncorrelated with b: then only a non-linear model can predict Z from B.
 """
 import argparse
 import json
@@ -58,12 +54,12 @@ class PanelParams:
     signal_vol: float = 0.0
     signal_ar: float = 0.9
     # Regime-dependent payoff of Z (g above): observable through market volatility, which is what
-    # Part 4's outside-data methods can use. 0 leaves every panel unchanged bit for bit.
+    # the outside-data methods can use. 0 leaves every panel unchanged bit for bit.
     signal_regime: float = 0.0
 
     # Market return: mean, AR(1) coefficient, and a two-state volatility regime chain.
     # The volatile state has stationary probability p_volatile and stays with probability
-    # volatile_stay; volatile_stay = p_volatile makes the regimes i.i.d. (the notes' design).
+    # volatile_stay; volatile_stay = p_volatile makes the regimes i.i.d. (the default design).
     market_mean: float = 0.006
     market_ar: float = 0.0
     calm_vol: float = 0.035

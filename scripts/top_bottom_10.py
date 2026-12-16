@@ -1,25 +1,15 @@
-"""Equal-weighted top/bottom 10% book (notes, Section "Exploratory pipeline variants"). Fixed and committed
-BEFORE it is run.
+"""Equal-weighted top/bottom 10% book on real data. Exploratory.
 
-Run: pixi run python scripts/top_bottom_10.py --dry-run   (synthetic panel, data/results/top_bottom_10_dry_run/)
+Run: pixi run python scripts/top_bottom_10.py --dry-run   (synthetic panel)
      pixi run python scripts/top_bottom_10.py --real      (data/monthly, data/results/top_bottom_10/; once)
 
-Why. An analysis outside this repository (claude.ai artifact "Why the extra data did not help") found the
-largest mean gain of Z with an equal-weighted book long the 10% highest and short the 10% lowest
-predictions (about +0.05 to +0.09% per month in 1990-2004, 2005-2019 and 1990-2019, every 90% lower bound
-below zero). That book was picked AFTER seeing the results of 18 constructions, so this run is exploratory
-twice over: it never replaces the pre-registered conclusion, and its p-values must be read against the 18
-tries (a Bonferroni bound at the one-sided 1 - 0.10 / 18 level is reported next to the 90% bound).
-
-Two parts, both with the final run's kept feature lists (report/results/final/run.json):
-  1. top_bottom_10 through the whole final-run pipeline (final_run.final_run, preview 2000-2019, evaluation
-     2005-2019), Settings() with book 'top_bottom' and book_fraction 0.1; same reference check and guards
-     as scripts/ta_variants.py.
-  2. Long history: pipeline.run over formation months 1963-2019 (trading from 1968) for the rank book and
-     the 10% book, and Y_t by period (1968-1999, 1990-2004, 2005-2019, 1990-2019) with the one-sided 90%
-     EWC bound. The rank book must reproduce the books price_b and price_b_z of
-     report/results/sanity/ladder_books.csv, and the 10% book over 2005-2019 must equal part 1 (from its
-     second month: part 1 starts without a previous book, so its first month pays a full turnover).
+The grid of book constructions in tuning.py gave Z its largest mean gain with this book, so it was picked
+after seeing 18 results: next to the 90% bound we report the Bonferroni bound over those 18 tries.
+  1. The 10% book through the whole final-run pipeline (evaluation 2005-2019), with the same checks and
+     guards as ta_variants.py.
+  2. The rank book and the 10% book over 1968-2019 with the final run's features, and Y_t by period with
+     the one-sided 90% EWC bound. The rank book must reproduce the sanity ladder, and the 10% book over
+     2005-2019 must match part 1 from its second month (part 1 starts with no previous book).
 """
 import argparse
 import json

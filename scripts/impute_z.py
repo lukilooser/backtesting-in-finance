@@ -1,20 +1,14 @@
-"""Part 4 predictor built at the stock level: impute Z from B, then trade the imputed Z outside the preview.
+"""Predictor of Y_t for the outside data: impute Z from B, then trade the imputed Z on every month.
 
 In code: f = imputed_predictor(panel, baseline, additional, settings, model=MLP(seed=0))
          f = imputed_predictor(panel, baseline, additional, settings, model=LinearImputer())
 
-Why: the summary predictor of outside_data learns Y_t from about 180 labelled months. Here the model learns
-Z from B on every stock-month of the preview (about 300 x 240 = 72 000 rows on the synthetic panel), where
-a neural network has enough data. Y_t itself is never used to fit anything.
-
-Steps:
-  1. On the preview months, fit a model B_{i,t} -> Z_{i,t} (rank-normalised features as in the pipeline;
-     missing Z values are left out of the loss).
-  2. On every month, replace Z by its prediction Z_hat = g(B), which needs baseline data only.
-  3. Run the pipeline on the whole history with (B, Z_hat) as version 1: f_t = u(Q_t^(1, imputed)) - u(Q_t^(0)).
-f_t is defined from the first month after one training window to the end of the preview; PPI++ then uses
-it on the outside dates and on the preview dates like any other predictor. Q^(0) is the same in Y_t and in
-f_t, so f_t tracks Y_t when the imputed-Z book earns what the true-Z book earns.
+Learning Y_t directly gives only about 180 labelled months. Learning Z from B uses every stock-month of the
+preview instead (tens of thousands of rows), enough for a small network. Y_t itself is never used.
+  1. On the preview months, fit B -> Z on the rank-normalised features (missing Z left out of the loss).
+  2. On every month, replace Z by its prediction, which needs baseline data only.
+  3. Run the pipeline over the whole history with (B, Z_hat): f_t = u(Q_t^(1, imputed)) - u(Q_t^(0)).
+Q^(0) is the same in Y_t and f_t, so f_t follows Y_t when the imputed-Z book earns what the true-Z book earns.
 """
 from dataclasses import replace
 from itertools import pairwise

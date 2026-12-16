@@ -1,27 +1,18 @@
-"""Part 0 diagnostics of the final run, with reading rules fixed before it (notes, Part 0 points 19-20).
+"""Two diagnostics of the final run, with reading rules fixed before it. They never change the conclusion.
 
-In code: dependence_report(y, settings)                          ->  dict (autocorrelations, ratio, regime)
-         overlap_report(panel, baseline, additional, settings)   ->  table, one row per additional feature
+In code: dependence_report(y, settings)                          ->  autocorrelations, ratio and regime
+         overlap_report(panel, baseline, additional, settings)   ->  one row per additional feature
 
-Neither changes the conclusion of the reading grid (decision.read_grid); they say how far to trust it.
+Dependence of Y_t decides which interval can be trusted. We estimate R = Omega_hat / gamma_0_hat with the
+EWC variance: it sees slow dependence better than a HAC ratio, but with 8 terms it is only known within
+about 50%. Reading, from the simulations:
+    R <= 2      weak: every robust interval is reliable;
+    2 < R <= 4  moderate: EWC is reliable, but a positive naive, HAC or bootstrap bound alone is not evidence;
+    R > 4       strong: EWC itself may be too narrow, so give more weight to the self-normalised bound.
 
-Dependence of Y_t (Brandon's boundary study S2, notes): how much the months depend on each other decides
-which interval can be trusted. The estimate is the EWC ratio R = Omega_hat_EWC / gamma_0_hat with the
-Part 0 number of cosine terms: EWC uses the lowest frequencies, so it under-states long memory less than a
-HAC ratio, but with 8 terms it is only known within about +/- 50%. Rule (thresholds from study S6):
-    R <= 2      weak dependence: every robust interval is reliable;
-    2 < R <= 4  moderate: EWC reliable; naive, HAC and bootstrap may be too narrow, so their positive
-                bounds alone are not evidence;
-    R > 4       strong: EWC itself may be too narrow (its one-sided 90% bound holds up to about 4 with long
-                memory: 86% at 7); give more weight to the self-normalised bound.
-The strong threshold was 7 until 2 December 2026, from the two-sided 95% study; the one-sided rerun moved it
-to 4 (Part 0 point 19, amended before the final run).
-
-Overlap of Z with B (study S5): the value of Z falls quickly when it duplicates the baseline features
-(half gone at a correlation of 0.6, almost all at 0.9). For each additional feature, the multiple
-correlation with all baseline features, on the rank-normalised preview stock-months where it is present.
-Features only: no return and no Y_t. Rule: a median multiple correlation above 0.8 means Z largely
-duplicates B, which can explain a "do not buy".
+Overlap of Z with B: Z is worth less when it duplicates the baseline features. For each additional
+feature we compute its multiple correlation with all baseline features over the preview (features only).
+A median above 0.8 means Z largely duplicates B, which could explain a "do not buy".
 """
 import numpy as np
 import pandas as pd
@@ -40,7 +31,7 @@ LAGS = 6
 
 
 def dependence_regime(ratio):
-    """'weak', 'moderate' or 'strong' for an estimated Omega / gamma_0, with the Part 0 thresholds."""
+    """'weak', 'moderate' or 'strong' for an estimated Omega / gamma_0, with the thresholds fixed before the final run."""
     return 'weak' if ratio <= WEAK else 'moderate' if ratio <= STRONG else 'strong'
 
 

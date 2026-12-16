@@ -1,20 +1,17 @@
-"""Value of Z across market states (statement, Section 3.3.2): theta(s) = E[Y_t | S_t = s].
+"""Value of Z across market states, theta(s) = E[Y_t | S_t = s], and across the two halves of the preview.
 
 Run: pixi run python scripts/states.py [--synthetic]     (after pipeline.py on the same source)
      -> data/results/states_<source>.csv
 In code: state_means(y, state, labels=('low', 'high'))   ->  one row per state, plus 'high - low'
 
-States use only information available before trading at t, and thresholds fixed before looking at
-Y_t. Here S_t = 'high' if the trailing 12-month volatility of the equal-weighted market return, known
-at the end of formation month t, exceeds its median over the months BEFORE the preview, else 'low'.
-The same function compares the earlier and later halves of the preview (statement: "whether recent
-and earlier preview portions agree").
+States only use information known before trading, with thresholds fixed before looking at Y_t:
+S_t = 'high' if the trailing 12-month volatility of the equal-weighted market return exceeds its median
+over the months before the preview, else 'low'.
 
-Estimation: theta_hat(s) is the mean of Y_t over the dates in state s. Its influence series
-    psi_t(s) = 1{S_t = s} (Y_t - theta_hat(s)) / p_hat(s),     p_hat(s) = share of dates in state s,
+theta_hat(s) is the mean of Y_t over the months in state s. Its influence series
+    psi_t(s) = 1{S_t = s} (Y_t - theta_hat(s)) / p_hat(s),     p_hat(s) = share of months in state s,
 is zero outside the state and keeps the calendar order, so HAC or self-normalisation applied to it
-(inference.influence_ci) accounts for the dependence of Y_t and for the persistence of the state.
-The difference theta(high) - theta(low) uses psi(high) - psi(low).
+(inference.influence_ci) accounts for the dependence of Y_t and the persistence of the state.
 """
 import argparse
 from pathlib import Path

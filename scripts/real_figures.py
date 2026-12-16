@@ -1,13 +1,11 @@
-"""Figures and tables of the final run on real data, for the report.
+"""Figures and tables of the final run on real data.
 
 Run: pixi run python scripts/real_figures.py [--only NAME ...]
      -> report/figures/final/real_<name>.pdf and report/tables/real_<name>.tex
 
-Everything is read from report/results/final/ (the committed outputs of the single run of
-final_run.py --real, 2 December 2026), so the figures can be redrawn without the licensed data. Nothing
-is re-estimated: every bound, estimate and diagnostic is the one the final run wrote. Values of Y_t are
-shown in basis points of log utility per month (1 bp = 0.0001, about one basis point of net return).
-The style (colours, markers, fonts, width) is that of report_figures.py.
+Everything is read from report/results/final/ (the committed outputs of final_run.py --real), so the
+figures can be redrawn without the licensed data, and nothing is re-estimated. Y_t is shown in basis
+points of log utility per month (1 bp = 0.0001, about one basis point of net return).
 """
 import argparse
 import json
@@ -37,11 +35,11 @@ BP = 1e4                       # Y_t in basis points per month
 # Y_t-only bounds of intervals.csv, mapped to the style keys, in the order of the figure.
 BOUNDS = {'EWC': 'ewc', 'self-normalised': 'sn', 'HAC (Andrews)': 'andrews', 'block bootstrap': 'boot',
           'naive': 'naive'}
-# Part 4 bounds of outside.csv (network predictor), mapped to style keys.
+# Outside-data bounds of outside.csv (network predictor), mapped to style keys.
 OUTSIDE = {'PPI++ (self-normalised), f = mlp imputation': 'ppi_sn', 'PPI++ (HAC), f = mlp imputation': 'ppi'}
 LABELS = {'ewc': 'EWC, $\\nu = 8$ (main rule)', 'sn': 'Self-normalised', 'andrews': 'HAC, Andrews $k$',
-          'boot': 'Block bootstrap', 'naive': 'Naive', 'ppi_sn': 'Self-normalised PPI++\n(secondary, Part 4)',
-          'ppi': 'PPI++, HAC variance\n(reference, Part 4)'}
+          'boot': 'Block bootstrap', 'naive': 'Naive', 'ppi_sn': 'Self-normalised PPI++\n(outside data, secondary)',
+          'ppi': 'PPI++, HAC variance\n(outside data, reference)'}
 # Two series that are not interval methods: neutral ink for B alone, the first categorical hue for B + Z.
 BOOK_B, BOOK_BZ = INK_2, STYLE['ewc'][1]
 
@@ -123,7 +121,7 @@ def series(data):
 
 
 def bounds(data):
-    """Every one-sided 90% lower bound of the final run: the Y_t-only intervals and the Part 4 ones, each
+    """Every one-sided 90% lower bound of the final run: the Y_t-only intervals and the outside-data ones, each
     with its estimate, against 0 (the rule) and the smallest gain detected 80% of the time."""
     plt = _pyplot()
     rows = [(key, r.estimate, r.low) for r in data['intervals'].itertuples() for name, key in BOUNDS.items()
@@ -134,7 +132,7 @@ def bounds(data):
     fig, ax = plt.subplots(figsize=(WIDTH, 2.9))
     _axes(ax, grid='x')
     positions = np.arange(len(rows))[::-1].astype(float)
-    positions[-len(OUTSIDE):] -= 0.5                               # a gap before the Part 4 rows
+    positions[-len(OUTSIDE):] -= 0.5                               # a gap before the outside-data rows
     right = max(mde, max(BP * e for _, e, _ in rows)) + 4
     for pos, (key, estimate, low) in zip(positions, rows):
         _, colour, marker = STYLE[key]
@@ -183,7 +181,7 @@ def previews(data):
                                                                           table.preview_years)])
     ax.set_xlim(-0.5, len(table) - 0.5)
     ax.set_ylabel('bp per month')
-    ax.annotate('too short to be reliable (point 21)', (-0.45, 0), xycoords=('data', 'axes fraction'),
+    ax.annotate('too short to be reliable', (-0.45, 0), xycoords=('data', 'axes fraction'),
                 xytext=(0, 3), textcoords='offset points', ha='left', va='bottom', fontsize=6.5, color=MUTED)
     ax.legend(loc='lower center', bbox_to_anchor=(0.5, 1.0), ncol=4, handlelength=1.6, fontsize=7,
               columnspacing=1.2, borderaxespad=0.3)
@@ -243,7 +241,7 @@ def overlap(data):
     ax.set_xlim(0, 1)
     ax.set_ylim(-0.6, len(table) - 0.4)
     ax.set_xlabel('multiple correlation with the 42 baseline features (preview, features only)')
-    ax.set_title('Overlap of each additional feature with the baseline features (point 20)', loc='left')
+    ax.set_title('Overlap of each additional feature with the baseline features', loc='left')
     fig.tight_layout()
     _save(fig, 'real_overlap')
 
@@ -278,7 +276,7 @@ def table_bounds(data):
 
 
 def table_diagnostics(data):
-    """The readings of points 19-22, the two books and the ridge penalties."""
+    """The diagnostics of the final run, the two books and the ridge penalties."""
     y, dep, power, run = data['y_series'], data['dependence'], data['power'], data['run']
     alphas = max(run['settings']['alphas'])
     overlap = data['overlap'].multiple_corr

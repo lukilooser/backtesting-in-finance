@@ -1,15 +1,12 @@
-"""Part 4, step 3: coverage and width of the intervals that use outside data, at equal preview budget.
+"""Coverage and width of the intervals that use data outside the preview, on simulated series.
 
 Run: pixi run python scripts/coverage_outside.py [--reps 1000] [--seed 0]
-     -> data/results/coverage_outside.csv (+ .json with the designs) and
-        report/figures/coverage_outside.pdf (one row of panels per persistence of X_t, n = 180)
+     -> data/results/coverage_outside.csv (+ .json) and report/figures/coverage_outside.pdf
 In code: coverage_outside(XYParams(r2=0.6), n=180, m=400, n_rep=200)   ->  one row per method
 
-Every method sees the same n preview dates. The Y_t-only methods (HAC, bootstrap) use them for the
-interval; the others also use them, and only them, to fit the predictor of Y_t (cross-fitting inside
-the preview), plus the summaries X_t of the m outside dates. So the comparison is at equal preview
-budget. Scoring reuses coverage.score: the columns are those of the Level 1 study, plus the mean
-tuned lambda of PPI++.
+Every method sees the same n preview dates. The Y_t-only methods use them for the interval; the others
+also fit the predictor of Y_t on them (cross-fitted), and add the summaries X_t of the m outside dates. So
+all methods are compared with the same preview budget.
 """
 import argparse
 import json
@@ -61,7 +58,7 @@ def simulate_series(params, n, m, n_rep, seed):
 
 def methods(n):
     """{name: (k, function series -> Interval)} for score(); every method uses the HAC rule k for n
-    (the self-normalised ones only to tune lambda: 'sn' is Clement's Y_t-only interval)."""
+    (the self-normalised ones only to tune lambda: 'sn' is the self-normalised interval on Y_t only)."""
     k = newey_west_lag(n)
 
     def preview(s):

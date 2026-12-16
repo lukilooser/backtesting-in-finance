@@ -1,18 +1,14 @@
-"""Level 2 coverage study: the interval methods on the pipeline's own Y_t, against the oracle theta*.
+"""Coverage study on the pipeline's own Y_t, simulated stock panels, against the oracle theta*.
 
 Run: pixi run python scripts/stock.py build      (once: the stored pipeline series 'L2 <design>')
      pixi run python scripts/coverage_level2.py [--n 180]
-     -> data/results/coverage_level2.csv (+ .json), data/results/level2_oracle.csv (theta* of the stock)
-        and report/figures/bootstrap_level2.pdf (HAC and bootstrap: coverage and margin)
-In code: run_study(DESIGNS, n=180)   ->  same columns as the Level 1 study
+     -> data/results/coverage_level2.csv (+ .json), data/results/level2_oracle.csv
+        and report/figures/bootstrap_level2.pdf
 
-Each stored series is the pipeline run with the Part 0 settings on a fresh synthetic panel (seeds 0, 1,
-...; the oracle runs use seeds from level2.ORACLE_SEED on); the study scores its first n measured
-months at the Part 0 rule (one-sided 90% lower bound). Unlike Level 1, the dependence of Y_t is whatever
-the pipeline produces (overlapping windows, turnover costs, a persistent payoff of Z), so this checks
-the methods on realistic series. The methods and their names are those of the Level 1 study. The
-'oracle' bound uses Omega = n Var(Y_bar) measured across the stored series themselves (about +/- 4.5%
-with 1000 of them), not the oracle run's estimate (about +/- 22% from 40 panel means).
+Each stored series is the pipeline run on a fresh synthetic panel (seeds 0, 1, ...; the oracle runs use
+other seeds). Here the dependence of Y_t is whatever the pipeline produces (overlapping windows, trading
+costs, a drifting payoff of Z), so this checks the methods on realistic series. The oracle bound uses
+Omega = n Var(Y_bar) measured across the stored series themselves.
 """
 import argparse
 import json

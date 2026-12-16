@@ -1,7 +1,6 @@
 # Sign of the momentum bet chosen by the rolling model
 
-Diagnostic of the sanity checks (notes, Section "Sanity checks of the data and of the model", paragraph
-"Does the model bet on momentum in the wrong direction?"). Run once with `scripts/momentum_sign.py --real`
+A follow-up of the sanity checks: does the rolling model bet on momentum in the wrong direction? Run once with `scripts/momentum_sign.py --real`
 on 7 December 2026 from commit `e773fa2` (no uncommitted changes, recorded in `run.json`; 71 seconds) and
 copied here unchanged from `data/results/momentum_sign/`. It checks the pipeline; it makes no new claim
 about the value of Z.

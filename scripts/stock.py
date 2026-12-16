@@ -1,24 +1,21 @@
-"""The stock of simulated Y_t: simulate each scenario once, store it, analyse it from storage.
+"""The stock of simulated series: each scenario is simulated once, stored, and analysed from storage.
 
-Run: pixi run python scripts/stock.py build [NAME ...] [--workers W] [--force]   (all scenarios by default)
+Run: pixi run python scripts/stock.py build [NAME ...] [--workers W] [--force]   (every scenario by default)
      pixi run python scripts/stock.py list
      -> data/results/stock/<name>.npz (+ .json), one file per scenario
 In code: s = load('L1 strong_ar');  s.first(60)  ->  the first 60 measured months of every series
          s.omega_at(60)                          ->  the long-run variance of those 60 months
 
-Every study of the interval methods (coverage, width, buys, power, preview length) reads its series from
-here, so they all score the same Y_t and any preview length is a cut of the same long series (tutors'
-suggestion, 1 December 2026). A series stores N_MAX measured months (L2_N_MAX for the main Level 2
-scenarios, whose pipeline is slow); the first n of them are a preview
-with n measured months, since every simulator starts from its stationary law (Level 1: burn-in; Level
-1.5: stationary start; Level 2: the pipeline on a panel that starts with the preview).
+Every study of the interval methods reads its series from here, so they all score the same Y_t, and a
+shorter preview is just the first n months of the same series (every simulator starts from its stationary
+law). The code's levels and the report's names:
 
-  Level 1    simulate_y: AR(1), volatility regimes, t_5 shocks; exact theta and Omega
-  Level 1.5  simulate_var_y: the strategy on a VAR feature model (linear factor model); exact theta, Omega
-  Level 2    the whole pipeline on fresh synthetic panels; theta* from level2.oracle_theta (long panels,
-             other seeds) and Omega_n = n Var(Y_bar_n) across the stored series
+  L1    (report: Level 1)  simulate_y: AR(1), volatility regimes, t_5 shocks; exact theta and Omega
+  L1.5  (report: Level 2)  simulate_var_y: a simple strategy on VAR features; exact theta and Omega
+  L2    (report: Level 3)  the whole pipeline on fresh synthetic panels; theta* from level2.oracle_theta and
+                           Omega_n = n Var(Y_bar_n) across the stored series
 
-Series of one scenario use the seeds 0, 1, ... (Level 2: one panel per seed), as in the earlier studies.
+The series of one scenario use the seeds 0, 1, ... (L2: one panel per seed).
 """
 import argparse
 import json
@@ -41,7 +38,7 @@ SWEEP_ORACLE_PANELS = 10   # long panels behind theta* of a sweep scenario (40 f
 ORACLE_CACHE = ROOT / 'data' / 'results' / 'level2_oracle_cache.csv'
 # Sweep scenarios identical to a main scenario: read from it instead of being simulated again.
 ALIASES = {'L2 window default 60': 'L2 iid', 'L2 window drift 60': 'L2 signal_1', 'L2 stress default': 'L2 iid'}
-PREVIEW_REPS = 20000  # series per design of the preview-length study (Part 0 point 21: a threshold near 90%)
+PREVIEW_REPS = 20000  # series per design of the preview-length study (its threshold is close to 90%)
 
 
 @dataclass(frozen=True)
@@ -50,7 +47,7 @@ class Scenario:
     params: object                  # YParams, VARParams or PanelParams
     reps: int
     n_max: int = N_MAX
-    changes: dict = field(default_factory=dict)   # Level 2: changes to the Part 0 settings
+    changes: dict = field(default_factory=dict)   # L2: changes to Settings()
     note: str = ''
     oracle_panels: int = 40         # Level 2: long panels of 1000 months behind theta*
 
@@ -72,7 +69,7 @@ def scenarios():
                                             note='full design with this AR coefficient')
     for ratio, p in PREVIEW.items():
         out[f'L1 preview R={ratio:g}'] = Scenario('Level 1', p, PREVIEW_REPS, 240,
-                                                 note='point 21: coverage of the main bound near its threshold')
+                                                 note='preview length: coverage of the main bound near its threshold')
     out |= {f'L1.5 {name}': Scenario('Level 1.5', p, L1_REPS, note='coverage_var.DESIGNS') for name, p in L15.items()}
     for ar in FEATURE_ARS:
         out[f'L1.5 ar={ar:g}'] = Scenario('Level 1.5', VARParams(signal_scale=10.0, feature_ar=ar), L1_REPS,
@@ -153,7 +150,7 @@ def simulate(scenario, workers=None, seed=0):
 
 
 def _cached_oracle(params, scenario):
-    """theta* and its se from ORACLE_CACHE for a main Level 2 design with the Part 0 settings, else None."""
+    """theta* and its se from ORACLE_CACHE for a main L2 design with Settings(), else None."""
     if scenario.changes or scenario.oracle_panels != 40 or not ORACLE_CACHE.exists():
         return None
     import pandas as pd

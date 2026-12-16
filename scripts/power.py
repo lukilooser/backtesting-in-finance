@@ -1,28 +1,24 @@
-"""Power of the Part 0 rule (type II error): how many measured months are needed to detect a given true
-improvement with probability 80%? (tutors' question, 1 December 2026)
+"""Power of the decision rule: how many months are needed to detect a given gain 80% of the time?
 
 Run: SCORE_WORKERS=16 pixi run python scripts/power.py        (after `scripts/stock.py build`)
-     -> data/results/power_mde.csv, data/results/power_months.csv, report/figures/final/power.pdf
+     -> data/results/power_mde.csv, power_months.csv, report/figures/final/power.pdf
+        and report/figures/report/power.pdf (the copy with the report's level names)
 In code: mde_table(stock_names, n_grid)       ->  one row per scenario, n and method
          months_needed(table, effects)        ->  one row per scenario, method and effect
-         mde_plugin(omega, n, df)             ->  the formula used on the real data (final_run.py)
+         mde_plugin(omega, n, df)             ->  the formula used on the real data
 
-The rule buys Z when the one-sided 90% lower bound is above 0. A false buy (type I) happens when Z is
-worthless and the bound is above 0; a missed buy (type II) when Z has value and the bound is at or
-below 0. For each stored scenario (scripts/stock.py), each number n of measured months (the first n
-months of every stored series) and each method, the bound is computed once. The methods are
-location-equivariant: on the same noise with true mean d instead of theta, every bound moves by
-d - theta, so Z is bought iff d > theta - low. Hence, from the single quantity D = theta - low:
+The rule buys Z when the one-sided 90% lower bound is above 0. The bounds move with the data: with true
+mean d instead of theta, every bound moves by d - theta, so Z is bought iff d > theta - low. Everything
+then follows from D = theta - low, computed once per series:
     false buys at d = 0     P(D < 0) = 1 - coverage
     power at d              P(D < d)
-    mde (80% power)         the 80% quantile of D: the smallest improvement bought 4 times out of 5
-    months needed for d     the smallest n with mde(n) <= d (log-linear interpolation on the grid)
-Improvements are in units of sd(Y_t), so scenarios with different scales compare.
+    smallest gain bought 80% of the time (mde)     the 80% quantile of D
+    months needed for d     the smallest n with mde(n) <= d (log-linear interpolation)
+Gains are in units of sd(Y_t), so scenarios with different scales compare.
 
-On the real data the mde cannot be simulated; final_run.py uses the plug-in formula
-    mde(n) = (t_{0.90, nu} + t_{0.80, nu}) sqrt(Omega_hat / n),
-with Omega_hat the EWC long-run variance of the whole measured series and nu = 8. Its median over the
-stored series is reported next to the simulated EWC mde (column mde_plugin) to check it.
+On real data the mde cannot be simulated, so final_run.py uses the plug-in
+    mde(n) = (t_{0.90, nu} + t_{0.80, nu}) sqrt(Omega_hat / n),   Omega_hat the EWC variance, nu = 8;
+the column mde_plugin checks it against the simulated mde.
 """
 import argparse
 from pathlib import Path
@@ -45,7 +41,7 @@ SCENARIOS = {   # stored scenario: label (dependence in brackets on the figure)
     'L2 signal_1': 'L2 drifting payoff s=1',
     'L2 signal_2': 'L2 drifting payoff s=2',
 }
-# The final report numbers the levels 1, 2, 3 (notes: 1, 1.5, 2); its copy of the figure uses these labels.
+# The report calls the levels 1, 2 and 3 (the code: 1, 1.5 and 2); its copy of the figure uses these labels.
 REPORT_SCENARIOS = {
     'L1 iid': 'L1 i.i.d.',
     'L1 full': 'L1 AR 0.3',
@@ -131,7 +127,7 @@ def months_needed(table, effects=EFFECTS):
 def plot(table, path, labels=SCENARIOS):
     """Left: mde of the main bound against n, one line per scenario. Middle: months needed against the
     improvement, same scenarios. Right: months needed by method in the drifting-payoff scenario.
-    `labels` names the scenarios (SCENARIOS for the notes, REPORT_SCENARIOS for the final report)."""
+    `labels` names the scenarios (SCENARIOS with the code's level names, REPORT_SCENARIOS with the report's)."""
     from report_figures import INK, MUTED, STYLE, WIDTH, _axes, _pyplot
     plt = _pyplot()
     names = list(SCENARIOS)

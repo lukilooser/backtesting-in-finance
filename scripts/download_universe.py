@@ -1,19 +1,13 @@
-"""The whole US stock universe instead of the historical S&P 500 (tutors' suggestion after the final run).
+"""Build the panel on the whole US stock universe instead of the historical S&P 500.
 
 Run: pixi run python scripts/download_universe.py [--min-price 5]
-     (needs a WRDS login with CRSP access once; writes data/universe/, a folder like data/monthly/)
+     (needs a WRDS login with CRSP access; writes data/universe/, laid out like data/monthly/)
 
-Why new data: data/monthly/raw/returns.parquet holds CRSP returns for the 1,869 stocks that were ever in the
-S&P 500 only (its WRDS query filters on crsp.dsp500list_v2). The public Chen-Zimmermann predictors
-(predictors.parquet, about 1.9 GB) already cover every US stock and are reused as they are.
-
-Universe of month t: every CRSP common stock that passes the authors' share and exchange screen
-(signal_eligible, the same SQL expression as download_monthly.py) with a price of at least min_price
-dollars at the end of month t. The default of 5 dollars removes the penny stocks, whose quoted returns and
-trading costs are far from the 10 basis points of the pipeline; --min-price 0 keeps every stock. The outcome
-is the stock's CRSP total return of the next calendar month (missing if unobserved, as in data/monthly), and
-the features are the same 'Price' (B) and 'Analyst' and 'Event' (Z) predictors as the final run; only those
-columns are kept, to bound memory.
+data/monthly only has CRSP returns for the stocks that were ever in the S&P 500. The public
+Chen-Zimmermann predictors already cover every US stock, so only the returns are downloaded again.
+A stock is in the universe of month t if it passes the authors' share and exchange screen and its price
+is at least min_price dollars (5 by default, to leave out penny stocks; 0 keeps everything). The outcome
+is the next month's CRSP return, and the features are the same Price (B) and Analyst and Event (Z) groups.
 
 data/ is licensed (WRDS/CRSP): never commit it.
 """

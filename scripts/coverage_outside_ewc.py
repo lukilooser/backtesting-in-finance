@@ -1,14 +1,11 @@
-"""Part 4 at Level 1: PPI++ with the EWC variance, on the same simulated timelines as coverage_outside.
+"""PPI++ with the EWC variance, on the same simulated series as coverage_outside.py.
 
 Run: pixi run python scripts/coverage_outside_ewc.py [--reps 1000] [--seed 0] [--n 180]
      -> data/results/coverage_outside_ewc.csv (+ .json)
-In code: coverage_outside_ewc(XYParams(r2=0.6), n=180, m=400, n_rep=200)   ->  one row per method
 
-Same designs, persistence of X_t, outside sizes m and seed as coverage_outside.py, and the same simulated
-series (common random numbers), so the rows can be read next to coverage_outside.csv. Methods: the
-Y_t-only intervals HAC (rule k), EWC (the Part 0 main interval) and self-normalised, then PPI++ with the
-self-normalised variance and with the EWC variance (outside_data, ewc_terms), both with the predictor
-cross-fitted on SELF_NORMALISED_FOLDS folds. lambda is tuned as in ppi_plus_ci.
+Same designs and seed as coverage_outside.py, hence the same series, so the two tables can be read side
+by side. Methods: HAC (rule k), EWC and self-normalised on Y_t only, then PPI++ with the self-normalised
+and with the EWC variance, the predictor cross-fitted on SELF_NORMALISED_FOLDS folds.
 """
 import argparse
 import json

@@ -1,7 +1,7 @@
 # Exploratory pipeline variants on real data
 
-Six changes to the pipeline of the final run, five of them suggested by the tutors after the final run, fixed
-and committed before running (commit `01eb4ac`, notes section "Exploratory pipeline variants"). They were
+Six changes to the pipeline of the final run, tried after it, fixed and committed before running
+(commit `01eb4ac`). They were
 run once with `scripts/ta_variants.py --real` on 4 December 2026, from that commit with no uncommitted
 changes (recorded in `run.json`; 63 minutes, including about 17 minutes of sleep of the computer), and
 copied here unchanged from `data/results/ta_variants/`. Before the variants, the script checked that

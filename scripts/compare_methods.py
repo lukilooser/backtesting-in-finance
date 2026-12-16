@@ -1,15 +1,13 @@
-"""Synthesis of the interval methods (Parts 2-3): where each one breaks, the trade-off, the decisions.
+"""Comparison of the interval methods across scenarios: coverage, width and buy decisions at n = 180.
 
 Run: pixi run python scripts/compare_methods.py      (after coverage.py and coverage_level2.py)
      -> report/figures/methods_ladder.pdf, methods_tradeoff.pdf, methods_decisions.pdf
         and data/results/methods_scorecard.csv
-In code: ladder_table(level1, level2, ratios)   ->  one row per scenario and method, n = 180
 
-Reads the Level 1 and Level 2 coverage studies (Part 0 rule: one-sided 90% lower bounds) and puts every
-method on one scale of dependence: the true long-run variance ratio Omega / gamma_0 of each scenario,
-(1 + phi) / (1 - phi) at Level 1 and n Var(Y_bar) / Var(Y_t) across the saved pipeline series at Level 2.
-Margins (estimate minus lower bound) are relative to the oracle bound of the same scenario, so 1 is the
-margin a calibrated bound needs.
+Every method is put on one scale of dependence, the long-run variance ratio Omega / gamma_0 of each
+scenario: (1 + phi) / (1 - phi) for the simulated series, n Var(Y_bar) / Var(Y_t) across the stored
+pipeline series. Margins (estimate minus lower bound) are divided by the oracle's in the same scenario,
+so 1 is the margin a calibrated bound needs. main() also prints how often each bound buys a worthless Z.
 """
 from pathlib import Path
 
@@ -215,7 +213,7 @@ def interval_functions(n, omega):
 
 
 def false_claims(ys, theta):
-    """{method: share of series whose one-sided lower bound (Part 0 level) is above 0} after shifting the
+    """{method: share of series whose one-sided lower bound (level of the rule) is above 0} after shifting the
     series so that the true mean is 0 ("Z is worthless"). The methods are location-equivariant, so the
     dependence is unchanged and only the decision changes; a calibrated one-sided 90% bound wrongly claims
     value 10% of the time."""

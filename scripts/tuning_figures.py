@@ -1,9 +1,9 @@
-"""Figure of the tuning experiments (report/tuning.md): S&P 500 against all US stocks.
+"""Figure of the larger-universe check (report/tuning.md): S&P 500 against all US stocks.
 
 Run: pixi run python scripts/tuning_figures.py   (after scripts/tuning.py E4 E8 E10)
 Output: report/figures/tuning/universe.pdf
 
-(a) cumulative Y_t over 1990-2019, (b) mean Y_t with its one-sided 90% EWC lower bound by period,
+(a) cumulative Y_t over 1990-2019, (b) mean Y_t and its one-sided 90% EWC lower bound by period,
 (c) mean absolute rank IC of each feature group with next month's excess return, 2005-2019.
 """
 from pathlib import Path

@@ -1,26 +1,22 @@
-"""Boundary studies: synthetic sweeps that show where the interval methods and the Part 0 choices stop
-working (report/notes.tex, Section "Research questions"). No real data.
+"""Boundary studies: synthetic sweeps that show where the interval methods stop working. No real data.
 
-Run: pixi run python scripts/stock.py build                  (once: the stored series of every scenario)
+Run: pixi run python scripts/stock.py build        (once: the stored series of every scenario)
      pixi run python scripts/boundaries.py STUDY [--workers W]
-     -> data/results/boundaries_<study>.csv (+ .json); figures: pixi run python scripts/boundary_figures.py
+     -> data/results/boundaries_<study>.csv (+ .json); figures with scripts/boundary_figures.py
 
-  preview     S1, S4  Level 1: coverage, margin and power against the number of measured months n
-  dependence  S6      Levels 1 and 1.5: coverage against the dependence ratio Omega / gamma_0
-  redundancy  S5      Level 1.5 (exact) and Level 2 (oracle theta*): the value of Z as it overlaps with B
-  level       S3      Levels 1 and 2: false and correct buys at one-sided 80, 90, 95, 97.5 and 99.5%
-  window      S2      Level 2: theta*, dependence and power against the training window, preview fixed
-  stress      S7      Level 2: fat tails, missing Z, the real-data dimensions, higher costs
+  preview     S1, S4  coverage, margin and power against the number of measured months n
+  dependence  S6      coverage against the dependence ratio Omega / gamma_0
+  redundancy  S5      the value of Z as it overlaps with B
+  level       S3      false and correct buys at one-sided 80, 90, 95, 97.5 and 99.5%
+  window      S2      theta*, dependence and power against the training window, preview fixed
+  stress      S7      fat tails, missing Z, the real-data dimensions, higher costs
 
-Every study reads its series from the stock (scripts/stock.py: simulated once, then analysed) and
-scores the Part 0 rule, the one-sided 90% lower bound (amended 30 November 2026), of the Part 0
-intervals (EWC nu = 8, self-normalised, HAC Andrews, block bootstrap, naive), of the HAC rule and of the
-bound with the true long-run variance. Only `redundancy` still runs the pipeline (four oracle theta*).
+Every study reads its series from the stock (scripts/stock.py) and scores the one-sided 90% lower bound of
+each method, plus the bound that knows the true long-run variance. Only `redundancy` runs the pipeline.
 
-The bounds are location-equivariant: adding c to a series moves every bound by c. So one stored
-series with true mean theta gives the buy rate for every true mean d: Z is bought at d iff
-low - theta + d > 0. That gives power curves and the smallest improvement detected with probability 80%
-(mde) without simulating each d.
+The bounds move with the data: adding c to a series moves every bound by c. So one stored series with
+true mean theta gives the buy rate for any true mean d (Z is bought at d iff low - theta + d > 0), and with
+it power curves and the smallest gain detected 80% of the time, without simulating each d.
 """
 import argparse
 import json
@@ -39,7 +35,7 @@ from synthetic import PanelParams
 RESULTS = ROOT / 'data' / 'results'
 N = 180                                   # measured months of the real preview
 METHODS = ('naive', 'hac_rule', 'hac_andrews', 'boot_rule', 'self_norm', 'ewc_df8', 'oracle')
-LEVELS = ONE_SIDED_LEVELS                 # one-sided levels of the level study (Part 0: 0.90)
+LEVELS = ONE_SIDED_LEVELS                 # levels of the level study (the rule uses 0.90)
 SAMPLE_SIZES = (12, 24, 36, 60, 90, 120, 180, 240, 360)   # measured months (previews of 6 to 35 years)
 EFFECTS = tuple(np.round(np.arange(0, 0.5001, 0.025), 3))   # true improvement d / sd(Y_t)
 PREVIEW_DESIGNS = ('iid', 'full', 'strong_ar')
@@ -48,7 +44,7 @@ FEATURE_ARS = (0.5, 0.8, 0.9, 0.95, 0.97, 0.98)
 CORRELATIONS = tuple(np.round(np.arange(0, 0.951, 0.05), 2))
 L2_CORRELATIONS = (0.0, 0.3, 0.6, 0.9)
 SIGNAL_SCALES = (1.0, 0.5, 0.25)          # strength of Z in the exact redundancy curves
-WINDOWS = (24, 60, 120)        # 36 dropped on 1 December (CPU time; between 24 and 60)
+WINDOWS = (24, 60, 120)        # 36 left out to save CPU time
 # Level 1.5 with the two signals of each group of the synthetic panel, so that its exact theta can be set
 # next to the pipeline's theta* in the redundancy study.
 PANEL_LIKE = {'n_baseline': 2, 'n_additional': 2, 'baseline_loadings': (0.003, -0.002),
@@ -172,7 +168,7 @@ def redundancy_study(workers=None, l2_correlations=L2_CORRELATIONS):
                          'power_n180': expected_power(p.theta, p.long_run_variance, N)})
     settings = Settings()
     for c in l2_correlations:
-        o = oracle_theta(PanelParams(corr_zb=c), settings, n_panels=10, workers=workers)   # 40 before 1 Dec.
+        o = oracle_theta(PanelParams(corr_zb=c), settings, n_panels=10, workers=workers)
         rows.append({'level_name': 'Level 2', 'signal_scale': 1.0, 'corr_zb': c, 'theta': o['theta'], 'se': o['se'],
                      'sd_y': o['sd_y'], 'omega': o['omega'], 'power_n180': expected_power(o['theta'], o['omega'], N)})
     table = pd.DataFrame(rows)

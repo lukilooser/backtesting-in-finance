@@ -1,14 +1,13 @@
-"""Level 1 simulator: series Y_1, ..., Y_n with a known mean theta, to test interval methods.
+"""Simulated series Y_1, ..., Y_n with a known mean theta, to test the interval methods.
 
 In code: y = simulate_y(YParams(phi=0.5), n=180, n_series=2000, seed=0)   ->  array (2000, 180)
 
-Model (report/notes.tex, Section "Level 1"):
+Model:
     Y_t = theta + e_t,    e_t = phi e_{t-1} + s_t eps_t
     s_t = s_calm or vol_ratio * s_calm      two-state Markov chain of volatility regimes
-    eps_t                                   unit-variance shocks, Student-t with tail_df d.o.f.
-s_calm is set so that sd(Y_t) = sigma exactly, whatever phi and the regimes. The autocorrelations
-are phi^h and the long-run variance is sigma^2 (1 + phi) / (1 - phi), both known in closed form.
-phi = 0, vol_ratio = 1, tail_df = None give i.i.d. normal Y_t (statement, Section 2.2.1).
+    eps_t                                   unit-variance shocks, Student-t with tail_df degrees of freedom
+s_calm is set so that sd(Y_t) = sigma exactly. The autocorrelations are phi^h and the long-run variance is
+sigma^2 (1 + phi) / (1 - phi). phi = 0, vol_ratio = 1 and tail_df = None give i.i.d. normal Y_t.
 """
 from dataclasses import asdict, dataclass
 

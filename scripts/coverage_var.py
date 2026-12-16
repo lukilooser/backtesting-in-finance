@@ -1,8 +1,7 @@
-"""Level 1.5 coverage study: every interval method on the strategy-generated Y_t of simulate_var, scored
-against its exact theta at the Part 0 rule (one-sided 90% lower bound; notes, Section "Level 1.5").
+"""Coverage study on Y_t from simulate_var, where theta and Omega are known exactly.
 
-Run: pixi run python scripts/coverage_var.py    (after `scripts/stock.py build`: the stored series
-     'L1.5 <design>', first 180 months)          ->  data/results/coverage_level1_5.csv
+Run: pixi run python scripts/coverage_var.py    (after `scripts/stock.py build`)
+     -> data/results/coverage_level1_5.csv
 """
 import argparse
 import json
@@ -25,7 +24,7 @@ N = 180   # our real preview: 240 months minus the 60-month window
 
 
 def coverage_var(params, n=N, n_rep=2000, seed=0, level=FINAL.confidence, bootstrap=True, y=None):
-    """score() at the Part 0 rule on n_rep series of simulate_var_y (or on the given series y), with every
+    """score() with the one-sided 90% rule on n_rep series of simulate_var_y (or on the given series y), with every
     method of coverage.methods() (the oracle uses the exact Omega) and, if `bootstrap`, the block
     bootstrap with the rule-of-thumb block length."""
     y = simulate_var_y(params, n, n_rep, seed) if y is None else y

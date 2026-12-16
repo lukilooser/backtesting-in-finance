@@ -1,21 +1,23 @@
-"""Final figures for the report, drawn from the saved results of the synthetic studies (no real data).
+"""Figures of the simulation studies, drawn from their saved results (no real data).
 
 Run: pixi run python scripts/report_figures.py [--only NAME ...]
-     -> report/figures/final/<name>.pdf, one per figure below
+     -> report/figures/final/<name>.pdf (and report/figures/report/ for the report's copies)
 
-Reads data/results/ written by coverage.py (Level 1), coverage_var.py (Level 1.5), coverage_level2.py
-(Level 2), coverage_outside.py, level2_outside.py, level2_impute.py and level2_impute_realistic.py
-(Part 4). Run those first. Every figure uses the same style, and every method keeps the same colour
-and marker in all figures. Every study scores the Part 0 rule: the one-sided 90% lower bound, Z bought
-when it is above 0. Coverage is the share of lower bounds at most the true value (target 90%); the
-margin is the estimate minus the lower bound, relative to the bound that uses the true variance.
+Reads data/results/ written by coverage.py, coverage_var.py, coverage_level2.py, coverage_outside.py,
+level2_outside.py, level2_impute.py and level2_impute_realistic.py, so run those first. Every method keeps
+the same colour and marker in all figures. Coverage is the share of one-sided 90% lower bounds at most the
+truth (target 90%); the margin is the estimate minus the bound, divided by the margin of the bound that
+knows the true variance.
 
-  level1_by_n        Level 1: coverage and margin against the measured months n, three dependence designs
-  dependence_ladder  Levels 1, 1.5 and 2 at n = 180: coverage and margin as Y_t becomes more persistent
-  dependence_ladder_report  the same with the final report's level tags (L1, L2, L3), in report/figures/report/
-  tradeoff           coverage against margin in the three most persistent scenarios of each level
-  part4_level1       Part 4 at Level 1: what outside data buy, without and with a persistent X_t
-  part4_level2       Part 4 at Level 2: summaries and network imputation on the pipeline's Y_t
+The code calls the three simulation levels Level 1, Level 1.5 and Level 2; the report calls them Level 1,
+2 and 3. dependence_ladder_report draws the same figure with the report's names.
+
+  level1_by_n        coverage and margin against the measured months n, three dependence designs
+  dependence_ladder  every scenario at n = 180, ordered by the dependence of Y_t
+  dependence_ladder_report  the same, with the report's level names (report/figures/report/)
+  tradeoff           coverage against margin in the most persistent scenario of each level
+  part4_level1       outside data on simulated series, without and with a persistent X_t
+  part4_level2       outside data on simulated stock panels (summaries and network imputation)
 """
 import argparse
 from pathlib import Path
@@ -28,13 +30,13 @@ from inference import ewc_ci
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / 'data' / 'results'
 OUT = ROOT / 'report' / 'figures' / 'final'
-# The final report numbers the levels 1, 2, 3 where these notes say 1, 1.5, 2; its copies of the figures that
-# name levels go to OUT_REPORT, so the notes keep theirs.
+# The report calls the levels 1, 2 and 3 where the code says 1, 1.5 and 2; the copies of the figures with
+# the report's names go to OUT_REPORT.
 OUT_REPORT = ROOT / 'report' / 'figures' / 'report'
-LEVEL_TAGS = {'notes': {'Level 1': 'L1', 'Level 1.5': 'L1.5', 'Level 2': 'L2'},
+LEVEL_TAGS = {'code': {'Level 1': 'L1', 'Level 1.5': 'L1.5', 'Level 2': 'L2'},
               'report': {'Level 1': 'L1', 'Level 1.5': 'L2', 'Level 2': 'L3'}}
 N = 180                # measured months of the preview
-LEVEL = 100 * Settings().confidence   # Part 0: one-sided 90% lower bound (%)
+LEVEL = 100 * Settings().confidence   # one-sided 90% lower bound (%)
 WIDTH = 6.3            # text width of the report in inches (A4, 2.5 cm margins)
 
 # Ink and chrome (light surface, print).
@@ -205,7 +207,7 @@ def scenarios():
     return table
 
 
-def dependence_ladder(naming='notes'):
+def dependence_ladder(naming='code'):
     """`naming='report'` tags the levels as the final report does and saves to OUT_REPORT."""
     plt = _pyplot()
     table = scenarios()
@@ -295,7 +297,7 @@ def tradeoff():
     _save(fig, 'tradeoff')
 
 
-# ---------------------------------------------------------------------------------------- Part 4 Level 1
+# -------------------------------------------------------------------------- outside data, simulated series
 
 P4_DESIGNS = [('no_signal', 'no signal'), ('linear_0.3', 'linear\n$R^2 = 0.3$'), ('linear_0.6', 'linear\n$R^2 = 0.6$'),
               ('quadratic_0.3', 'quadratic\n$R^2 = 0.3$'), ('quadratic_0.6', 'quadratic\n$R^2 = 0.6$')]
@@ -343,7 +345,7 @@ def part4_level1(m=400):
     _save(fig, 'part4_level1')
 
 
-# ---------------------------------------------------------------------------------------- Part 4 Level 2
+# ------------------------------------------------------------------------ outside data, simulated panels
 
 NAMES_P4L2 = {'hac': 'hac', 'ewc': 'ewc', 'sn': 'sn', 'ppi++': 'ppi', 'ppi++_sn': 'ppi_sn',
               'ppi++_oracle': 'ppi_oracle', 'ppi++_mlp': 'ppi', 'ppi++_mlp_sn': 'ppi_sn',
@@ -353,7 +355,7 @@ NAMES_P4L2 = {'hac': 'hac', 'ewc': 'ewc', 'sn': 'sn', 'ppi++': 'ppi', 'ppi++_sn'
 
 def ewc_from_timelines(design, settings=None):
     """EWC on the preview Y_t saved by level2_outside.py (for timelines saved before it had EWC): coverage
-    of the one-sided Part 0 bound, its Monte Carlo se and the mean margin, against the study's theta*."""
+    of the one-sided 90% bound, its Monte Carlo se and the mean margin, against the study's theta*."""
     settings = settings or Settings()
     with np.load(RESULTS / 'level2_outside.npz') as saved:
         y = saved[f'{design}_y'][:, -N:]

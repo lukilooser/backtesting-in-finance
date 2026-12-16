@@ -1,12 +1,10 @@
-"""Figure and table of the exploratory pipeline variants (scripts/ta_variants.py), next to the final run.
+"""Figure and table of the pipeline variants (scripts/ta_variants.py), next to the final run.
 
 Run: pixi run python scripts/real_variants_figures.py
      -> report/figures/final/real_variants.pdf and report/tables/real_variants.tex
 
-Everything is read from report/results/ta_variants/variants.csv and report/results/final/ (committed
-outputs, no licensed data); nothing is re-estimated. Means and bounds are in basis points of return per
-month (the exponential utility is divided by eta, as in variants.csv). The style is that of
-report_figures.py.
+Read from report/results/ta_variants/ and report/results/final/; nothing is re-estimated. Means and bounds
+are in basis points of return per month (the exponential utility divided by eta, as in variants.csv).
 """
 from pathlib import Path
 
@@ -92,7 +90,7 @@ def figure(table):
     right.set_xlabel('annualised Sharpe ratio of the book')
     right.tick_params(axis='y', length=0)
     right.legend(loc='lower right', fontsize=6.5, frameon=False)
-    fig.suptitle('Pipeline variants suggested by the tutors (exploratory)', x=0.02, ha='left', fontsize=8.5)
+    fig.suptitle('Exploratory pipeline variants', x=0.02, ha='left', fontsize=8.5)
     fig.tight_layout()
     _save(fig, 'real_variants')
 

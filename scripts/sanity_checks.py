@@ -1,28 +1,18 @@
-"""Sanity checks of the data and of the model on real data, after the final run (notes, Section "Sanity
-checks of the data and of the model"). Diagnostics of the pipeline only: no new claim about the value of Z.
+"""Sanity checks of the data and of the model on real data: is the pipeline broken, or do the signals
+just not work after 2005? No new claim about the value of Z.
 
-Run: pixi run python scripts/sanity_checks.py --dry-run   (synthetic panel, data/results/sanity_dry_run/)
+Run: pixi run python scripts/sanity_checks.py --dry-run   (synthetic panel)
      pixi run python scripts/sanity_checks.py --real      (data/monthly, data/results/sanity/)
 
-Question: the books of the final run lose money (annualised Sharpe ratio about -0.36 over 2005-2019) in
-every variant. Is something wrong with the data or the model, or do the signals simply not work there?
-
-  1. timing: the outcome of month t must be the stock's return of month t+1. The Chen-Zimmermann
-     predictor STreversal is the return of the month itself, so target_ret_1m(t) must equal
-     STreversal(t+1) wherever both are observed (STreversal is set to 0 when missing: those are skipped).
-  2. single features without any model: rank-weighted long-short books sorted on each of eight classic
-     signals, over 1968-1999, 2000-2004 and 2005-2019. Known signs before 2000: momentum positive,
-     short-term reversal negative, size negative.
-  3. a ladder of models through pipeline.run itself, over the whole history (formation months 1963-2019,
-     so trading from 1968): one feature (Mom12m: with one feature the ridge book is exactly the book of a
-     linear regression, sorted on the sign of its slope), the eight classic signals, the 42 Price
-     features (B of the final run), B and Z (64, the final run), and B, Z and every other predictor with
-     the Part 0 coverage over 2000-2019; and plain least squares (penalty 1e-8) on B and on B and Z.
-     If the model works, its books should earn money before 2000, when the single signals did.
-  4. leak test: a pure noise feature, then the noise plus the next-month return itself (an oracle). The
-     pipeline must find nothing in the noise and a huge profit with the oracle, or it is broken.
-The feature lists are those the final run kept (report/results/final/run.json); everything else is
-Settings() (ridge grid, window 60, validation 12, rank book, 10 bp costs).
+  1. Timing: the outcome of month t must be the return of month t+1. STreversal is the return of the
+     month itself, so target_ret_1m(t) must equal STreversal(t+1) wherever both are observed.
+  2. Single signals without any model: long-short books sorted on eight classic signals, by period.
+  3. A ladder of models through pipeline.run over 1968-2019: momentum alone, the eight classic signals,
+     B (42 Price features), B and Z (the final run), every predictor, and least squares on B and on B and
+     Z. If the model works, its books should earn money before 2000, when the single signals did.
+  4. Leak test: a pure noise feature, then the noise plus next month's return. The pipeline must find
+     nothing in the noise and a huge profit with the leak.
+Feature lists are those the final run kept; everything else is Settings().
 """
 import argparse
 import json

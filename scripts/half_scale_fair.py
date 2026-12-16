@@ -1,24 +1,13 @@
-"""The tutors' [-0.5, 0.5] feature scale with the ridge penalty put back on the same footing (notes, Section
-"Exploratory pipeline variants"). Fixed and committed BEFORE it is run.
+"""The [-0.5, 0.5] feature scale with the ridge penalty grid divided by 12. Exploratory.
 
-Run: pixi run python scripts/half_scale_fair.py --dry-run   (synthetic panel, data/results/half_scale_fair_dry_run/)
+Run: pixi run python scripts/half_scale_fair.py --dry-run   (synthetic panel)
      pixi run python scripts/half_scale_fair.py --real      (data/monthly, data/results/half_scale_fair/; once)
 
-Why. The variant half_scale of scripts/ta_variants.py maps the ranks onto [-0.5, 0.5] instead of a unit
-variance. Inside a month with N stocks the two scales differ by one factor,
-    unit-variance feature = half-scale feature * k,   k = sqrt(12) (N - 1) / N,
-and ridge with penalty alpha on features x / k fits exactly as ridge with penalty k^2 alpha on x (the
-coefficients are k times larger, their penalty k^2 times). So half_scale also made every penalty of the
-grid about 12 times stronger. This variant divides the grid by 12:
-    half_scale_fair   feature_scale 'half' and alphas = Settings().alphas / 12
-It is then the final run up to the factor ((N - 1) / N)^2, about 0.996 with 500 stocks, which is ignored. It
-answers one question: does the [-0.5, 0.5] scale change anything once the penalty means the same thing?
-The expected answer is no: its Y_t should be almost exactly the final run's.
-
-Same pipeline as the other variants (final_run.final_run), the same reference check of Settings() against
-the committed final run, the same guards (output folder must not exist, scripts/ without uncommitted
-changes). It is one more exploratory variant: it never replaces the pre-registered conclusion. The script
-also reports how close its Y_t is to the committed final run (largest gap and correlation).
+In a month of N stocks, the unit-variance feature is the half-scale feature times k = sqrt(12) (N - 1) / N,
+and ridge with penalty alpha on x / k fits exactly like ridge with penalty k^2 alpha on x. So the variant
+half_scale of ta_variants.py also made every penalty about 12 times stronger. Dividing the grid by 12 puts
+the penalty back on the same footing; up to the factor ((N - 1) / N)^2 this is the final run again. The
+script reports how close its Y_t is to the final run's.
 """
 import argparse
 import json

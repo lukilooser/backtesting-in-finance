@@ -1,18 +1,17 @@
-"""Level 1 simulator for Part 4: Y_t on the preview only, baseline summaries X_t on every date.
+"""Simulated series for the outside-data methods: Y_t on the preview, summaries X_t on every date.
 
 In code: y, x = simulate_xy(XYParams(r2=0.5), n=180, m=300, n_series=2000, seed=0)
          ->  y (2000, n + m), NaN outside the preview;  x (2000, n + m, 1 + n_noise)
 
-Model (statement, Section 3.2; notes, Section "Part 4"):
+Model:
     X_t = (x_t, noise summaries)   each a stationary AR(1) with N(0, 1) margin and coefficient x_ar
     Y_t = theta + g(x_t) + e_t
     g(x) = c [sqrt(1 - nonlinear) x + sqrt(nonlinear) (x^2 - 1) / sqrt(2)],   c = sigma sqrt(r2)
-    e_t  = the Level 1 series of simulate_y with mean 0 and sd sigma sqrt(1 - r2)
-Under N(0, 1), x and (x^2 - 1) / sqrt(2) are uncorrelated with unit variance, so g has mean 0 and
-variance c^2: E[Y_t] = theta, sd(Y_t) = sigma, and X_t explains a share r2 of Var(Y_t), a share
-r2 (1 - nonlinear) linearly (what Lynch-Wachter can use) and r2 nonlinear through x^2 only (what only a
-nonlinear predictor can use). The noise summaries are independent of Y_t: they only cost estimation.
-Timeline: m - n_after outside dates, then the n preview dates, then n_after outside dates.
+    e_t  = a series of simulate_y with mean 0 and sd sigma sqrt(1 - r2)
+x and (x^2 - 1) / sqrt(2) are uncorrelated with unit variance, so E[Y_t] = theta, sd(Y_t) = sigma, and X_t
+explains a share r2 of Var(Y_t): r2 (1 - nonlinear) linearly (what Lynch-Wachter can use) and the rest
+only through x^2. The noise summaries are independent of Y_t. Timeline: outside dates, then the n preview
+dates, then n_after outside dates.
 """
 from dataclasses import asdict, dataclass, field, replace
 
