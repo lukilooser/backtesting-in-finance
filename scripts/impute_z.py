@@ -78,7 +78,6 @@ class MLP:
         moment2 = [np.zeros_like(p) for p in params]
         beta1, beta2, step = 0.9, 0.999, 0
         best, best_params, waited = np.inf, [p.copy() for p in params], 0
-        self.history_ = []
         for _ in range(self.epochs):
             order = rng.permutation(len(x_fit))
             for start in range(0, len(order), self.batch):
@@ -92,7 +91,6 @@ class MLP:
                     m2 += (1 - beta2) * g ** 2
                     p -= self.lr * (m1 / (1 - beta1 ** step)) / (np.sqrt(m2 / (1 - beta2 ** step)) + 1e-8)
             loss = self._loss(x_val, z_val, seen_val) if len(x_val) else self._loss(x_fit, z_fit, seen_fit)
-            self.history_.append(loss)
             if loss < best - 1e-6:
                 best, best_params, waited = loss, [p.copy() for p in params], 0
             else:

@@ -98,13 +98,13 @@ def run_variant(panel, baseline, additional, settings, out_dir, source, family_s
             'p_value': one_sided_p_value(y, settings.ewc_terms), 'ratio_ewc': float(meta['dependence']['ratio_ewc']),
             'part4_low': float(outside.low['secondary']) / scale, 'share_y_positive': float((y > 0).mean()),
             'q0': float(out.q0.mean()), 'q1': float(out.q1.mean()),
-            'sharpe0': _sharpe(out.q0), 'sharpe1': _sharpe(out.q1),
+            'sharpe0': sharpe(out.q0), 'sharpe1': sharpe(out.q1),
             'turnover0': float(out.turnover0.mean()), 'turnover1': float(out.turnover1.mean()),
             'alpha0_at_max': float((out.alpha0 == largest).mean()), 'alpha1_at_max': float((out.alpha1 == largest).mean()),
             'units_divided_by': scale, 'conclusion': meta['conclusion']}
 
 
-def _sharpe(q):
+def sharpe(q):
     """Annualised Sharpe ratio of a monthly long-short return (already an excess return)."""
     return float(np.sqrt(12) * q.mean() / q.std(ddof=1))
 

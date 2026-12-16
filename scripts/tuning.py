@@ -87,7 +87,7 @@ def information(panel, features, settings, start=200501, end=None):
             rows.append({'feature': f, 'months': 0, 'coverage': float(sub[f].notna().mean()),
                          'mean_ic': np.nan, 't_naive': np.nan})
             continue
-        ic =ranks.groupby('yyyymm').apply(lambda m, f=f: m[f].corr(m.excess)).dropna()
+        ic = ranks.groupby('yyyymm').apply(lambda m, f=f: m[f].corr(m.excess)).dropna()
         rows.append({'feature': f, 'months': len(ic), 'coverage': float(sub[f].notna().mean()),
                      'mean_ic': float(ic.mean()), 't_naive': float(ic.mean() / ic.std() * np.sqrt(len(ic)))})
     return pd.DataFrame(rows)
@@ -118,7 +118,7 @@ def main():
         print(table[['experiment', 'n_b', 'n_z', 'mean_y', 'ewc_low', 'q0', 'q1', 'turnover1',
                      'alpha1_at_top']].round(5).to_string(index=False))
     if 'E4' in chosen:
-        group_of = {f: 'B' for f in baseline} | {f: f'Z {g}' for g, fs in groups['additional_by_group'].items()
+        group_of = dict.fromkeys(baseline, 'B') | {f: f'Z {g}' for g, fs in groups['additional_by_group'].items()
                                                   for f in fs}
         ic = information(panel, baseline + additional, settings)
         ic.insert(1, 'group', ic.feature.map(group_of))
@@ -163,7 +163,7 @@ def main():
             out['y'] = np.log1p(out.q1) - np.log1p(out.q0)
             rows.append({'experiment': f'E7a_rank_nocost_{period}'} | summary(out, settings))
         # E7b: decile long-short, with and without costs, both periods.
-        pipeline.portfolio = decile_portfolio
+        pipeline.portfolio = sorted_portfolio(0.10, False)
         periods = {'2005-2019': settings, '1990-2004': replace(settings, preview_start=198501, preview_end=200412)}
         for period, s in periods.items():
             for cost in (s.cost_bps, 0.0):
@@ -192,7 +192,7 @@ MCAP = {}   # id(permno array of a month) -> market caps, for the value-weighted
 
 def sorted_portfolio(share, value):
     """Long-short on the top / bottom `share` of predictions, equal or market-cap weighted, +1 / -1 a side."""
-    def weights(prediction, permno):
+    def weights(prediction, permno, settings=None):   # pipeline.run passes its settings; not needed here
         n = len(prediction)
         k = max(1, round(share * n))
         order = np.argsort(prediction)
@@ -291,7 +291,7 @@ def universe(settings, nyse20=False):
     table.to_csv(OUT / f'{tag}_summary.csv', index=False)
     print(table[['experiment', 'n_b', 'n_z', 'stocks_per_month', 'mean_y', 'sd_y', 'ewc_low', 'p_value', 'q0', 'q1',
                  'sharpe0', 'sharpe1', 'turnover0', 'turnover1', 'alpha1_at_top']].round(5).to_string(index=False))
-    group_of = {f: 'B' for f in baseline} | {f: f'Z {g}' for g, fs in groups['additional_by_group'].items()
+    group_of = dict.fromkeys(baseline, 'B') | {f: f'Z {g}' for g, fs in groups['additional_by_group'].items()
                                               for f in fs}
     ic = information(panel, baseline + additional, settings)
     ic.insert(1, 'group', ic.feature.map(group_of))
@@ -304,17 +304,6 @@ def universe(settings, nyse20=False):
 
 
 rank_portfolio = pipeline.portfolio
-
-
-def decile_portfolio(prediction, permno, share=0.10):
-    """Equal-weighted long-short: +1 spread over the top `share` of predictions, -1 over the bottom."""
-    n = len(prediction)
-    k = max(1, round(share * n))
-    order = np.argsort(prediction)
-    w = np.zeros(n)
-    w[order[-k:]] = 1 / k
-    w[order[:k]] = -1 / k
-    return pd.Series(w, index=permno)
 
 
 if __name__ == '__main__':

@@ -92,11 +92,11 @@ FRAMES = {
         'How much dependence between months can each bound handle?',
         ('Setup: series with a known dependence $\\Omega/\\gamma_0$ (1 = independent months; 10 = 180 months carry '
         'as much information as 18 independent ones), $n$ = 180, 2000 stored series per point. Left: short memory '
-        '(Level 1, AR series). Right: long memory, from slowly drifting features (Level 1.5). Share of one-sided '
+        '(Level 1, AR series). Right: strong persistence, from slowly drifting features (Level 1.5). Share of one-sided '
         '90% lower bounds below the true mean.'),
         ('Take-away: the naive bound fails as soon as months are dependent, HAC from $\\Omega/\\gamma_0$ of about 2 '
         'and the bootstrap from about 4. EWC stays above 88% up to about 7 with short memory but only up to about '
-        '4 with long memory (86% at 7, 81% at 11), where self-normalised is the most robust (87% at 7, 85% at '
+        '4 with strong persistence (86% at 7, 81% at 11), where self-normalised is the most robust (87% at 7, 85% at '
         '11). Estimating $\\Omega/\\gamma_0$ on the real data tells us which bound to trust.')),
     'level': (
         'What does the confidence level change for the buy decision?',

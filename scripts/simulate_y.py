@@ -20,10 +20,10 @@ BURN_IN = 100
 
 @dataclass(frozen=True)
 class YParams:
+    """Parameters of the simulated Y_t: mean, sd, AR coefficient, volatility regimes and tails."""
     # Mean (the target theta*) and standard deviation of Y_t. Interval methods are
     # location-scale equivariant, so these only set the units: sigma 0.01 is the sd of the
     # pipeline's Y_t on the synthetic panel.
-    """Parameters of the simulated Y_t: mean, sd, AR coefficient, volatility regimes and tails."""
     theta: float = 0.005
     sigma: float = 0.01
 

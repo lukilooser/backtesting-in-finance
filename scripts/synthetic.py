@@ -30,8 +30,8 @@ RETURN_FLOOR = -0.99
 
 @dataclass(frozen=True)
 class PanelParams:
-    # Size of the panel: formation months start..end (yyyymm, inclusive).
     """Every knob of the synthetic stock panel; the defaults give the main design of the simulations."""
+    # Size of the panel: formation months start..end (yyyymm, inclusive).
     n_stocks: int = 300
     start: int = 199501
     end: int = 202412
@@ -152,7 +152,7 @@ def simulate_panel(params=None, seed=0):
     signal_scale=1 differ only in the loadings.
     """
     p = PanelParams() if params is None else params
-    # The first six streams are those of earlier versions, so old seeds give the same panels.
+    # Keep this order: a new stream goes last, so every seed still gives the same panels.
     feat_rng, regime_rng, market_rng, idio_rng, beta_rng, missing_rng, signal_rng = (
         np.random.default_rng(s) for s in np.random.SeedSequence(seed).spawn(7))
     months = pd.period_range(pd.Period(str(p.start), 'M'), pd.Period(str(p.end), 'M'), freq='M')

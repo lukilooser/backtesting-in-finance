@@ -33,7 +33,7 @@ DESIGNS = {
     # over time); only the overlapping training windows link the Y_t.
     'iid_market': PanelParams(feature_ar=0.0),
     'iid': PanelParams(),                      # persistent features, constant payoff of Z: Y_t nearly uncorrelated
-    'signal_1': PanelParams(signal_vol=1.0),   # lag-1 autocorrelation of Y_t about 0.3, long memory
+    'signal_1': PanelParams(signal_vol=1.0),   # lag-1 autocorrelation of Y_t about 0.3: strong persistence
     'signal_2': PanelParams(signal_vol=2.0),   # about 0.6
 }
 # BLAS libraries start one thread per core in every process; with one process per core, a single

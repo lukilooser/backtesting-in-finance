@@ -82,7 +82,6 @@ The simulation studies store their series once, then every study reads them. On 
 takes a few hours; set `SCORE_WORKERS=16` to spread the slow methods over 16 processes.
 
 ```bash
-pixi run python scripts/level2.py oracle                 # true theta* of the simulated panels
 pixi run python scripts/stock.py build                   # every simulated series, stored once
 pixi run python scripts/coverage.py                      # Level 1
 pixi run python scripts/coverage_var.py                  # Level 2 (L1.5 in the code)

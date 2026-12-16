@@ -78,7 +78,7 @@ def single_features(panel, features=CLASSIC):
     return pd.DataFrame(rows)
 
 
-def ladder(panel, classic, baseline, additional, others, settings):
+def ladder(classic, baseline, additional, others, settings):
     """Runs of pipeline.run whose two books form the ladder: {run: (B features, extra features, settings)}."""
     ols = replace(settings, alphas=(OLS_ALPHA,))
     return {
@@ -97,7 +97,7 @@ def run_ladder(panel, classic, baseline, additional, others, settings, seed=0):
     panel['noise'] = np.random.default_rng(seed).standard_normal(len(panel))
     panel['oracle'] = panel.target_ret_1m
     books, details = {}, {}
-    for name, (b, z, s, labels) in ladder(panel, classic, baseline, additional, others, settings).items():
+    for name, (b, z, s, labels) in ladder(classic, baseline, additional, others, settings).items():
         started = time.time()
         out = run(by_month(panel, b, z, s), s).set_index('yyyymm')
         largest = max(s.alphas)

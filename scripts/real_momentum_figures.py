@@ -9,6 +9,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from real_figures import BAND, INK, INK_2, STYLE, WIDTH, _axes, _pyplot, _save
+from real_figures import months as decimal_months
 
 ROOT = Path(__file__).resolve().parents[1]
 MOMENTUM = ROOT / 'report' / 'results' / 'momentum_sign'
@@ -18,10 +19,6 @@ FIXED, MODEL = STYLE['ewc'][1], STYLE['sn'][1]
 def load(folder=MOMENTUM):
     return pd.read_csv(folder / 'months.csv')
 
-
-def decimal_months(yyyymm):
-    yyyymm = np.asarray(yyyymm)
-    return yyyymm // 100 + (yyyymm % 100 - 0.5) / 12
 
 
 def figure(months):

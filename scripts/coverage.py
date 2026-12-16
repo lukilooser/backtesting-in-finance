@@ -69,8 +69,8 @@ def evaluate(method, y, level=FINAL.confidence, sided=FINAL.sided):
     if slow and WORKERS > 1:
         if _POOL is None:
             # One BLAS thread per worker process (read when the workers start).
-            os.environ.update({k: '1' for k in ('OPENBLAS_NUM_THREADS', 'OMP_NUM_THREADS', 'MKL_NUM_THREADS',
-                                                'VECLIB_MAXIMUM_THREADS')})
+            os.environ.update(dict.fromkeys(('OPENBLAS_NUM_THREADS', 'OMP_NUM_THREADS', 'MKL_NUM_THREADS',
+                                              'VECLIB_MAXIMUM_THREADS'), '1'))
             _POOL = ProcessPoolExecutor(WORKERS)
         out += list(_POOL.map(_call, rest, chunksize=max(1, len(rest) // (4 * WORKERS))))
     else:

@@ -12,6 +12,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from real_figures import BAND, INK, INK_2, STYLE, WIDTH, _axes, _pyplot, _save, _write
+from real_figures import months as decimal_months
 
 ROOT = Path(__file__).resolve().parents[1]
 TEN = ROOT / 'report' / 'results' / 'top_bottom_10'
@@ -26,10 +27,6 @@ def load(ten=TEN):
     return {'periods': pd.read_csv(ten / 'by_period.csv'), 'history': history,
             'variant': pd.read_csv(ten / 'variants.csv')}
 
-
-def decimal_months(yyyymm):
-    yyyymm = np.asarray(yyyymm)
-    return yyyymm // 100 + (yyyymm % 100 - 0.5) / 12
 
 
 def figure(data):

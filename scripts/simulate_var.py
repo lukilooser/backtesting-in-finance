@@ -26,8 +26,8 @@ UTILITIES = ('mean_variance', 'log')
 
 @dataclass(frozen=True)
 class VARParams:
-    # Cross-section and features (defaults as in synthetic.PanelParams, one feature per group).
     """Parameters of the VAR feature model and of the two investors; theta and Omega follow in closed form."""
+    # Cross-section and features (defaults as in synthetic.PanelParams, one feature per group).
     n_stocks: int = 300
     n_baseline: int = 1
     n_additional: int = 1

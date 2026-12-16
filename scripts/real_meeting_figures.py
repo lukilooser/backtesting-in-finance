@@ -49,7 +49,7 @@ def signals_periods(data):
     features = list(dict.fromkeys(s.feature))
     fig, ax = plt.subplots(figsize=(WIDTH, 2.6))
     _axes(ax, grid='x')
-    for k, (period, colour, shift) in enumerate([(EARLY[0], C_EARLY, 0.18), (LATE[0], C_LATE, -0.18)]):
+    for period, colour, shift in [(EARLY[0], C_EARLY, 0.18), (LATE[0], C_LATE, -0.18)]:
         t = s[s.period == period].set_index('feature').t.reindex(features)
         ax.barh(np.arange(len(features))[::-1] + shift, t.to_numpy(), height=0.34, color=colour, label=period)
     for x in (-1.645, 1.645):
@@ -166,7 +166,7 @@ def scale(data):
             ('[-0.5, 0.5] scale, penalties / 12', BP * fair.mean_y, BP * fair.ewc_low)]
     fig, ax = plt.subplots(figsize=(WIDTH, 1.8))
     _axes(ax, grid='x')
-    for i, (label, mean, low) in enumerate(rows):
+    for i, (_, mean, low) in enumerate(rows):
         _dot_bar(ax, len(rows) - 1 - i, mean, low, C_EARLY if i != 1 else C_LATE)
     ax.axvline(0, color=INK, lw=0.8)
     ax.set_yticks(np.arange(len(rows))[::-1], [r[0] for r in rows])

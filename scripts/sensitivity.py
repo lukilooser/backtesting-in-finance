@@ -168,7 +168,6 @@ def pipeline_series(source, panel_params=None, seed=0):
             raise SystemExit(f'{path} is missing: run pipeline.py first')
         out = pd.read_csv(path)
     else:
-        from config import Settings
         from pipeline import by_month, run
         from synthetic import simulate_panel
         panel, baseline, additional = simulate_panel(panel_params, seed)

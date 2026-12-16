@@ -86,7 +86,7 @@ def ladder_table(level1, level2, level2_ratios, n=N):
 
 def scorecard(level1, level2):
     """Per method: coverage and relative margin over all Level 1 cells (4 sizes x 5 designs), and at
-    Level 2 under short (iid, iid_market) and long memory (signal_1, signal_2)."""
+    Level 2 under weak (iid, iid_market) and strong persistence (signal_1, signal_2)."""
     def rel(table, keys):
         oracle = table[table.method == 'oracle'].set_index(keys).margin
         out = table.set_index(keys)
@@ -226,7 +226,7 @@ def false_claims(ys, theta):
 def plot_decisions(table, null_claims, path, design='signal_1'):
     """Left: share of previews wrongly claiming that Z has value when it is worthless (series shifted to
     theta* = 0). Right: share claiming value when it truly has (the actual design, theta* > 0); the oracle
-    share is what the data can honestly support. Both under the long memory of `design`."""
+    share is what the data can honestly support. Both under the strong persistence of `design`."""
     plt = _pyplot()
     fig, (left, right) = plt.subplots(1, 2, figsize=(7.0, 2.8), sharey=True)
     cell = table[table.design == design].set_index('method')
@@ -252,7 +252,7 @@ def plot_decisions(table, null_claims, path, design='signal_1'):
         ax.grid(axis='x', color=GRID, lw=0.8)
         ax.grid(axis='y', visible=False)
     left.set_yticks(y, names, fontsize=7, color=INK)
-    fig.suptitle(f'Decisions under long memory ({cell.scenario.iloc[0]}, $\\Omega/\\gamma_0$ = {cell.ratio.iloc[0]:.1f})',
+    fig.suptitle(f'Decisions under strong persistence ({cell.scenario.iloc[0]}, $\\Omega/\\gamma_0$ = {cell.ratio.iloc[0]:.1f})',
                  fontsize=8, color=INK)
     fig.tight_layout()
     _save(fig, path)

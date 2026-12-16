@@ -49,7 +49,7 @@ def one_sided_coverage(ys, theta, omega, levels=LEVELS):
     return pd.DataFrame(rows)
 
 
-def run_study(n_rep=None, seed=0):
+def run_study(n_rep=None):
     """Level 1 cells of LEVEL1 and the Level 2 designs of LEVEL2 (n = 180), from the stored series of
     scripts/stock.py (the first n months); n_rep limits the number of Level 1 series used."""
     from stock import load

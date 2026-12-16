@@ -84,14 +84,13 @@ def run_split(panel, baseline, additional, settings, out_dir, source):
     y = out.y.to_numpy()
     bonferroni = ewc_ci(y, df=settings.ewc_terms, level=1 - FAMILY_LEVEL / len(SPLITS), sided='lower')
     largest = max(settings.alphas)
-    row = {'n_baseline': len(meta['baseline']), 'n_additional': len(meta['additional']),
-           'n_dropped': len(meta['dropped_features']), 'mean_y': float(y.mean()), 'ewc_low': float(bounds['EWC']),
-           'self_norm_low': float(bounds['self-normalised']), 'ewc_low_bonferroni': float(bonferroni.low),
-           'p_value': one_sided_p_value(y, settings.ewc_terms), 'ratio_ewc': float(meta['dependence']['ratio_ewc']),
-           'part4_low': float(outside.low['secondary']), 'q0': float(out.q0.mean()), 'q1': float(out.q1.mean()),
-           'alpha0_at_max': float((out.alpha0 == largest).mean()), 'alpha1_at_max': float((out.alpha1 == largest).mean()),
-           'conclusion': meta['conclusion']}
-    return row
+    return {'n_baseline': len(meta['baseline']), 'n_additional': len(meta['additional']),
+            'n_dropped': len(meta['dropped_features']), 'mean_y': float(y.mean()), 'ewc_low': float(bounds['EWC']),
+            'self_norm_low': float(bounds['self-normalised']), 'ewc_low_bonferroni': float(bonferroni.low),
+            'p_value': one_sided_p_value(y, settings.ewc_terms), 'ratio_ewc': float(meta['dependence']['ratio_ewc']),
+            'part4_low': float(outside.low['secondary']), 'q0': float(out.q0.mean()), 'q1': float(out.q1.mean()),
+            'alpha0_at_max': float((out.alpha0 == largest).mean()), 'alpha1_at_max': float((out.alpha1 == largest).mean()),
+            'conclusion': meta['conclusion']}
 
 
 def feature_splits(panel, baseline, additional_by_group, settings, out_dir, source, conservative=CONSERVATIVE):

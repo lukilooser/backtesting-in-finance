@@ -21,6 +21,7 @@ from real_figures import (
     _save,
     _write,
 )
+from real_figures import months as decimal_months
 
 ROOT = Path(__file__).resolve().parents[1]
 SANITY = ROOT / 'report' / 'results' / 'sanity'
@@ -39,10 +40,6 @@ def load(sanity=SANITY):
     return {'books': books, 'ladder': pd.read_csv(sanity / 'ladder.csv'),
             'signals': pd.read_csv(sanity / 'single_features.csv')}
 
-
-def decimal_months(yyyymm):
-    yyyymm = np.asarray(yyyymm)
-    return yyyymm // 100 + (yyyymm % 100 - 0.5) / 12
 
 
 def figure(data):

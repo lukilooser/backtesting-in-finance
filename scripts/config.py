@@ -24,9 +24,9 @@ def _months_between(start, end):
 
 @dataclass(frozen=True)
 class Settings:
+    """Every choice of the pipeline and of the inference; Settings() gives the final run."""
     # Preview [a, b] (formation months yyyymm, both included) and rolling training window in months.
     # The evaluation dates are a + window, ..., b.
-    """Every choice of the pipeline and of the inference; Settings() gives the final run."""
     preview_start: int = 200001
     preview_end: int = 201912
     window: int = 60

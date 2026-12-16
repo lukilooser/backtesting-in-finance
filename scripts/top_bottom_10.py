@@ -25,7 +25,7 @@ from final_run import git_state
 from inference import ewc_ci
 from pipeline import by_month, load_data, run
 from sanity_checks import HISTORY
-from ta_variants import RESULTS, check_reference, run_variant
+from ta_variants import RESULTS, check_reference, run_variant, sharpe
 
 ROOT = Path(__file__).resolve().parents[1]
 SANITY = ROOT / 'report' / 'results' / 'sanity'
@@ -52,10 +52,6 @@ def long_history(panel, baseline, additional, settings):
     return out
 
 
-def _sharpe(q):
-    return float(np.sqrt(12) * q.mean() / q.std(ddof=1))
-
-
 def by_period(history, terms, periods=PERIODS, tries=TRIES):
     """Mean of Y_t, one-sided 90% EWC bound, Bonferroni bound over `tries`, p-value and book returns."""
     rows = []
@@ -70,7 +66,7 @@ def by_period(history, terms, periods=PERIODS, tries=TRIES):
                          'ewc_low_bonferroni': float(ewc_ci(y, df=terms, level=1 - FAMILY_LEVEL / tries,
                                                             sided='lower').low),
                          'p_value': one_sided_p_value(y, terms), 'q0': float(part.q0.mean()),
-                         'q1': float(part.q1.mean()), 'sharpe0': _sharpe(part.q0), 'sharpe1': _sharpe(part.q1),
+                         'q1': float(part.q1.mean()), 'sharpe0': sharpe(part.q0), 'sharpe1': sharpe(part.q1),
                          'turnover0': float(part.turnover0.mean()), 'turnover1': float(part.turnover1.mean())})
     return pd.DataFrame(rows)
 
