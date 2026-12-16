@@ -1,0 +1,11 @@
+# External libraries (Python 3.12). The pinned environment is pixi.toml / pixi.lock (`pixi install`);
+# this file lists the same packages, at the versions used for the report, for a plain pip setup:
+#   pip install -r requirements.txt
+numpy==2.5.4
+pandas==2.2.3
+pyarrow==26.0.0
+matplotlib==3.11.2
+requests==2.34.2
+wrds==3.5.0        # only for the data download (needs a WRDS account with CRSP access)
+pytest==9.2.0      # tests
+ruff==0.17.3       # lint

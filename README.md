@@ -25,6 +25,9 @@ pixi run test         # about 520 tests, a few minutes; none of them reads the l
 pixi run lint         # ruff
 ```
 
+Without pixi, `pip install -r requirements.txt` (Python 3.12) installs the same libraries at the versions
+used for the report.
+
 Every command below is run from the root with `pixi run python scripts/<name>.py`.
 
 **Quick check, no data needed (about 10 minutes on a laptop).** After `pixi install` and `pixi run test`:
@@ -43,7 +46,9 @@ The real data are licensed (CRSP through WRDS), so they are never committed. Eve
 about the real data is committed instead in `report/results/` (the outputs of each real-data run, with a
 README per folder), so every real-data figure and table can be redrawn without access; the checks on larger
 universes (Table V, Fig. 8) are recorded in `report/tuning.md`. The simulation studies need no data at all,
-and their result tables are committed in `report/results/simulations/`.
+and their result tables are committed in `report/results/simulations/`. There are no model checkpoints to
+store: the ridge models are refitted every month inside each run, and the imputation network of PPI++ is
+retrained with a fixed seed, so every model is rebuilt by the code that uses it.
 
 ## Repository layout
 
