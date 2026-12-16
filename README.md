@@ -1,4 +1,4 @@
-# Backtesting in Finance: is the new data worth buying?
+# When Is More Information Worth Paying For? Uncertainty Quantification in Financial Backtesting under Temporal Dependence
 
 A fund can test new stock features only over a short preview. We run the same rolling ridge strategy with
 and without the new features, record each month the gain in log utility $Y_t$, and build a lower bound for

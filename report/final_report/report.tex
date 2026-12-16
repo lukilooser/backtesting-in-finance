@@ -14,8 +14,8 @@
 
 \begin{document}
 
-\title{Is the new data worth buying? Lower bounds for the value of additional stock features from a
-short preview}
+\title{When Is More Information Worth Paying For?\\
+\textit{Uncertainty Quantification in Financial Backtesting under Temporal Dependence}}
 
 \author{
   Cl\'ement Badr\'e, Brandon Tang, Victor Legrand\\
@@ -39,7 +39,8 @@ touching the real data. Data from outside the preview, through prediction-powere
 the bound only when a predictor follows $Y_t$ (by 13\% in simulations at the size of the real data, not on
 the real data). On S\&P 500 stocks over 2005--2019, adding
 Analyst and Event features to Price features shows no evidence of value (mean $-2.2$ bp per month, bound
-$-7.6$ bp); controls suggest that this is a property of the data, with value only in microcaps before 2005.
+$-7.6$ bp); controls suggest that this is a property of the data, and exploratory runs find value only in
+microcaps before 2005.
 \end{abstract}
 
 \section{Introduction}
@@ -69,10 +70,10 @@ estimated well from one short series. When it is not, the interval is too narrow
 data that does nothing, a decision error rather than a statistical detail.
 \emph{Approach.} On real data $\theta^*$ is unknown, so no interval can be checked there. We therefore put
 the weight of the work on synthetic stock markets, written as a factor model, where $\theta^*$ is known
-and we run the full pipeline; they choose the method before the real run. Our contributions: (i) a pipeline that produces $Y_t$ with no look-ahead; (ii) a
-simulation study of five interval methods on coverage, width and power, which shows that persistence, not
-sample size, breaks the usual bounds; (iii) PPI++ with a dependence-robust variance, to use data outside the preview; (iv) one
-pre-specified run on real data, followed by exploratory checks reported in full.
+and we run the full pipeline; they choose the method before the real run. Our contributions: (i) a pipeline that produces $Y_t$ with no future-return leakage; (ii) a
+simulation study of five interval methods on coverage, width and power, in which persistence, not
+sample size, makes the usual bounds under-cover; (iii) PPI++ with a dependence-robust variance, to use data outside the preview; (iv) one
+pre-specified real run, then exploratory checks, all reported.
 
 \section{Models and methods}
 
@@ -82,7 +83,7 @@ pre-specified run on real data, followed by exploratory checks reported in full.
 Monthly CRSP~\cite{crsp} returns of the historical S\&P 500 members, 1963--2019 (342{,}286 stock-months), and the 212 predictors of the
 Chen--Zimmermann open-source asset pricing data~\cite{cz}. $B_t$ is their \emph{Price} group and $Z_t$ the
 \emph{Analyst} and \emph{Event} groups. Features of month $t$ predict the return of month $t+1$
-(verified on all stock-months: no look-ahead). Features in under 10\% of the preview stock-months
+(verified on all stock-months: no future return enters a prediction). Features in under 10\% of the preview stock-months
 are dropped; 42 baseline and 22 additional features remain.
 
 \paragraph*{Trading model}
@@ -95,13 +96,13 @@ penalty $\alpha$ is chosen among 11 values from $10^{-3}$ to $10^{2}$ by hold-ou
 error on the last 12 of these months), the model is refitted on all 60, and the window rolls forward. The book is rank-weighted long--short on all
 stocks: if stock $i$ has the $k_i$-th smallest prediction among $N_t$, then $w_{t,i} \propto k_i -
 (N_t+1)/2$, scaled so that the long side sums to $+1$ and the short side to $-1$. Trading costs are
-$C_t = 10\,\text{bp} \times \sum_i |w_{t,i} - w_{t-1,i}|$ and $u(q) = \log(1+q)$. A rank book (rather than deciles) makes $Y_t$ less noisy. The book is self-financing, so
-its return is an excess return; Sharpe ratios are annualised.
+$C_t = 10\,\text{bp} \times \sum_i |w_{t,i} - w_{t-1,i}|$ and $u(q) = \log(1+q)$. A rank book (rather than deciles) makes $Y_t$ less noisy; it is self-financing, so it
+earns an excess return.
 
 \paragraph*{Pre-specification}
 The preview is our test set: choosing the utility or the rules after seeing it would bias the result, as
-tuning on a test set does. So all choices (Table~\ref{tab:choices}) were justified by simulations only and
-frozen in a dated commit, and the real run was done \emph{once}. Anything after it is labelled exploratory.
+tuning on a test set does. So all choices (Table~\ref{tab:choices}) were justified by simulations, frozen
+in a dated commit, and the real run was done \emph{once}. Later checks are labelled exploratory.
 
 \begin{table*}[t]
 \centering
@@ -125,8 +126,8 @@ Book, costs & rank long--short, 10 bp per unit traded & & \\
 The fund only needs to know if the gain is positive, so we report one-sided lower bounds. A one-sided
 bound at level $L$ is the lower end of the two-sided interval at level $2L-1$. Under the rule ``buy if
 the bound is above 0'', a calibrated 90\% bound buys a worthless $Z$ ($\theta^* = 0$) 10\% of the time, and
-less often if $\theta^* < 0$. A bound above 0 is evidence of a gain, not of a profit net of the data's
-price: with a subscription cost, the threshold would be that cost instead of 0.
+less often if $\theta^* < 0$. A bound above 0 shows a gain, not a profit net of the data's price; for that, the
+threshold is the monthly price over the capital traded (about its effect on $Y_t$).
 
 \paragraph*{Bounds from $Y_1, \dots, Y_n$ only}
 All bounds have the form $\bar Y - c\,\sqrt{\hat\Omega/n}$, where $\Omega = \lim n\operatorname{Var}(\bar
@@ -166,16 +167,18 @@ it. If $f_t$ follows $Y_t$, the correction cancels part of the noise of $\bar Y_
 and $\lambda = 0$ gives back $\bar Y$. PPI++ picks $\lambda$ to minimise a HAC estimate of the variance,
 clipped to $[0,1]$; as in PPI++, the error in $\hat\lambda$ is ignored. The iid variance is not valid
 here, so we write the estimator as a mean of an influence series $\psi_t$ over all $n+m$ dates
-(Appendix~B) and apply HAC, SN or EWC to it. Lynch--Wachter~\cite{lw} is the linear version: it corrects
-$\bar Y$ with the OLS slope of $Y_t$ on a few summaries $X_t$ over the whole history. A predictor learned
-from $Y_t$ is cross-fitted (5-fold cross-validation on blocks of months). On real data $f_t$ never uses
-$Y_t$: it is the utility gain of the pipeline when $Z$ is replaced by its prediction from $B$ by a
-neural network, which can capture non-linear links that a linear imputation misses (Appendix~B).
+(Appendix~B) and apply HAC, SN or EWC to it. Lynch--Wachter~\cite{lw} is the linear version, with the
+OLS of $Y_t$ on a few summaries $X_t$. A predictor learned from $Y_t$ is cross-fitted (5-fold
+cross-validation on blocks of months). On real data $f_t$ never uses $Y_t$: it is the utility gain of the
+pipeline with $Z$ replaced by a neural-network prediction from $B$. Where $Z$ depends non-linearly on
+$B$, the network raises the correlation of $f_t$ with $Y_t$ from 0.05 (linear imputation) to 0.65. It is
+fitted on the whole preview, so its imputation is in-sample there and out-of-sample before: a possible
+bias even without a shift.
 
 \section{Results on simulated data}
 
-We simulate stock markets where $\theta^*$ is known and run
-the full pipeline on them (\emph{Level 3}; simpler Levels 1--2 with exact $\theta$ in Appendix~B). Returns
+We simulate stock markets where $\theta^*$ is known up to a small Monte Carlo error (long oracle runs,
+Appendix~B) and run the full pipeline on them (\emph{Level 3}; simpler Levels 1--2 with exact $\theta$ in Appendix~B). Returns
 follow a factor model,
 \begin{equation}
   r_{i,t+1} = \beta_i\, m_{t+1} + x_{i,t}^\top \pi_t + \sigma\,\xi_{i,t+1},
@@ -189,10 +192,9 @@ $\pi_{k,t} = \pi_k(1 + s\,u_t)$, with $u_t$ a hidden AR(1) state (coefficient 0.
 the payoff of $Z$ is constant and $Y_t$ nearly independent; with $s = 1$ or 2 it drifts, and $Y_t$ is
 strongly persistent (lag-1 autocorrelation 0.34 and 0.61). One
 \emph{replication} is one panel of 300 stocks over the 20-year preview, run through the pipeline, which
-gives one series $Y_1, \dots, Y_{180}$; each design has 500 (300 for $s = 2$). $\theta^*$ has no closed form
-and comes from very long oracle runs (Appendix~B). \emph{Coverage} is the share of replications whose
-bound is below the truth (target 90\%). \emph{Margin} is $\bar Y$ minus the bound, divided by the margin of
-an oracle bound that knows the true $\Omega$; 1 is the right width.
+gives one series $Y_1, \dots, Y_{180}$; each design has 500 (300 for $s = 2$). \emph{Coverage} is the share of replications whose
+bound is below the truth (target 90\%). \emph{Margin} is $\bar Y$ minus the bound, over that of an oracle
+bound using the true $\Omega$; 1 is the right width.
 
 \begin{table}[t]
 \centering
@@ -218,11 +220,11 @@ Oracle          & 87.3 & 1.00 & 89.6 & 89.0 & 1.00 \\
 \end{tabular}
 \end{table}
 
-\paragraph*{Persistence breaks the bounds, not the sample size}
+\paragraph*{Persistence, not sample size, drives the under-coverage}
 Table~\ref{tab:coverage}. With a constant payoff all methods cover like the oracle. When $Z$'s payoff drifts, the naive baseline falls to 65\%, HAC to 73--77\% and the bootstrap
 to 78--80\%, while EWC (85--87\%) and SN (86--89\%) close most of the gap to the oracle
 (89--90\%). Here $\Omega/\gamma_0$ is 10 and 13 (Fig.~\ref{fig:power}): for the mean,
-the 180 months are worth about 13--18 independent ones. More data do not fix it: with exact
+the 180 months are worth about 13--18 independent ones. More data did not fix it: with exact
 $\theta$ under AR 0.6, the naive bound stays at 73--74\% from 60 to 240 months (Appendix~B). Across all
 designs (Fig.~\ref{fig:ladder}), EWC holds above 88\% up to $\Omega/\gamma_0 \approx 7$ under AR dependence,
 4 under drift.
@@ -231,9 +233,8 @@ designs (Fig.~\ref{fig:ladder}), EWC holds above 88\% up to $\Omega/\gamma_0 \ap
 If $Z$ is worthless ($\theta^* = 0$), the bound wrongly says ``buy'' in 100 minus the coverage percent of
 previews: with a drifting payoff, 35\% for the naive baseline and 23--27\% for HAC instead of the
 promised 10\%, and 13--15\% for EWC. Under drift EWC covers about 2 points less than SN but is narrower
-(margin 0.82 against 0.96), a trade-off fixed before the real run. With $s = 1$ it buys a valuable $Z$ in 77\% of
-previews; at 97.5\% (the two-sided 95\% interval) false buys fall to 3\% but good buys to 47\%. We chose
-90\% to favour detecting valuable data.
+(margin 0.82 against 0.96), a trade-off fixed before the real run. At 97.5\% false buys would fall to 3\%, but
+good buys ($s = 1$) from 77\% to 47\%; we chose 90\% to favour power.
 
 \paragraph*{How long must the preview be?}
 Fig.~\ref{fig:power}. With 180 months the main bound detects, 80\% of the time, a gain of 0.16 sd($Y_t$)
@@ -244,7 +245,8 @@ Fig.~\ref{fig:part4}. Only if the predictor follows $Y_t$. With no link, $\hat\l
 and PPI++ gives back the bound from $\bar Y$ alone. With a link, the variance under dependence
 matters more than the estimator: Lynch--Wachter with a HAC variance covers only 72--79\% under
 persistence. At the size of the real data (network $f$), PPI++ narrows SN by 14\% and EWC by 13\% at
-unchanged coverage, and a strong linear predictor EWC by 35\% (Appendix~B).
+unchanged coverage, which stays below 90\% (84\% and 78\%, oracle 88\%, 50 panels); a strong linear
+predictor narrows EWC by 35\% (Appendix~B).
 
 \section{Results on real data}
 
@@ -254,7 +256,7 @@ Table~\ref{tab:real}; Fig.~\ref{fig:matched} shows it beside a synthetic design.
 
 \begin{figure*}[t]
 \centering
-\includegraphics[width=\textwidth]{../figures/tuning/matched.pdf}
+\includegraphics[width=0.94\textwidth]{../figures/tuning/matched.pdf}
 \caption{Same plots, synthetic and real: (a) cumulative $Y_t$, (b) one-sided 90\% bounds, (c) autocorrelation
 of $Y_t$ (grey: $\pm 1.96/\sqrt{n}$). Top: 500 synthetic panels, drifting payoff of $Z$, known $\theta^*$ (41
 bp); in (b) the percentage is the coverage (target 90\%); (c) shows the persistence that breaks naive and HAC.
@@ -296,13 +298,8 @@ Dependence is weak: $\hat\Omega/\hat\gamma_0 = 1.40$ and the lag-1 autocorrelati
 regime the simulations find every robust bound reliable, and indeed all bounds are close. $Z$ is
 not a copy of $B$: the median multiple correlation of a $Z$ feature with all $B$ features is 0.21. Power is
 the limit: the main bound detects a gain of 8.9 bp (0.20 sd) 80\% of the time. A gain of 0.1 sd would need
-about 730 months. Shorter previews ending in 2019 (6 to 15 years) never give a bound above 0 either.
-
-\paragraph*{Over time}
-Fig.~\ref{fig:real-series}. $Z$ helped a little in 2005--2012 ($+4.1$ bp) and hurt in 2013--2019
-($-8.5$ bp; difference $-12.5$ bp, 80\% SN interval $[-20.6, -4.5]$), as published signals fade~\cite{mp}.
-Both books lose money (Sharpe $-0.36$; market: 0.62), mostly in 2009; Section~\ref{sec:exploratory}
-checks the pipeline.
+about 730 months. $Z$ helped a little in 2005--2012 and hurt in 2013--2019 (Fig.~\ref{fig:real-series}), as published
+signals fade~\cite{mp}.
 
 \subsection{Exploratory checks}
 \label{sec:exploratory}
@@ -329,25 +326,26 @@ value ($+6.8$ bp, bound $+3.4$), outside our pre-specified test.
 Published signals are stronger in smaller stocks, so we reran the pipeline, unchanged, on CRSP stocks
 above the NYSE 20th-percentile market cap (about 2{,}000) and on stocks priced at least \$5, microcaps
 included (about 4{,}000; Table~\ref{tab:universe}, Fig.~\ref{fig:universe}). Only the \$5
-universe over 1990--2019 shows value ($+6.2$ bp, bound $+2.9$, $p = 0.015$), from before 2005. The gain,
-the number of $Z$ features that predict returns ($|t| > 2$: 0, 5 and 12 of 26) and the book's
-Sharpe ratio all rise with the share of small stocks. This exploratory evidence points to microcaps
-before 2005 and would not survive a correction for all variants.
+universe over 1990--2019 shows value ($+6.2$ bp, bound $+2.9$, $p = 0.015$), from before 2005; the gain
+and the number of $Z$ features with $|t| > 2$ (0, 5 and 12 of 26) rise with the share of small stocks.
+This exploratory evidence points to microcaps before 2005 and would not survive a correction for all
+variants.
 
 
 \section{Discussion and conclusion}
 
 ``Do not buy'': on S\&P 500 stocks over 2005--2019 there is no evidence of a gain, and gains above about
 3 bp per month are not consistent with the data. Our checks point to the data rather than a bug: the same
-pipeline finds a planted signal and the classic signals before 2000, and $Z$ shows value only once
-microcaps are included, before 2005.
+pipeline finds a planted signal and the classic signals before 2000, and in exploratory runs $Z$ shows
+value only once microcaps are included, before 2005.
 
 The lessons, verified where the truth is known, are about method. (1) Backtest months are
 not i.i.d.\ test points, and the naive and HAC bounds then give false confidence; fixed-smoothing bounds
 (EWC, SN) remove most of the under-coverage, though not all under strong persistence. The same issue
-arises whenever a model is scored on a time-ordered test set. (2) A short preview reveals only large
-gains: with 180 months, gains below about 0.2 sd of $Y_t$ go unseen. (3) Outside data help only through a
-predictor that follows $Y_t$ and whose mean is stable over time; on our real data they did not help. In
+arises whenever a model is scored on a time-ordered test set. (2) Small gains are hard to detect reliably:
+with 180 months, gains below about 0.2 sd of $Y_t$ are found less than 80\% of the time. (3) Outside
+data help only through a predictor that follows $Y_t$ and whose mean is stable over time, and a better
+predictor does not guarantee a better bound: on our real data they did not help. In
 practice, a fund should use a fixed-smoothing bound and check, before the trial, which gain its preview
 can detect. \emph{Limits and next steps:} one model (a ridge tuned on prediction error) and one market;
 the persistent designs rest on one mechanism, a drifting payoff; PPI++ under dependence is checked by
@@ -367,7 +365,7 @@ an interval that is too narrow makes worthless data, or a strategy that does not
 direct stakeholders are funds and their managers, who pay for the data and act on the backtest. The indirect
 stakeholders carry most of the loss: pension savers and other clients whose money is invested by a strategy
 that was validated on noise. The harm is financial, and it is likely rather than rare. Our simulations show
-that the usual methods are over-confident exactly when months are dependent, as backtests always are: under
+that the usual methods are over-confident exactly when months are dependent, as backtests often are: under
 strong persistence, for worthless data, the naive interval wrongly says ``buy'' in 35\% of previews and HAC in
 23--27\%, against the 10\% they promise. The literature also documents that many published trading signals do not survive out of sample
 (McLean and Pontiff~\cite{mp}), so a fund that trusts an over-confident backtest is a realistic scenario.
@@ -422,15 +420,18 @@ non-linear link. Right: the same at the size of the real data.}
 \centering
 \includegraphics[width=0.95\textwidth]{real_bounds.pdf}
 \caption{Final run: one-sided 90\% lower bounds of every method, in bp per month. Dashed: the smallest
-gain the main bound detects 80\% of the time.}
+gain the main bound detects 80\% of the time. Shorter previews ending in 2019 (6 to 15 years) never give a
+bound above 0 either.}
 \label{fig:real-bounds}
 \end{figure}
 
 \begin{figure}[h]
 \centering
 \includegraphics[width=0.95\textwidth]{real_series.pdf}
-\caption{Final run over 2005--2019. Top: cumulative log net return of the two books. Middle: $Y_t$, its
-12-month mean and the mean of each half. Bottom: cumulative $Y_t$.}
+\caption{Final run over 2005--2019. Top: cumulative log net return of the two books (both lose money,
+Sharpe ratio $-0.36$ against 0.62 for the market, mostly in 2009). Middle: $Y_t$, its 12-month mean and
+the mean of each half ($+4.1$ bp in 2005--2012, $-8.5$ bp in 2013--2019; difference $-12.5$ bp, 80\% SN
+interval $[-20.6, -4.5]$). Bottom: cumulative $Y_t$.}
 \label{fig:real-series}
 \end{figure}
 
@@ -592,9 +593,11 @@ estimate its variance from $\psi_t$ with each part centred at its own period mea
 of $f$ between the periods moves the estimate but does not widen the interval. HAC is applied to
 $\psi_t$ over the whole timeline, so dependence within and across the periods counts. For SN and EWC the two periods get their
 own clocks: at fraction $r$, the partial sum adds $\psi_t$ over the first $rn$ preview dates and the first
-$rm$ outside dates, and the EWC cosines run on each period's own time. Both parts then tend to Brownian
-motions, so the limits of Section~II-B apply; this rests on a joint central limit theorem for the two
-periods that we did not prove, and we check it only by simulation (Fig.~\ref{fig:part4}).
+$rm$ outside dates, and the EWC cosines run on each period's own time. If the summed process converged to
+a scaled Brownian motion, the limits of Section~II-B would apply. That needs more than a central limit
+theorem in each period (a joint functional limit, and a cross-period dependence that does not distort
+it, with $\hat\lambda$ estimated); we did not prove it. The support is empirical: the coverage of these
+bounds in the simulations (Fig.~\ref{fig:part4}).
 $\hat\lambda = -\widehat{\mathrm{Cov}}(a, d)/\widehat{\mathrm{Var}}(d)$, with $a$ and $d$ the parts of
 $\psi_t$ from $\bar Y_I$ and from $\bar f_O - \bar f_I$ and Newey--West covariances, clipped to $[0, 1]$.
 The errors in $\hat\lambda$ and in $f$ are ignored. A predictor learned from $Y_t$ (market summaries) is
@@ -607,7 +610,8 @@ data-driven $\nu$ only if it did at least as well as the best of $\nu = 8$ and $
 $\operatorname{round}(0.4\,n^{2/3})$ of~\cite{llsw}) at Levels 1 and 3, and $\nu = 8$ otherwise; it did
 not. In the final one-sided runs at Level 3 under drift, $\nu = 4$ covers 87--92\% (margin 0.92--0.99),
 $\nu = 8$ 85--87\% (0.79--0.85) and $\nu = 13$ 81--84\% (0.69--0.74); at Level 1 all three are within
-about 1 point of 90\%.
+about 1 point of 90\%. So $\nu = 4$ is better calibrated under strong persistence and $\nu = 8$ narrower:
+$\nu = 8$ is a coverage--precision trade-off fixed before the real run, and we kept it.
 
 \paragraph*{Pipeline details}
 The groups have 45 (Price) and 26 (Analyst and Event) features; the 10\% availability filter keeps 42 and
@@ -615,9 +619,14 @@ The groups have 45 (Price) and 26 (Analyst and Event) features; the 10\% availab
 feature set is fixed with hindsight on availability rather than month by month. The count out of 26 in
 Section~IV-B and the synthetic design at the size of the real data use the groups before the filter. The
 ridge is fitted on the first 48 months of the window, $\alpha$ is chosen on the log grid $10^{-3},
-10^{-2.5}, \dots, 10^{2}$ by the squared error on the last 12, and the model is refitted on all 60. A
-stock without a next-month return (delisted) earns 0; turnover is summed over the stocks of both months.
-The block bootstrap draws 999 resamples. All draws use fixed seeds (panels $0, 1, \dots$; the oracle
+10^{-2.5}, \dots, 10^{2}$ by the squared error on the last 12, and the model is refitted on all 60.
+Returns are CRSP monthly returns in the CIZ format, which, according to WRDS, fold delisting returns into
+the return series when CRSP records one. A stock still without a next-month return earns 0: 46 of the 90{,}287
+stock-months of the final run (0.05\%, at most 4 a month), and both books hold such stocks. In the larger
+universes, with more delisted microcaps, this convention may matter more; we did not count it there.
+Turnover is summed over the stocks of both months. The block bootstrap draws 999 resamples. False-buy
+rates are $1 -$ coverage: every bound moves with the data, so recentring the series at $\theta^* = 0$
+gives exactly these buys. All draws use fixed seeds (panels $0, 1, \dots$; the oracle
 runs other seeds; bootstrap and network seed 0).
 
 \clearpage
