@@ -31,8 +31,9 @@ Every command below is run from the root with `pixi run python scripts/<name>.py
 
 The real data are licensed (CRSP through WRDS), so they are never committed. Everything the report shows
 about the real data is committed instead in `report/results/` (the outputs of each real-data run, with a
-README per folder), so every real-data figure and table can be redrawn without access. The simulation
-studies need no data at all.
+README per folder), so every real-data figure and table can be redrawn without access; the checks on larger
+universes (Table V, Fig. 8) are recorded in `report/tuning.md`. The simulation studies need no data at all,
+and their result tables are committed in `report/results/simulations/`.
 
 ## Repository layout
 
@@ -41,7 +42,8 @@ scripts/      all the code (one module or one study per file, each with a docstr
 tests/        pytest suite, one file per script
 report/
   final_report/   report.tex, report.pdf, literature.bib and the IEEE template
-  figures/        the figures (report/figures/report and report/figures/tuning hold the report's copies)
+  figures/        the report's figures (final/, report/, tuning/); additional/ holds the other figures of
+                  the studies, which the report does not show (see its README)
   results/        committed outputs: the real-data runs (final run, splits, variants, checks) and the
                   small result tables of the simulation studies (results/simulations/)
   tables/         LaTeX tables written from the simulation results
@@ -122,14 +124,14 @@ the real-data figures can be redrawn without access to the data.
 | Fig. 2 (coverage and margin against dependence) | `coverage_var.py`, then `report_figures.py --only dependence_ladder_report` | `report/figures/report/dependence_ladder.pdf` |
 | Fig. 3 (power, months needed) | `power.py` | `report/figures/report/power.pdf` |
 | Fig. 4 (outside data) | `level2_outside.py`, `level2_impute.py`, `level2_impute_realistic.py`, then `report_figures.py --only part4_level2` | `report/figures/final/part4_level2.pdf` |
-| Choice of the 90% level, EWC limits | `compare_methods.py` (buys at 90%), `boundaries.py level` and `boundaries.py dependence` | `data/results/` |
+| Choice of the 90% level, EWC limits | `compare_methods.py` (buys at 90%), `boundaries.py level` and `boundaries.py dependence` | `report/results/simulations/` (`methods_scorecard.csv`, `boundaries_level.csv`, `boundaries_dependence.csv`) |
 | Table III, Figs. 5-6 (final run) | `final_run.py --real` (done once), then `real_figures.py --only bounds series` | `report/results/final/`, `report/figures/final/real_bounds.pdf`, `real_series.pdf` |
 | Fig. 1 (synthetic vs real) | `matched_figure.py` | `report/figures/tuning/matched.pdf` |
 | Table IV, Fig. 7 (sanity checks) | `sanity_checks.py --real`, then `real_sanity_figures.py` | `report/results/sanity/`, `report/figures/final/real_sanity.pdf` |
 | Splits and pipeline variants | `feature_splits.py --real`, `ta_variants.py --real` | `report/results/feature_splits/`, `report/results/ta_variants/` |
 | 6 books x 3 periods, larger universes (Table V, Fig. 8) | `download_universe.py`, then `tuning.py E8 E10 E11` and `tuning_figures.py` | `report/figures/tuning/universe.pdf` |
 | Table VI (Level 1 coverage) | `coverage.py`, then `notes_tables.py --only level1` | `report/tables/level1_coverage.tex` |
-| Outside data at Level 1 (Appendix B) | `coverage_outside.py`, `coverage_outside_ewc.py` | `data/results/` |
+| Outside data at Level 1 (Appendix B) | `coverage_outside.py`, `coverage_outside_ewc.py` | `report/results/simulations/` (`coverage_outside.csv`, `coverage_outside_ewc.csv`) |
 
 The real-data scripts have a `--dry-run` mode that runs every step on a synthetic panel, and their `--real`
 mode refuses to run twice or from uncommitted code, so each committed result can be traced to a commit.
