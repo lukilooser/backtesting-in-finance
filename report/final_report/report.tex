@@ -44,8 +44,8 @@ controls show that this is a property of the data, whose value sits in microcaps
 \section{Introduction}
 
 Data vendors often give a fund a free trial of new data, a \emph{preview}. The fund then has to decide if
-the data is worth paying for. A backtest gives one number, but this number is noisy and the months of a
-backtest are not independent. So the real question is: \emph{how sure can we be that the new data helps?}
+the data is worth paying for. A backtest gives one number, but it is noisy and its months are not
+independent. So the real question is: \emph{how sure can we be that the new data helps?}
 
 Formally, at the start of month $t$ the fund sees baseline features
 $B_t$, and over the preview $[a,b]$ also additional features $Z_t$. With $V_t^{(0)} = B_t$ and
@@ -75,24 +75,24 @@ pre-registered run on real data, followed by exploratory checks reported in full
 \subsection{Data and trading model}
 
 \paragraph*{Data}
-Monthly CRSP returns of the historical S\&P 500 members, 1963--2019, and the 212 predictors of the
+Monthly CRSP returns of the historical S\&P 500 members, 1963--2019 (342{,}286 stock-months), and the 212 predictors of the
 Chen--Zimmermann open-source asset pricing data. $B_t$ is their \emph{Price} group and $Z_t$ the
 \emph{Analyst} and \emph{Event} groups. Features of month $t$ predict the return of month $t+1$
-(verified on all stock-months, so there is no look-ahead). Features present in less than 10\% of the preview stock-months
+(verified on all stock-months: no look-ahead). Features in under 10\% of the preview stock-months
 are dropped; 42 baseline and 22 additional features remain.
 
 \paragraph*{Trading model}
 Each month, every feature is ranked across stocks and centred (missing values get 0). A ridge regression
 predicts the next-month return minus its cross-sectional mean, $\tilde r$: on the $N$ stock-months of the
-last $\ell = 60$ months it minimises $\frac1N\sum(\tilde r - c - x^\top\beta)^2 + \alpha\|\beta\|^2$.
-As the features are centred within each month, removing the monthly mean return changes only $c$, not
+last $\ell = 60$ months it minimises $\frac1N\sum(\tilde r - \beta_0 - x^\top\beta)^2 + \alpha\|\beta\|^2$.
+As the features are centred within each month, removing the monthly mean return changes only $\beta_0$, not
 $\beta$ (the raw return gives $-2.3$ instead of $-2.2$ bp). The
 penalty $\alpha$ is chosen among 11 values from $10^{-3}$ to $10^{2}$ by the squared error on the last 12 of
 these months, and the model is then refitted on all 60. The book is rank-weighted long--short on all
 stocks: if stock $i$ has the $k_i$-th smallest prediction among $N_t$, then $w_{t,i} \propto k_i -
 (N_t+1)/2$, scaled so that the long side sums to $+1$ and the short side to $-1$. Trading costs are
 $C_t = 10\,\text{bp} \times \sum_i |w_{t,i} - w_{t-1,i}|$ and $u(q) = \log(1+q)$. A rank book (rather than deciles) makes $Y_t$ less noisy. The book is self-financing, so
-its return is already an excess return (no risk-free rate subtracted); Sharpe ratios are annualised.
+its return is already an excess return; Sharpe ratios are annualised.
 
 \paragraph*{Pre-registration}
 Choosing the utility or the rules after seeing the preview would bias the result.
@@ -123,8 +123,9 @@ bound at level $L$ is the lower end of the two-sided interval at level $2L-1$. U
 the bound is above 0'', a calibrated 90\% bound buys a worthless $Z$ 10\% of the time.
 
 \paragraph*{Bounds from $Y_1, \dots, Y_n$ only}
-All bounds have the form $\bar Y - c\,\sqrt{\hat\Omega/n}$; they differ in the variance $\hat\Omega$ and
-in the critical value $c$.
+All bounds have the form $\bar Y - c\,\sqrt{\hat\Omega/n}$, where $\Omega = \lim n\operatorname{Var}(\bar
+Y)$ is the long-run variance; they differ in $\hat\Omega$ and in the critical value $c$. Dependence is
+measured by $\Omega/\gamma_0$, $\gamma_0 = \operatorname{Var}(Y_t)$ (1 for independent months).
 \begin{itemize}
   \item \emph{Naive}: $\hat\Omega = s_Y^2$ and a normal quantile. Correct only for independent months.
   \item \emph{HAC}: Newey--West~\cite{nw} with the Bartlett kernel and the Andrews~\cite{andrews91}
@@ -133,8 +134,8 @@ in the critical value $c$.
     with the HAC standard error in each resample.
   \item \emph{Self-normalised} (SN)~\cite{shao}: instead of an estimate of $\Omega$ it uses
     $V_n = n^{-2}\sum_{t=1}^n S_t^2$ with the partial sums $S_t = \sum_{j \le t}(Y_j - \bar Y)$, so the
-    bound is $\bar Y - c\sqrt{V_n/n}$. The limit law is not normal and the one-sided 90\% value is not
-    tabulated, so we simulated it (400{,}000 Brownian paths): $c = 3.87$.
+    bound is $\bar Y - c\sqrt{V_n/n}$. Its limit law is not normal; we simulated the one-sided 90\% value
+    (400{,}000 Brownian paths): $c = 3.87$.
   \item \emph{EWC}~\cite{llsw}: $\hat\Omega = \frac{1}{\nu}\sum_{j=1}^{\nu} \Lambda_j^2$ is the mean of
     $\nu$ squared low-frequency cosine terms,
     \begin{equation}
@@ -163,18 +164,18 @@ pipeline when $Z$ is replaced by a prediction of $Z$ from $B$ (Appendix~B).
 
 \section{Results on simulated data}
 
-Coverage cannot be measured on real data, so we simulate stock markets where $\theta^*$ is known and run
+We simulate stock markets where $\theta^*$ is known and run
 the full pipeline on them (\emph{Level 3}; simpler Levels 1--2 with exact $\theta$ in Appendix~B). Returns
 follow a factor model,
 \begin{equation}
-  r_{i,t+1} = \beta_i\, m_{t+1} + x_{i,t}^\top \lambda_t + \sigma\,\xi_{i,t+1},
+  r_{i,t+1} = \beta_i\, m_{t+1} + x_{i,t}^\top \pi_t + \sigma\,\xi_{i,t+1},
   \label{eq:factor}
 \end{equation}
 with a market factor $m_{t+1}$ (calm and volatile regimes) and one factor per characteristic: the
 loading of stock $i$ is its characteristic $x_{i,t,k}$ and the factor's return is the premium
-$\lambda_{k,t}$. The 13 characteristics (5 in $B$, 8 in $Z$) are persistent (AR(1), $\rho = 0.9$); two of
+$\pi_{k,t}$. The 13 characteristics (5 in $B$, 8 in $Z$) are persistent (AR(1), $\rho = 0.9$); two of
 each group earn a premium, the rest are noise. The premia of $B$ are constant; those of $Z$ are
-$\lambda_{k,t} = \lambda_k(1 + s\,u_t)$, with $u_t$ a hidden AR(1) state (coefficient 0.9). With $s = 0$
+$\pi_{k,t} = \pi_k(1 + s\,u_t)$, with $u_t$ a hidden AR(1) state (coefficient 0.9). With $s = 0$
 the payoff of $Z$ is constant and $Y_t$ nearly independent; with $s = 1$ or 2 it drifts, and $Y_t$ is
 strongly persistent (lag-1 autocorrelation 0.34 and 0.61). One
 \emph{replication} is one panel of 300 stocks over the 20-year preview, run through the pipeline, which
@@ -208,23 +209,22 @@ Oracle          & 87.3 & 1.00 & 89.6 & 89.0 & 1.00 \\
 \end{table}
 
 \paragraph*{Persistence breaks the bounds, not the sample size}
-Table~\ref{tab:coverage} and Fig.~\ref{fig:ladder}. With a constant payoff every method covers about as
-well as the oracle. When the payoff of $Z$ drifts, naive falls to 65\%, HAC to 73--77\% and the bootstrap
+Table~\ref{tab:coverage}. With a constant payoff all methods cover like the oracle. When the payoff of $Z$ drifts, naive falls to 65\%, HAC to 73--77\% and the bootstrap
 to 78--80\%, while EWC (85--87\%) and SN (86--89\%) stay close to the oracle (89--90\%). More data do not fix it: with exact
 $\theta$ under AR 0.6, the naive bound stays at 73--74\% from 60 to 240 months (Appendix~B). Across all
-designs (Fig.~\ref{fig:ladder}), EWC holds above 88\% up to $\Omega/\gamma_0 \approx 7$ under AR dependence,
-about 4 under a drifting payoff.
+designs (Fig.~\ref{fig:ladder}), EWC holds above 88\% up to $\Omega/\gamma_0 \approx 7$ under AR dependence
+and 4 under a drifting payoff.
 
 \paragraph*{Over-confidence is a decision error}
 If $Z$ is worthless, the bound wrongly says ``buy'' in 100 minus the coverage percent of the previews.
 With a drifting payoff this is 23--27\% for HAC and 35\% for the naive bound, instead of the promised 10\%.
-EWC has about the coverage of SN but is narrower (margins in Table~\ref{tab:coverage}). This is why EWC
-with $\nu = 8$ is our main bound.
+EWC covers about as well as SN but is narrower (margins in Table~\ref{tab:coverage}), so it is our
+main bound.
 
 \paragraph*{Which confidence level}
 On the pipeline with a drifting payoff ($s = 1$), the one-sided 90\% EWC bound buys a worthless $Z$ in 15\%
 of the previews and a valuable one in 77\%. At 97.5\% (the two-sided 95\% interval) these become 3\% and
-47\%. We chose 90\%: a fund loses more by missing good data than by paying for a test.
+47\%. We chose 90\%: a fund loses more by missing good data than by buying useless data.
 
 \paragraph*{How long must the preview be?}
 Fig.~\ref{fig:power}. With 180 months the main bound detects, 80\% of the time, a gain of 0.16 sd($Y_t$)
@@ -242,15 +242,15 @@ narrower than EWC; a strong linear predictor narrows EWC by 35\% (Appendix~B).
 
 \subsection{The pre-registered run}
 
-The final run was done with 342{,}286 stock-months.
-Table~\ref{tab:real}; Fig.~\ref{fig:matched} draws it next to a synthetic design.
+Table~\ref{tab:real}; Fig.~\ref{fig:matched} shows it beside a synthetic design.
 
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{../figures/tuning/matched.pdf}
-\caption{Same plots, synthetic and real. Top: 500 synthetic stock panels (replications), drifting payoff of $Z$,
-known $\theta^*$ (41 bp); (b) the percentage is the coverage (target 90\%), (c) the persistence that breaks
-naive and HAC. Bottom: the final run; weak dependence, all five bounds below 0. Grey: $\pm 1.96/\sqrt{n}$.}
+\caption{Same plots, synthetic and real: (a) cumulative $Y_t$, (b) one-sided 90\% bounds, (c) autocorrelation
+of $Y_t$ (grey: $\pm 1.96/\sqrt{n}$). Top: 500 synthetic panels, drifting payoff of $Z$, known $\theta^*$ (41
+bp); in (b) the percentage is the coverage (target 90\%); (c) shows the persistence that breaks naive and HAC.
+Bottom: the final run; weak dependence, all five bounds below 0.}
 \label{fig:matched}
 \end{figure*}
 
@@ -301,13 +301,13 @@ $-10.5$ bp. The upper end of the two-sided 80\% EWC interval is $+3.2$ bp, so a 
 year is not plausible.
 
 \paragraph*{How far can we trust this?}
-Dependence is weak: $\hat\Omega/\hat\gamma_0 = 1.40$ and the lag-1 autocorrelation is $-0.06$. This is the
-regime where the simulations say every robust bound is reliable, and indeed all bounds are close. $Z$ is
+Dependence is weak: $\hat\Omega/\hat\gamma_0 = 1.40$ and the lag-1 autocorrelation is $-0.06$. In this
+regime the simulations find every robust bound reliable, and indeed all bounds are close. $Z$ is
 not a copy of $B$: the median multiple correlation of a $Z$ feature with all $B$ features is 0.21. Power is
 the limit: the main bound detects a gain of 8.9 bp (0.20 sd) 80\% of the time. A gain of 0.1 sd would need
 about 730 months. Shorter previews ending in 2019 (6 to 15 years) never give a bound above 0 either.
 
-\paragraph*{Over time and across markets}
+\paragraph*{Over time}
 Fig.~\ref{fig:real-series}. $Z$ helped a little in 2005--2012 ($+4.1$ bp) and hurt in 2013--2019
 ($-8.5$ bp). The difference ($-12.5$ bp, 80\% SN interval $[-20.6, -4.5]$) suggests the signal faded, as
 McLean and Pontiff~\cite{mp} find for published signals. Both books lose money ($-0.40$\% per month, Sharpe ratio
@@ -329,9 +329,9 @@ $Z$ either: over 6 books (rank; equal- or value-weighted top/bottom 10--30\%) an
 \paragraph*{Sanity checks}
 Every book loses money after 2005, so we checked that the pipeline itself works (Table~\ref{tab:sanity}).
 Over 1968--1999 it earns (Sharpe ratio 1.40 with $B$, 1.71 with all 189 predictors); given the next-month
-return as a feature it finds it (Sharpe 15.8); given pure noise it loses only the trading costs. After 2005
+return as a feature it finds it (Sharpe 15.8); given noise it loses only the trading costs. After 2005
 the classic signals are near zero on large stocks (momentum: $+0.58$\% per month before 2000, $-0.04$\%
-after 2005), and our books, mostly momentum, lose in the 2009 momentum crash. Over 1968--1999 $Z$ did add
+after 2005), and our books, mostly momentum, lose in the 2009 momentum crash. Over 1968--1999 $Z$ added
 value ($+6.8$ bp, bound $+3.4$ bp), outside our pre-registered test.
 
 \paragraph*{Larger universes}
@@ -360,13 +360,12 @@ should use a fixed-smoothing bound and check, before the trial, which gain its p
 designs rest on one mechanism, a drifting payoff. Other learners, markets and sources of dependence, and a
 PPI predictor from the returns of characteristic portfolios, are next steps.
 
+\paragraph*{Code and acknowledgements}
+Code, tests and results: \url{https://github.com/lukilooser/backtesting-in-finance}. We thank our
+supervisors for their guidance.
+
 \bibliographystyle{IEEEtran}
 \bibliography{literature}
-
-\paragraph*{Code and acknowledgements}
-All code, tests and committed results are in the repository
-\url{https://github.com/lukilooser/backtesting-in-finance}.
-We thank our supervisors for their guidance.
 
 \section*{Ethical risks}
 \emph{The risk.} Our output is a buy-or-not decision for financial data. The main risk is false confidence:
@@ -528,12 +527,12 @@ The factor model~\eqref{eq:factor} in full, for stock $i$, month $t$ and feature
   x_{i,t,k} &= \rho\, x_{i,t-1,k} + \sqrt{1-\rho^2}\, e_{i,t,k}, \qquad \rho = 0.9,\\
   m_{t+1} &= \mu + \sigma_{t+1}\eta_{t+1}, \qquad \mu = 0.6\%, \ \sigma_{t+1} \in \{3.5\%, 7\%\}
             \ \text{(volatile with probability 0.2)},\\
-  r_{i,t+1} &= \beta_i m_{t+1} + \textstyle\sum_k \lambda_{k,t}\, x_{i,t,k} + 0.07\,\xi_{i,t+1},
+  r_{i,t+1} &= \beta_i m_{t+1} + \textstyle\sum_k \pi_{k,t}\, x_{i,t,k} + 0.07\,\xi_{i,t+1},
             \qquad \beta_i \sim U(0.6, 1.4),
 \end{align*}
 with standard normal shocks and 300 stocks. Only two baseline features (loadings $0.003$, $-0.002$) and two
 additional features ($0.004$, $0.003$) predict returns; the others are noise, and 15\% of the additional
-values are missing at random. Baseline loadings are constant; additional ones are $\lambda_{k,t} = \lambda_k
+values are missing at random. Baseline loadings are constant; additional ones are $\pi_{k,t} = \pi_k
 (1 + s\,u_t + g\,v_t)$, where $u_t$ is a hidden AR(1) state with coefficient 0.9 and unit variance, and $v_t$
 the standardised indicator of a volatile month ($g = 0$ except in the outside-data designs). The drift $s$
 sets the persistence of $Y_t$: $s = 0$ (constant payoff, weak persistence; with $\rho = 0.9$ or, as a
