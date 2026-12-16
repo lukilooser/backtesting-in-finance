@@ -33,7 +33,7 @@ test-error bounds, are dependent, and on real data the truth cannot be checked. 
 on simulated stock markets where it is known, through the full pipeline. The usual bounds are
 over-confident: when the payoff of
 the new features drifts slowly, $Y_t$ is strongly persistent, and the naive i.i.d.\ bound covers the true gain in
-65\% of previews and HAC in 73--77\%, instead of 90\%, so they buy worthless data 2--3 times more often
+65\% of previews and HAC in 73--77\%, instead of 90\%, so they buy worthless data 2.3--3.5 times more often
 than promised. EWC with 8 cosine terms keeps 85--87\%, so we fixed it, with all other choices, before
 touching the real data. Data from outside the preview, through prediction-powered inference (PPI++), narrow
 the bound only when a predictor follows $Y_t$ (by 13\% in simulations at the size of the real data, not on
@@ -316,7 +316,7 @@ $Z$ either: over 6 books (rank; equal- or value-weighted top/bottom 10--30\%) an
 
 \paragraph*{Sanity checks}
 Every book loses money after 2005, so we checked that the pipeline itself works (Table~\ref{tab:sanity}).
-Over 1968--1999 it earns (Sharpe 1.40 with $B$, 1.71 with all 189 predictors); given the next-month
+Over 1968--1999 it earns (Sharpe 1.40 with $B$, 1.71 with the 189 predictors that pass the filter); given the next-month
 return as a feature it finds it (Sharpe 15.8); given noise it loses only the trading costs. After 2005
 the classic signals are near zero on large stocks (momentum: $+0.58$\% per month before 2000, $-0.04$\%
 after 2005), and our books, mostly momentum, lose in the 2009 crash. Over 1968--1999 $Z$ added
@@ -393,7 +393,8 @@ download them with one's own access.
 \caption{Simulations at $n = 180$, one-sided 90\% bounds: every scenario of Levels 1, 2 and 3, ordered
 by the dependence of its $Y_t$ ($\Omega/\gamma_0$, bottom line; exact at Levels 1 and 2, estimated within
 each series with 12 lags at Level 3, which understates strong persistence). Top: coverage. Bottom: margin
-relative to the oracle bound.}
+relative to the oracle bound. HAC, rule $k$: Newey--West with the rule-of-thumb bandwidth
+$\lfloor 4(n/100)^{2/9} \rfloor$ (4 for $n = 180$) instead of the Andrews bandwidth.}
 \label{fig:ladder}
 \end{figure}
 
@@ -412,7 +413,8 @@ Y)/\gamma_0$ across replications, larger than the within-series estimate of Fig.
 \includegraphics[width=0.95\textwidth]{part4_level2.pdf}
 \caption{Outside data at Level 3 ($n = 180$, $m = 400$ or 460, one-sided 90\% bounds). Left: predictor
 from market summaries, persistent volatility regimes. Middle: $Z$ imputed from $B$ by the network,
-non-linear link. Right: the same at the size of the real data.}
+non-linear link. Right: the same at the size of the real data. HAC, rule $k$: Newey--West with the
+bandwidth $\lfloor 4(n/100)^{2/9} \rfloor$, as in Fig.~\ref{fig:ladder}.}
 \label{fig:part4}
 \end{figure}
 
@@ -420,8 +422,9 @@ non-linear link. Right: the same at the size of the real data.}
 \centering
 \includegraphics[width=0.95\textwidth]{real_bounds.pdf}
 \caption{Final run: one-sided 90\% lower bounds of every method, in bp per month. Dashed: the smallest
-gain the main bound detects 80\% of the time. Shorter previews ending in 2019 (6 to 15 years) never give a
-bound above 0 either.}
+gain the main bound detects 80\% of the time. PPI++ with a HAC variance ($-7.0$ bp) is shown for
+reference; Table~\ref{tab:real} reports the pre-specified self-normalised PPI++. Shorter previews ending
+in 2019 (6 to 15 years) never give a bound above 0 either.}
 \label{fig:real-bounds}
 \end{figure}
 
@@ -437,7 +440,8 @@ interval $[-20.6, -4.5]$). Bottom: cumulative $Y_t$.}
 
 \begin{table}[h]
 \centering
-\caption{Sanity checks: annualised Sharpe ratio of the books, net of costs.}
+\caption{Sanity checks: annualised Sharpe ratio of the books, net of costs. The 189 predictors are the
+212 minus those present in less than 10\% of the preview stock-months (42 in $B$, 22 in $Z$, 125 others).}
 \label{tab:sanity}
 \small
 \begin{tabular}{@{}lrr@{}}
