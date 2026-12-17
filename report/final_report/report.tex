@@ -11,6 +11,9 @@
 
 \graphicspath{{../figures/final/}}
 \newcommand{\E}{\mathbb{E}}
+\makeatletter
+\def\abstract{\normalfont\@IEEEabskeysecsize\bfseries\textit{\abstractname:}\ \relax\@IEEEgobbleleadPARNLSP}
+\makeatother
 
 \begin{document}
 
@@ -26,21 +29,19 @@
 \maketitle
 
 \begin{abstract}
-A fund can test new stock features only over a short preview. We run the same rolling ridge strategy with
-and without the new features and record each month the gain in log utility, $Y_t$. The fund needs a
-trustworthy lower bound for the mean gain, but backtest months, unlike the i.i.d.\ test points of standard
-test-error bounds, are dependent, and on real data the truth cannot be checked. So we verify the methods
-on simulated stock markets where it is known, through the full pipeline. The usual bounds are
-over-confident: when the payoff of
-the new features drifts slowly, $Y_t$ is strongly persistent, and the naive i.i.d.\ bound covers the true gain in
-65\% of previews and HAC in 73--77\%, instead of 90\%, so they buy worthless data 2.3--3.5 times more often
-than promised. EWC with 8 cosine terms keeps 85--87\%, so we fixed it, with all other choices, before
-touching the real data. Data from outside the preview, through prediction-powered inference (PPI++), narrow
-the bound only when a predictor follows $Y_t$ (by 13\% in simulations at the size of the real data, not on
-the real data). On S\&P 500 stocks over 2005--2019, adding
-Analyst and Event features to Price features shows no evidence of value (mean $-2.2$ bp per month, bound
-$-7.6$ bp); controls suggest that this is a property of the data, and exploratory runs find value only in
-microcaps before 2005.
+Investment funds usually buy data after a free trial. During the trial, the fund replays its strategy over
+past years, with and without the new data, and compares the results. The difference is noisy, so the real
+question is how sure the fund can be that the data helps. Machine learning answers this with an error
+bound on a test set, but such bounds treat test points as independent. Market months are not: conditions
+change slowly, so a few lucky years can pass for strong evidence. A bound that ignores this is too narrow,
+and the fund pays for data that does nothing; and since the true value of the data is never observed, no
+one can check the bound on real data. We therefore explore the theory of dependent data to find the
+confidence bounds best suited to this setting, and test them on simulated markets, where the true value is
+known, through the full backtest pipeline. We then try to tighten them with the decades of history before
+the trial, and only then run the test, once, on real S\&P 500 stocks: over 2005--2019 the additional
+analyst and event data show no evidence of value, as expected for published signals in large stocks, most
+of which had faded by then. Our results highlight the importance of dependence-aware uncertainty
+quantification when assessing the value of additional information in financial backtests.
 \end{abstract}
 
 \section{Introduction}
@@ -49,54 +50,49 @@ Data vendors often give a fund a free trial of new data, a \emph{preview}. The f
 the data is worth paying for. A backtest gives one number, but it is noisy and its months are not
 independent. So the real question is: \emph{how sure can we be that the new data helps?}
 
-Formally, at the start of month $t$ the fund sees baseline features
-$B_t$, and over the preview $[a,b]$ also additional features $Z_t$. With $V_t^{(0)} = B_t$ and
-$V_t^{(1)} = (B_t, Z_t)$, the same algorithm $A$ is trained on the last $\ell$ months and gives weights
-$w_t^{(j)}$. The net return is $Q_t^{(j)} = (w_t^{(j)})^\top R_t - C_t^{(j)}$, where $C_t^{(j)}$ is the
-trading cost. With a utility $u$ fixed in advance,
+\emph{Setting.} The preview gives the fund additional features $Z_t$ over a past period, the months $a$
+to $b$; the baseline features $B_t$ and the stock returns $R_t$ are known for every month. At the start of
+each month $t$, the same learning algorithm is trained on the last $\ell$ months, once with $B$ alone
+($j = 0$) and once with $B$ and $Z$ ($j = 1$), and gives portfolio weights $w_t^{(j)}$. The month's net
+return is $Q_t^{(j)} = (w_t^{(j)})^\top R_t - C_t^{(j)}$, where $C_t^{(j)}$ is the trading cost. The
+fund scores a return $q$ with a utility $u(q)$ fixed in advance (here $\log(1+q)$). The gain from $Z$ in
+month $t$ and its mean are
 \begin{equation}
-  Y_t = u\big(Q_t^{(1)}\big) - u\big(Q_t^{(0)}\big), \qquad \theta^* = \E[Y_t],
+  Y_t = u\big(Q_t^{(1)}\big) - u\big(Q_t^{(0)}\big), \qquad \theta^* = \E[Y_t].
   \label{eq:y}
 \end{equation}
-for $t = a+\ell, \dots, b$, so $n = b-a+1-\ell$. Each measured month is one test point: with the loss
-$-u$, $Y_t$ is the drop in test loss from adding $Z$, and $\theta^*$ the drop in true risk. The estimate is
-$\bar Y$. The hard part is the interval: $Y_t$ can be dependent (overlapping training windows, market
-regimes), and $n$ is small: even a 20-year preview leaves 180 test months.
+The first $\ell$ months of the preview only train the first model, so $Y_t$ is measured for $t = a+\ell,
+\dots, b$: $n = b-a+1-\ell$ months, 180 for a 20-year preview with $\ell = 60$. Their mean $\bar Y$
+estimates $\theta^*$. Each measured month is one test
+point: with the loss $-u$, $Y_t$ is the drop in test loss from adding $Z$, and $\theta^*$ the drop in
+true risk.
 
-\emph{Problem.} This is the question the course asks of a test set~\cite{cs433}: how far is the test
-error from the true error? Its answer, Hoeffding's inequality for bounded losses, and the usual $t$-test
-assume i.i.d.\ test points; a Newey--West HAC interval allows dependence but needs the long-run variance of $Y_t$ to be
-estimated well from one short series. When it is not, the interval is too narrow and the fund pays for
-data that does nothing, a decision error rather than a statistical detail.
-\emph{Approach.} On real data $\theta^*$ is unknown, so no interval can be checked there. We therefore put
-the weight of the work on synthetic stock markets, written as a factor model, where $\theta^*$ is known
-and we run the full pipeline; they choose the method before the real run. Our contributions: (i) a pipeline that produces $Y_t$ with no future-return leakage; (ii) a
+\emph{Problem.} The course asks of a test set~\cite{cs433}: how far is the test error from the true
+error, here $\bar Y$ from $\theta^*$? Its answers, Hoeffding's inequality for bounded losses or a
+$t$-interval, assume independent test points. Backtest months are few and dependent (training windows
+overlap, market regimes last), and the usual correction, a Newey--West (HAC) interval, must estimate this
+dependence from one short series. If the interval is too narrow, the fund pays for data that does nothing.
+\emph{Approach.} On real data $\theta^*$ is unknown, so no interval can be checked there. We therefore
+build synthetic stock markets, from a factor model, where $\theta^*$ is known, run the full pipeline on
+them, and choose the method there before the real run. Our contributions: (i) a pipeline that produces $Y_t$ with no future-return leakage; (ii) a
 simulation study of five interval methods on coverage, width and power, in which persistence, not
 sample size, makes the usual bounds under-cover; (iii) PPI++ with a dependence-robust variance, to use data outside the preview; (iv) one
 pre-specified real run, then exploratory checks, all reported.
 
 \section{Models and methods}
 
-\subsection{Data and trading model}
+\subsection{Pipeline}
 
-\paragraph*{Data}
-Monthly CRSP~\cite{crsp} returns of the historical S\&P 500 members, 1963--2019 (342{,}286 stock-months), and the 212 predictors of the
-Chen--Zimmermann open-source asset pricing data~\cite{cz}. $B_t$ is their \emph{Price} group and $Z_t$ the
-\emph{Analyst} and \emph{Event} groups. Features of month $t$ predict the return of month $t+1$
-(verified on all stock-months: no future return enters a prediction). Features in under 10\% of the preview stock-months
-are dropped; 42 baseline and 22 additional features remain.
-
-\paragraph*{Trading model}
-Each month, every feature is ranked across stocks and centred (missing values get 0). A ridge regression
+The same pipeline runs on synthetic and real data. Features of month $t$ predict the return of month
+$t+1$, so no future return enters a prediction (checked on all real stock-months). Each month, every
+feature is ranked across stocks and centred (missing values get 0). A ridge regression
 predicts the next-month return minus its cross-sectional mean, $\tilde r$: on the $N$ stock-months of the
 last $\ell = 60$ months it minimises $\frac1N\sum(\tilde r - \beta_0 - x^\top\beta)^2 + \alpha\|\beta\|^2$.
-As the features are centred within each month, removing the monthly mean return changes only $\beta_0$, not
-$\beta$ (the raw return gives $-2.3$ instead of $-2.2$ bp). The
-penalty $\alpha$ is chosen among 11 values from $10^{-3}$ to $10^{2}$ by hold-out validation (squared
+The penalty $\alpha$ is chosen among 11 values from $10^{-3}$ to $10^{2}$ by hold-out validation (squared
 error on the last 12 of these months), the model is refitted on all 60, and the window rolls forward. The book is rank-weighted long--short on all
 stocks: if stock $i$ has the $k_i$-th smallest prediction among $N_t$, then $w_{t,i} \propto k_i -
 (N_t+1)/2$, scaled so that the long side sums to $+1$ and the short side to $-1$. Trading costs are
-$C_t = 10\,\text{bp} \times \sum_i |w_{t,i} - w_{t-1,i}|$ and $u(q) = \log(1+q)$. A rank book (rather than deciles) makes $Y_t$ less noisy; it is self-financing, so it
+$C_t = 10\,\text{bp} \times \sum_i |w_{t,i} - w_{t-1,i}|$. A rank book (rather than deciles) makes $Y_t$ less noisy; it is self-financing, so it
 earns an excess return.
 
 \paragraph*{Pre-specification}
@@ -126,15 +122,15 @@ Book, costs & rank long--short, 10 bp per unit traded & & \\
 The fund only needs to know if the gain is positive, so we report one-sided lower bounds. A one-sided
 bound at level $L$ is the lower end of the two-sided interval at level $2L-1$. Under the rule ``buy if
 the bound is above 0'', a calibrated 90\% bound buys a worthless $Z$ ($\theta^* = 0$) 10\% of the time, and
-less often if $\theta^* < 0$. A bound above 0 shows a gain, not a profit net of the data's price; for that, the
-threshold is the monthly price over the capital traded (about its effect on $Y_t$).
+less often if $\theta^* < 0$. A bound above 0 shows a gain, not a profit net of the data's price; to include the price,
+replace 0 by the monthly price divided by the capital traded, roughly what the price takes from $Y_t$.
 
 \paragraph*{Bounds from $Y_1, \dots, Y_n$ only}
 All bounds have the form $\bar Y - c\,\sqrt{\hat\Omega/n}$, where $\Omega = \lim n\operatorname{Var}(\bar
 Y)$ is the long-run variance; they differ in $\hat\Omega$ and in $c$. Dependence is
 measured by $\Omega/\gamma_0$, $\gamma_0 = \operatorname{Var}(Y_t)$ (1 for independent months).
 \begin{itemize}
-  \item \emph{Naive} (baseline): $\hat\Omega = s_Y^2$ and a normal quantile, the i.i.d.\ test-error bound
+  \item \emph{Naive} (baseline): $\hat\Omega = s_Y^2$, the sample variance, and a normal quantile, the i.i.d.\ test-error bound
     in its central-limit form.
   \item \emph{HAC} (heteroskedasticity and autocorrelation consistent): Newey--West~\cite{nw} with the
     Bartlett kernel and the Andrews~\cite{andrews91} bandwidth, and a normal quantile.
@@ -161,19 +157,21 @@ and on $m$ dates $O$ outside, and corrects the mean:
 \begin{equation}
   \hat\theta_\lambda = \bar Y_I + \lambda\big(\bar f_O - \bar f_I\big).
 \end{equation}
-For a fixed $f$ and $\lambda$, the correction has mean zero if $f_t$ has the same mean inside and outside
-the preview, a stationarity that $\theta^* = \E[Y_t]$ already assumes; a shift between the periods biases
-it. If $f_t$ follows $Y_t$, the correction cancels part of the noise of $\bar Y_I$. $\lambda = 1$ is PPI
-and $\lambda = 0$ gives back $\bar Y$. PPI++ picks $\lambda$ to minimise a HAC estimate of the variance,
-clipped to $[0,1]$; as in PPI++, the error in $\hat\lambda$ is ignored. The iid variance is not valid
-here, so we write the estimator as a mean of an influence series $\psi_t$ over all $n+m$ dates
-(Appendix~B) and apply HAC, SN or EWC to it. Lynch--Wachter~\cite{lw} is the linear version, with the
-OLS of $Y_t$ on a few summaries $X_t$. A predictor learned from $Y_t$ is cross-fitted (5-fold
-cross-validation on blocks of months). On real data $f_t$ never uses $Y_t$: it is the utility gain of the
-pipeline with $Z$ replaced by a neural-network prediction from $B$. Where $Z$ depends non-linearly on
-$B$, the network raises the correlation of $f_t$ with $Y_t$ from 0.05 (linear imputation) to 0.65. It is
-fitted on the whole preview, so its imputation is in-sample there and out-of-sample before: a possible
-bias even without a shift.
+If $f_t$ follows $Y_t$, the correction cancels part of the noise of $\bar Y_I$. For a fixed $f$ and
+$\lambda$ it has mean zero if $f_t$ has the same mean inside and outside the preview, a stationarity that
+$\theta^* = \E[Y_t]$ already assumes; a shift between the periods biases it. $\lambda = 0$ gives back
+$\bar Y$ and $\lambda = 1$ is PPI; PPI++ picks $\lambda$ to minimise the variance, clipped to $[0,1]$,
+and ignores the error in $\hat\lambda$.
+
+\emph{Under dependence} the i.i.d.\ variance of PPI++ is not valid. We write the estimator as a mean of
+an influence series $\psi_t$ over all $n+m$ dates (Appendix~B), choose $\lambda$ with a HAC estimate of
+its variance, and apply HAC, SN or EWC to $\psi_t$. A predictor learned from $Y_t$ is cross-fitted on
+blocks of months.
+
+\emph{On real data} $f_t$ never uses $Y_t$: it is the utility gain of the pipeline with $Z$ replaced by a
+neural-network prediction from $B$. Where $Z$ depends non-linearly on $B$, the network raises the
+correlation of $f_t$ with $Y_t$ from 0.05 (linear imputation) to 0.65. It is fitted on the whole preview,
+so its imputation is in-sample there and out-of-sample before: a possible bias even without a shift.
 
 \section{Results on simulated data}
 
@@ -184,15 +182,14 @@ follow a factor model,
   r_{i,t+1} = \beta_i\, m_{t+1} + x_{i,t}^\top \pi_t + \sigma\,\xi_{i,t+1},
   \label{eq:factor}
 \end{equation}
-with a market factor $m_{t+1}$ (calm and volatile regimes) and one factor per characteristic: the
-loading of stock $i$ is its characteristic $x_{i,t,k}$ and the factor's return is the premium
-$\pi_{k,t}$. The 13 characteristics (5 in $B$, 8 in $Z$) are persistent (AR(1), $\rho = 0.9$); two of
+with a market factor $m_{t+1}$ (calm and volatile regimes; stock betas $\beta_i$), one factor per
+characteristic, whose loading for stock $i$ is its characteristic $x_{i,t,k}$ and whose return is the
+premium $\pi_{k,t}$, and independent noise $\sigma\xi_{i,t+1}$. The 13 characteristics (5 in $B$, 8 in $Z$) are persistent (AR(1), $\rho = 0.9$); two of
 each group earn a premium, the rest are noise. The premia of $B$ are constant; those of $Z$ are
-$\pi_{k,t} = \pi_k(1 + s\,u_t)$, with $u_t$ a hidden AR(1) state (coefficient 0.9). With $s = 0$
+$\pi_{k,t} = \pi_k(1 + s\,\eta_t)$, with $\eta_t$ a hidden AR(1) state (coefficient 0.9). With $s = 0$
 the payoff of $Z$ is constant and $Y_t$ nearly independent; with $s = 1$ or 2 it drifts, and $Y_t$ is
 strongly persistent (lag-1 autocorrelation 0.34 and 0.61). One
-\emph{replication} is one panel of 300 stocks over the 20-year preview, run through the pipeline, which
-gives one series $Y_1, \dots, Y_{180}$; each design has 500 (300 for $s = 2$). \emph{Coverage} is the share of replications whose
+\emph{replication} is one panel of 300 stocks over the 20-year preview, run through the pipeline: one series $Y_1, \dots, Y_{180}$; each design has 500 (300 for $s = 2$). \emph{Coverage} is the share of replications whose
 bound is below the truth (target 90\%). \emph{Margin} is $\bar Y$ minus the bound, over that of an oracle
 bound using the true $\Omega$; 1 is the right width.
 
@@ -221,7 +218,7 @@ Oracle          & 87.3 & 1.00 & 89.6 & 89.0 & 1.00 \\
 \end{table}
 
 \paragraph*{Persistence, not sample size, drives the under-coverage}
-Table~\ref{tab:coverage}. With a constant payoff all methods cover like the oracle. When $Z$'s payoff drifts, the naive baseline falls to 65\%, HAC to 73--77\% and the bootstrap
+With a constant payoff all methods cover like the oracle (Table~\ref{tab:coverage}). When $Z$'s payoff drifts, the naive baseline falls to 65\%, HAC to 73--77\% and the bootstrap
 to 78--80\%, while EWC (85--87\%) and SN (86--89\%) close most of the gap to the oracle
 (89--90\%). Here $\Omega/\gamma_0$ is 10 and 13 (Fig.~\ref{fig:power}): for the mean,
 the 180 months are worth about 13--18 independent ones. More data did not fix it: with exact
@@ -237,13 +234,15 @@ promised 10\%, and 13--15\% for EWC. Under drift EWC covers about 2 points less 
 good buys ($s = 1$) from 77\% to 47\%; we chose 90\% to favour power.
 
 \paragraph*{How long must the preview be?}
-Fig.~\ref{fig:power}. With 180 months the main bound detects, 80\% of the time, a gain of 0.16 sd($Y_t$)
-with a constant payoff but only 0.41--0.50 sd when it drifts; a gain of 0.5 sd needs 90 to 180 months.
+With 180 months the main bound detects, 80\% of the time, a gain of 0.16 sd($Y_t$)
+with a constant payoff but only 0.41--0.50 sd when it drifts; a gain of 0.5 sd needs 90 to 180 months
+(Fig.~\ref{fig:power}).
 
 \paragraph*{When does outside data help?}
-Fig.~\ref{fig:part4}. Only if the predictor follows $Y_t$. With no link, $\hat\lambda$ is clipped to 0
+Only if the predictor follows $Y_t$ (Fig.~\ref{fig:part4}). With no link, $\hat\lambda$ is clipped to 0
 and PPI++ gives back the bound from $\bar Y$ alone. With a link, the variance under dependence
-matters more than the estimator: Lynch--Wachter with a HAC variance covers only 72--79\% under
+matters more than the estimator: Lynch--Wachter~\cite{lw} (PPI with an OLS predictor) with a HAC
+variance covers only 72--79\% under
 persistence. At the size of the real data (network $f$), PPI++ narrows SN by 14\% and EWC by 13\% at
 unchanged coverage, which stays below 90\% (84\% and 78\%, oracle 88\%, 50 panels); a strong linear
 predictor narrows EWC by 35\% (Appendix~B).
@@ -252,7 +251,11 @@ predictor narrows EWC by 35\% (Appendix~B).
 
 \subsection{The pre-specified run}
 
-Table~\ref{tab:real}; Fig.~\ref{fig:matched} shows it beside a synthetic design.
+\paragraph*{Data}
+Monthly CRSP~\cite{crsp} returns of the historical S\&P 500 members, 1963--2019 (342{,}286 stock-months), and the 212 predictors of the
+Chen--Zimmermann open-source asset pricing data~\cite{cz}. $B_t$ is their \emph{Price} group and $Z_t$ the
+\emph{Analyst} and \emph{Event} groups. Features in under 10\% of the preview stock-months
+are dropped; 42 baseline and 22 additional features remain.
 
 \begin{figure*}[t]
 \centering
@@ -284,7 +287,8 @@ SN PPI++, network $f$ ($m = 444$) & $-3.2$ & $-10.5$ \\
 \end{table}
 
 \paragraph*{Decision: no evidence that $Z$ adds value}
-The mean gain is $\bar Y = -2.2$ bp per month ($Y_t > 0$ in 48\% of the months, sd 44 bp). The main bound
+The mean gain is $\bar Y = -2.2$ bp per month ($Y_t > 0$ in 48\% of the months, sd 44 bp; Table~\ref{tab:real},
+and Fig.~\ref{fig:matched} beside a synthetic design). The main bound
 is $-7.6$ bp, below 0, so $Z$ is not bought. All robustness bounds agree ($-6.3$ to $-7.7$ bp). The upper
 end of the two-sided 80\% EWC interval is $+3.2$ bp: at this level the data are not consistent with a gain
 above about 0.4\% a year. PPI++ (444 months from 1968, correlation of $f$ with $Y_t$ 0.33,
@@ -334,18 +338,16 @@ variants.
 
 \section{Discussion and conclusion}
 
-``Do not buy'': on S\&P 500 stocks over 2005--2019 there is no evidence of a gain, and gains above about
-3 bp per month are not consistent with the data. Our checks point to the data rather than a bug: the same
-pipeline finds a planted signal and the classic signals before 2000, and in exploratory runs $Z$ shows
-value only once microcaps are included, before 2005.
+``Do not buy'': on S\&P 500 stocks over 2005--2019 there is no evidence of a gain, gains above about
+3 bp per month are not consistent with the data, and our checks point to the data rather than a bug.
 
 The lessons, verified where the truth is known, are about method. (1) Backtest months are
 not i.i.d.\ test points, and the naive and HAC bounds then give false confidence; fixed-smoothing bounds
 (EWC, SN) remove most of the under-coverage, though not all under strong persistence. The same issue
 arises whenever a model is scored on a time-ordered test set. (2) Small gains are hard to detect reliably:
 with 180 months, gains below about 0.2 sd of $Y_t$ are found less than 80\% of the time. (3) Outside
-data help only through a predictor that follows $Y_t$ and whose mean is stable over time, and a better
-predictor does not guarantee a better bound: on our real data they did not help. In
+data help only through a predictor that follows $Y_t$ and whose mean is stable over time; on our real
+data they did not help. In
 practice, a fund should use a fixed-smoothing bound and check, before the trial, which gain its preview
 can detect. \emph{Limits and next steps:} one model (a ridge tuned on prediction error) and one market;
 the persistent designs rest on one mechanism, a drifting payoff; PPI++ under dependence is checked by
@@ -552,12 +554,12 @@ The factor model~\eqref{eq:factor} in full, for stock $i$, month $t$ and feature
 with standard normal shocks and 300 stocks. Only two baseline features (loadings $0.003$, $-0.002$) and two
 additional features ($0.004$, $0.003$) predict returns; the others are noise, and 15\% of the additional
 values are missing at random. Baseline loadings are constant; additional ones are $\pi_{k,t} = \pi_k
-(1 + s\,u_t + g\,v_t)$, where $u_t$ is a hidden AR(1) state with coefficient 0.9 and unit variance, and $v_t$
+(1 + s\,\eta_t + g\,v_t)$, where $\eta_t$ is a hidden AR(1) state with coefficient 0.9 and unit variance, and $v_t$
 the standardised indicator of a volatile month ($g = 0$ except in the outside-data designs). The drift $s$
 sets the persistence of $Y_t$: $s = 0$ (constant payoff, weak persistence; with $\rho = 0.9$ or, as a
 benchmark, $\rho = 0$: the two ``constant payoff'' designs of Table~\ref{tab:coverage}), $s = 1$ (lag-1
 autocorrelation of $Y_t$ about 0.3, strong persistence, $\theta^* = 41$ bp: the synthetic row of
-Fig.~\ref{fig:matched}) and $s = 2$ (about 0.6). As $u_t$ is an AR(1), the autocorrelations of $Y_t$
+Fig.~\ref{fig:matched}) and $s = 2$ (about 0.6). As $\eta_t$ is an AR(1), the autocorrelations of $Y_t$
 decay geometrically: high persistence rather than long memory, whose autocorrelations decay so slowly that
 they do not sum. There are 500 panels per design (300 for $s = 2$). $\theta^*$ has no closed form, so it is the mean of
 $Y_t$ over 40 independent panels of 1{,}000 measured months each, with other seeds; its standard error is
@@ -624,6 +626,8 @@ feature set is fixed with hindsight on availability rather than month by month. 
 Section~IV-B and the synthetic design at the size of the real data use the groups before the filter. The
 ridge is fitted on the first 48 months of the window, $\alpha$ is chosen on the log grid $10^{-3},
 10^{-2.5}, \dots, 10^{2}$ by the squared error on the last 12, and the model is refitted on all 60.
+As the features are centred within each month, removing the monthly mean return from the target changes
+only $\beta_0$, not $\beta$: with the raw return, the final run gives $-2.3$ instead of $-2.2$ bp.
 Returns are CRSP monthly returns in the CIZ format, which, according to WRDS, fold delisting returns into
 the return series when CRSP records one. A stock still without a next-month return earns 0: 46 of the 90{,}287
 stock-months of the final run (0.05\%, at most 4 a month), and both books hold such stocks. In the larger
